@@ -5,7 +5,7 @@ and [`CLAUDE.md`](../../CLAUDE.md).
 
 ## 1. Set up
 
-You need Node.js and npm (developed with Node.js 24 and npm 11). From the `terminal-redesign` folder:
+You need Node.js and npm (developed with Node.js 24 and npm 11). From the repository root:
 
 ```bash
 npm install

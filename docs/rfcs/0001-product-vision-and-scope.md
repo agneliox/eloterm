@@ -40,7 +40,7 @@ offer it as a service people sign in to and continue from any device (RFCs 0005 
 
 **Where the code lives**
 
-- The whole project is in `terminal-redesign/` inside the `eterminal` repository. Layout: [README](../../README.md#repository-layout).
+- The whole project is at the root of the `eterminal` repository (moved up from `terminal-redesign/` on 25 December 2026). Layout: [README](../../README.md#repository-layout).
 
 ## 4. Decisions
 

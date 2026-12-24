@@ -50,7 +50,7 @@ packages/core       history store and secret filters (RFC 0006, 0010)
 packages/sync       account client, encryption, sync (RFC 0005, 0009)
 packages/ai         provider layer, MCP client, skills (RFC 0008)
 packages/session    Orbit host and relay client (RFC 0009 part B)
-apps/desktop        the Electron app (today's terminal-redesign)
+apps/desktop        the Electron app (today's repository root)
 apps/vscode         this extension
 ```
 
