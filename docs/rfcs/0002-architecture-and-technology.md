@@ -1,36 +1,42 @@
 # RFC 0002: Architecture and Technology
 
-- **Status**: Accepted; prototype built (24 December 2026)
+- **Status**: Accepted; real terminal built (25 December 2026)
 - **Module**: Cross-cutting: stack, desktop shell, terminal backend
 - **Updated**: 25 December 2026
 
 ## 1. Summary
 
-Orbit Terminal is a React interface, built with Vite, inside an Electron window. In the prototype phase Electron only
-hosts the page; there is no shell process behind it yet. This RFC records the stack and how the real terminal backend
-will be added.
+Orbit Terminal is a React interface, built with Vite, inside an Electron window. Real shells run on pseudo-terminals
+(node-pty) inside the **Orbit host**, a background process that keeps sessions alive when the window closes; the window
+draws them with xterm.js. This RFC records the stack, the processes and the rules that keep the window locked down.
 
 ## 2. Specification
 
 ```text
-Today (prototype)                      Phase 2 (real terminal)
-
-Electron main process                  Electron main process
-  └─ BrowserWindow                       ├─ BrowserWindow
-       └─ React UI (mocked output)       │    └─ React UI + terminal renderer
-                                         └─ pseudo-terminal ──► shell (bash, zsh)
-                                              ▲ bytes in/out over the preload bridge
+Electron main process ── window (React + xterm.js) ── preload bridge (fixed list of calls)
+      │  Unix socket, newline-delimited JSON (only this user can open it)
+      ▼
+Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, zsh) per pane
+      │                                     └─ shell integration marks (RFC 0006)
+      ├─ history database (SQLite, RFC 0006)
+      └─ relay connection for other devices (RFC 0009)
 ```
 
 - **Interface**: React 19 and TypeScript, built by Vite. Icons from `lucide-react`.
 - **Desktop shell**: Electron. The window loads the Vite dev server in development (`VITE_DEV_SERVER_URL`) and the built
-  `dist/index.html` otherwise.
+  `dist/index.html` otherwise (Vite builds with relative paths, `base: './'`, so the page loads from disk).
+- **Orbit host**: started by the window if it is not running (`process.execPath` with `ELECTRON_RUN_AS_NODE=1`, so the
+  native node-pty build matches); it owns every session and its scrollback (2 MB per session), listens on
+  `$XDG_RUNTIME_DIR/orbit-terminal/host.sock` (mode 0600 in a 0700 folder), stops after 30 seconds with no sessions and
+  no window, and keeps running while sessions exist. **End All Sessions and Quit** stops it.
+- **Terminal renderer**: xterm.js with the fit, search and web-links add-ons.
+- **Local database**: SQLite through Node's built-in `node:sqlite` (no second native module).
 - **Security rules for the window** (must hold in every phase):
   - `contextIsolation: true` and `nodeIntegration: false`: the page never gets Node.js directly.
-  - The page reaches the system only through what the preload exposes with `contextBridge`. Today that is the platform
-    name only.
-  - Phase 2 adds a narrow bridge (start a session, write bytes, resize, receive bytes, close), never a general "run any
-    Node code" channel.
+  - The page runs sandboxed (`sandbox: true`) and reaches the system only through what the preload exposes with
+    `contextBridge`: a fixed list of named calls. The main process checks every call (for example, only an allowed list
+    of host requests, and only named secrets).
+  - Links open in the system browser; the window never navigates away from the app.
 - **Window**: 1180 × 760 by default, 720 × 480 minimum, hidden-inset title bar, background `#171b1d` (the dark canvas,
   so no white flash on start).
 - **Packaging**: `electron-builder`, Linux directory build (`--linux dir`), app ID `com.orbit.terminal`.
@@ -38,14 +44,22 @@ Electron main process                  Electron main process
 
 ## 3. Implementation
 
-- *Built (24 December 2026):* Vite and React app; Electron main and preload with the security rules above; dev and build
-  scripts. *Not yet:* pseudo-terminal backend, terminal renderer, native OS menus.
+- *Built (24 December 2026):* Vite and React app; Electron main and preload with the window rules; dev and build scripts.
+- *Built (25 December 2026):* node-pty and xterm.js; the Orbit host with sessions that survive closing the window; the
+  narrow bridge; native menus (File, Edit, View, Help) with shortcuts; electron-builder output moved to `release/`; the
+  smoke check (`npm run smoke`), which opens the real window, can type into the first session and saves a screenshot.
+  *Not yet:* packaged build tried on another machine; builds for other systems.
 
 **Where the code lives**
 
-- Electron main process (`electron-main.cjs`): window creation, dev or built page, quit and reopen behaviour.
-- Preload (`electron-preload.cjs`): the `contextBridge` object exposed to the page.
-- Interface entry (`index.html`, `src/main.tsx`).
+- Electron main process (`electron/main.cjs`): window, menus, settings, the allowed list of host requests, feature
+  modules in `electron/features/`.
+- Preload (`electron/preload.cjs`): the bridge, one named call per action.
+- Orbit host (`electron/host/host.cjs`, `electron/host/session.cjs`) and its client (`electron/lib/host-client.cjs`);
+  message framing (`electron/lib/ndjson.cjs`); folders (`electron/lib/paths.cjs`).
+- Interface entry (`index.html`, `src/main.tsx`); bridge types (`src/types.ts`).
+- Tests: `tests/unit.test.cjs` (plain Node) and `tests/host.test.cjs` (real bash on a pseudo-terminal, run with
+  Electron's Node: `npm run test:host`).
 - Build settings (`vite.config.ts`, `tsconfig*.json`, `.oxlintrc.json`, `package.json` `build` section).
 
 ## 4. Decisions
@@ -56,6 +70,12 @@ Electron main process                  Electron main process
 | Electron only as the desktop shell for this phase (24 December 2026) | It hosts the page and packages the app; no system access yet. |
 | Mocked responses until a pseudo-terminal exists (24 December 2026) | Keeps the prototype honest: nothing looks like it runs when it does not. |
 | Context isolation from the start (24 December 2026) | `contextIsolation: true`, `nodeIntegration: false`, preload bridge only. |
+| node-pty for pseudo-terminals (25 December 2026) | Fits the Electron stack without a second language; built for Electron with `electron-rebuild` on install. Answers the open question. |
+| xterm.js as the renderer (25 December 2026) | The usual partner of node-pty; add-ons for fitting, search and links. |
+| Sessions live in a separate host process (25 December 2026) | Sessions survive closing the window and the same process later serves other devices (RFC 0009). |
+| Built-in `node:sqlite` for local data (25 December 2026) | One native module (node-pty) instead of two. |
+| The window chooses session ids (25 December 2026) | The host announces new sessions before it replies; a known id stops the window opening a second tab for the same session. |
+| Mocked responses removed (25 December 2026) | Replaced by real shells; in a plain browser the page says the terminal needs the desktop app. |
 
 *Proposed (25 December 2026):*
 
@@ -63,8 +83,6 @@ Electron main process                  Electron main process
 |---|---|
 | An Orbit service on servers | Account service, end-to-end encrypted sync store and session relay (RFCs 0005, 0009). The first parts of the product not on the person's machine. |
 | Keep the interface runnable in a browser | The same React code serves a web client for live sessions (RFC 0009); system access stays behind the preload bridge or the relay. |
-| Local database for history and AI conversations | SQLite in the Electron main process (RFCs 0006, 0008). |
-| Shell integration scripts | OSC 133 marks for commands and exit codes (RFC 0006). |
 | Shared packages for a second client | Split history, sync, AI and session code into packages used by the desktop app and the VS Code extension (RFC 0012). |
 | Extension host process | VS Code extensions run in a separate Node.js process with a partial `vscode` API, never in the window (RFC 0011). |
 
@@ -72,6 +90,4 @@ Electron main process                  Electron main process
 
 | Topic | Proposal on the table |
 |---|---|
-| Which pseudo-terminal library owns the process lifecycle | `node-pty` (Node.js, used with xterm.js in VS Code, Hyper and Tabby) or `portable-pty` (Rust). `node-pty` fits the current Electron stack without a second language. |
-| Terminal renderer | xterm.js is the usual choice with `node-pty`; not decided. |
 | Server stack for the Orbit service | Not proposed yet; decide with the identity question in RFC 0005. |

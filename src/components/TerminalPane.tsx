@@ -1,0 +1,227 @@
+// One terminal pane: xterm.js drawing a host session (RFC 0003), with marks next to each finished
+// command (RFC 0006) and a find bar.
+import { useEffect, useRef, useState } from 'react'
+import { Terminal } from '@xterm/xterm'
+import type { IMarker } from '@xterm/xterm'
+import { FitAddon } from '@xterm/addon-fit'
+import { SearchAddon } from '@xterm/addon-search'
+import { WebLinksAddon } from '@xterm/addon-web-links'
+import '@xterm/xterm/css/xterm.css'
+import { ChevronDown, ChevronUp, X } from 'lucide-react'
+import { onHostEvent, orbit, formatDuration } from '../bus'
+import { darkTerminal, lightTerminal, terminalFont } from '../theme'
+import type { CommandEntry } from '../types'
+
+export type PaneHandle = {
+  copy: () => void
+  paste: () => void
+  find: () => void
+  focus: () => void
+  writeInput: (text: string) => void
+}
+
+type Props = {
+  sessionId: string
+  title: string
+  dark: boolean
+  focused: boolean
+  ctrlR: boolean
+  onFocus: () => void
+  onShortcut: (action: string) => void
+  onMarkClick: (entry: CommandEntry, x: number, y: number) => void
+  onClose?: () => void
+  registerHandle: (sessionId: string, handle: PaneHandle | null) => void
+}
+
+// Keys the window handles itself; everything else goes to the shell.
+function appShortcut(event: KeyboardEvent, ctrlR: boolean): string | null {
+  if (event.type !== 'keydown') return null
+  const key = event.key.toLowerCase()
+  if (event.ctrlKey && event.shiftKey) {
+    const map: Record<string, string> = { t: 'new-tab', w: 'close-tab', d: 'split', c: 'copy', v: 'paste', f: 'find', b: 'toggle-panel', a: 'assistant', g: 'changes', p: 'new-private-tab', r: 'history' }
+    if (map[key]) return map[key]
+  }
+  if (event.ctrlKey && key === 'tab') return event.shiftKey ? 'previous-tab' : 'next-tab'
+  if (event.ctrlKey && !event.shiftKey && !event.altKey && key === 'r' && ctrlR) return 'history'
+  if (event.ctrlKey && key === ',') return 'settings'
+  return null
+}
+
+export function TerminalPane({ sessionId, title, dark, focused, ctrlR, onFocus, onShortcut, onMarkClick, onClose, registerHandle }: Props) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const termRef = useRef<Terminal | null>(null)
+  const searchRef = useRef<SearchAddon | null>(null)
+  const ctrlRRef = useRef(ctrlR)
+  const shortcutRef = useRef(onShortcut)
+  const markRef = useRef(onMarkClick)
+  const [finding, setFinding] = useState(false)
+  const [query, setQuery] = useState('')
+  const [readOnly, setReadOnly] = useState(false)
+  const [exited, setExited] = useState<number | null>(null)
+
+  useEffect(() => {
+    ctrlRRef.current = ctrlR
+    shortcutRef.current = onShortcut
+    markRef.current = onMarkClick
+  })
+
+  useEffect(() => {
+    const bridge = orbit()
+    const container = containerRef.current
+    if (!bridge || !container) return
+    const term = new Terminal({
+      fontFamily: terminalFont,
+      fontSize: 13,
+      lineHeight: 1.25,
+      cursorBlink: true,
+      allowProposedApi: true,
+      scrollback: 10000,
+      theme: dark ? darkTerminal : lightTerminal,
+      overviewRuler: { width: 8 },
+    })
+    const fit = new FitAddon()
+    const search = new SearchAddon()
+    term.loadAddon(fit)
+    term.loadAddon(search)
+    term.loadAddon(new WebLinksAddon((_event, uri) => bridge.app.openExternal(uri)))
+    term.open(container)
+    termRef.current = term
+    searchRef.current = search
+
+    term.attachCustomKeyEventHandler((event) => {
+      const action = appShortcut(event, ctrlRRef.current)
+      if (action) {
+        event.preventDefault()
+        shortcutRef.current(action)
+        return false
+      }
+      return true
+    })
+
+    let disposed = false
+    let pendingMarker: IMarker | undefined
+    const input = term.onData((data) => {
+      bridge.host.request({ t: 'input', id: sessionId, data }).catch(() => setReadOnly(true))
+    })
+
+    const doFit = () => {
+      if (disposed || !container.offsetWidth || !container.offsetHeight) return
+      try {
+        fit.fit()
+        bridge.host.request({ t: 'resize', id: sessionId, cols: term.cols, rows: term.rows }).catch(() => {})
+      } catch {
+        // not laid out yet
+      }
+    }
+    const observer = new ResizeObserver(() => doFit())
+    observer.observe(container)
+
+    const unsubscribe = onHostEvent((event) => {
+      if (!('id' in event) || event.id !== sessionId) return
+      if (event.t === 'data') term.write(event.data)
+      else if (event.t === 'exit') setExited(event.code)
+      else if (event.t === 'command-start') {
+        // the command line is the row above the cursor once Enter was pressed
+        pendingMarker = term.registerMarker(-1)
+      } else if (event.t === 'command') {
+        const marker = pendingMarker
+        pendingMarker = undefined
+        if (!marker || marker.isDisposed) return
+        const entry = event.entry
+        const ok = entry.exitCode === 0
+        const decoration = term.registerDecoration({
+          marker,
+          x: Math.max(0, term.cols - 3),
+          width: 2,
+          overviewRulerOptions: { color: ok ? '#55bda7' : '#e06c6c', position: 'left' },
+        })
+        decoration?.onRender((element) => {
+          element.classList.add('command-mark', ok ? 'ok' : 'failed')
+          element.title = `${ok ? 'Worked' : `Failed (exit code ${entry.exitCode})`} · ${formatDuration(entry.durationMs)}${entry.recorded ? ' · click to copy or run again' : ''}`
+          element.onclick = (e) => {
+            if (entry.recorded) markRef.current(entry, e.clientX, e.clientY)
+          }
+        })
+      } else if (event.t === 'control') {
+        setReadOnly(false)
+      }
+    })
+
+    bridge.host.request<{ snapshot: string }>({ t: 'attach', id: sessionId }).then((result) => {
+      if (disposed) return
+      term.write(result.snapshot)
+      doFit()
+    }).catch((error: Error) => {
+      term.write(`\r\n\x1b[31m${error.message}\x1b[0m\r\n`)
+    })
+
+    registerHandle(sessionId, {
+      copy: () => {
+        const text = term.getSelection()
+        if (text) navigator.clipboard.writeText(text)
+      },
+      paste: () => {
+        navigator.clipboard.readText().then((text) => {
+          if (text) term.paste(text)
+        })
+      },
+      find: () => setFinding(true),
+      focus: () => term.focus(),
+      writeInput: (text) => {
+        bridge.host.request({ t: 'input', id: sessionId, data: text }).catch(() => {})
+        term.focus()
+      },
+    })
+
+    return () => {
+      disposed = true
+      registerHandle(sessionId, null)
+      unsubscribe()
+      input.dispose()
+      observer.disconnect()
+      bridge.host.request({ t: 'detach', id: sessionId }).catch(() => {})
+      term.dispose()
+    }
+    // the terminal is created once per session; theme changes are applied below
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId])
+
+  useEffect(() => {
+    if (termRef.current) termRef.current.options.theme = dark ? darkTerminal : lightTerminal
+  }, [dark])
+
+  useEffect(() => {
+    if (focused) termRef.current?.focus()
+  }, [focused])
+
+  const findNext = (backwards = false) => {
+    if (!query) return
+    if (backwards) searchRef.current?.findPrevious(query)
+    else searchRef.current?.findNext(query)
+  }
+
+  return (
+    <div className={focused ? 'pane focused' : 'pane'} onMouseDown={onFocus}>
+      <div className="pane-title">
+        <span>{title}</span>
+        {readOnly && <span className="pane-note">Another device is typing · type to take control</span>}
+        {onClose && (
+          <button className="pane-action" onClick={onClose} aria-label="Close pane" title="Close pane">
+            <X size={14} />
+          </button>
+        )}
+      </div>
+      {finding && (
+        <form className="find-bar" onSubmit={(e) => { e.preventDefault(); findNext() }}>
+          <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find in terminal" aria-label="Find in terminal"
+            onKeyDown={(e) => { if (e.key === 'Escape') { setFinding(false); termRef.current?.focus() } }} />
+          <button type="button" className="pane-action" onClick={() => findNext(true)} aria-label="Previous match"><ChevronUp size={14} /></button>
+          <button type="submit" className="pane-action" aria-label="Next match"><ChevronDown size={14} /></button>
+          <button type="button" className="pane-action" onClick={() => { setFinding(false); termRef.current?.focus() }} aria-label="Close find"><X size={14} /></button>
+        </form>
+      )}
+      <div className="terminal-host" ref={containerRef} />
+      {exited !== null && <div className="pane-exited">The shell ended (exit code {exited}). Close this pane or open a new terminal.</div>}
+    </div>
+  )
+}

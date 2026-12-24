@@ -1,0 +1,92 @@
+// The only way the page reaches the system (RFC 0002): a fixed list of calls, no general channel.
+const { contextBridge, ipcRenderer } = require('electron')
+
+function listen(channel) {
+  return (callback) => {
+    const handler = (_event, payload) => callback(payload)
+    ipcRenderer.on(channel, handler)
+    return () => ipcRenderer.removeListener(channel, handler)
+  }
+}
+
+const invoke = (channel) => (...args) => ipcRenderer.invoke(channel, ...args)
+
+contextBridge.exposeInMainWorld('orbit', {
+  platform: process.platform,
+  host: {
+    request: invoke('host:request'),
+    onEvent: listen('host:event'),
+  },
+  settings: {
+    get: invoke('settings:get'),
+    update: invoke('settings:update'),
+    onChange: listen('settings:changed'),
+  },
+  workspace: { save: invoke('workspace:save') },
+  secrets: { set: invoke('secrets:set'), has: invoke('secrets:has') },
+  app: {
+    info: invoke('app:info'),
+    openExternal: invoke('app:open-external'),
+    notify: invoke('app:notify'),
+    endAllSessions: invoke('app:end-all-sessions'),
+    onTheme: listen('app:theme'),
+    onMenu: listen('menu:action'),
+  },
+  history: {
+    search: invoke('history:search'),
+    delete: invoke('history:delete'),
+    clear: invoke('history:clear'),
+  },
+  git: {
+    status: invoke('git:status'),
+    diff: invoke('git:diff'),
+    action: invoke('git:action'),
+    pullRequest: invoke('git:pull-request'),
+    createPullRequest: invoke('git:create-pull-request'),
+    connectHost: invoke('git:connect-host'),
+    disconnectHost: invoke('git:disconnect-host'),
+    hostStatus: invoke('git:host-status'),
+    onDeviceCode: listen('git:device-code'),
+  },
+  ai: {
+    preview: invoke('ai:preview'),
+    ask: invoke('ai:ask'),
+    cancel: invoke('ai:cancel'),
+    testProvider: invoke('ai:test-provider'),
+    startAgent: invoke('ai:agent-start'),
+    approve: invoke('ai:agent-approve'),
+    stopAgent: invoke('ai:agent-stop'),
+    mcpStatus: invoke('ai:mcp-status'),
+    skills: invoke('ai:skills'),
+    conversations: invoke('ai:conversations'),
+    onEvent: listen('ai:event'),
+  },
+  account: {
+    status: invoke('account:status'),
+    providers: invoke('account:providers'),
+    signIn: invoke('account:sign-in'),
+    signInWithCode: invoke('account:sign-in-device'),
+    link: invoke('account:link'),
+    unlink: invoke('account:unlink'),
+    devices: invoke('account:devices'),
+    revokeDevice: invoke('account:revoke-device'),
+    signOut: invoke('account:sign-out'),
+    deleteAccount: invoke('account:delete'),
+    onEvent: listen('account:event'),
+  },
+  sync: {
+    status: invoke('sync:status'),
+    enable: invoke('sync:enable'),
+    disable: invoke('sync:disable'),
+    now: invoke('sync:now'),
+    recoveryKey: invoke('sync:recovery-key'),
+    useRecoveryKey: invoke('sync:use-recovery-key'),
+    createPairingCode: invoke('sync:create-pairing-code'),
+    usePairingCode: invoke('sync:use-pairing-code'),
+    remoteStatus: invoke('sync:remote-status'),
+    setRemote: invoke('sync:set-remote'),
+    approveViewer: invoke('sync:approve-viewer'),
+    revokeViewer: invoke('sync:revoke-viewer'),
+    onEvent: listen('sync:event'),
+  },
+})

@@ -20,8 +20,8 @@ Never let the code silently contradict an RFC. If they disagree, ask which one i
 Code comments cite the RFC (`(RFC 0003)`), not section numbers.
 
 ## Principles
-- **Prototype honesty.** Until a pseudo-terminal exists, responses are mocked and nothing may look like it runs a real
-  command (RFC 0001, RFC 0002).
+- **Sessions live in the host.** Shells run in the Orbit host (`electron/host/`), never in the window; the window asks
+  the host through the allowed list in `electron/main.cjs` (RFC 0002).
 - **Emulator, not shell.** Orbit Terminal is the window; it runs the person's own shell (RFC 0001).
 - **Locked-down window.** `contextIsolation: true`, `nodeIntegration: false`; the page reaches the system only through a
   narrow preload bridge (RFC 0002).
@@ -30,4 +30,6 @@ Code comments cite the RFC (`(RFC 0003)`), not section numbers.
 - **Hide, don't overlap.** Narrow windows remove secondary information instead of covering the terminal (RFC 0004).
 
 ## Checks
-`npm run build` and `npm run lint` must pass before a change is done.
+`npm run build`, `npm run lint` and `npm test` must pass before a change is done. After changing the window, run
+`npm run smoke` and look at the screenshot. After `npm install` or an Electron upgrade, node-pty is rebuilt for Electron
+(`npm run rebuild-native`).

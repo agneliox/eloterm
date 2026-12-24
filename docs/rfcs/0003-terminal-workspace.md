@@ -1,15 +1,15 @@
 # RFC 0003: Terminal Workspace
 
-- **Status**: Accepted; built as a prototype (24 December 2026)
-- **Module**: Terminal workspace (tabs, panes, command input, process panel, status bar)
-- **Needs**: RFC 0002 (a pseudo-terminal backend, for anything beyond mocked output)
+- **Status**: Accepted; built with real shells (25 December 2026)
+- **Module**: Terminal workspace (tabs, panes, process panel, status bar, shortcuts)
+- **Needs**: RFC 0002 (the Orbit host and its pseudo-terminals)
 - **Updated**: 25 December 2026
 
 ## 1. Summary
 
-The terminal workspace is the main window: tabs across the top, one or two terminal panes, a command line, a process
-panel on the right and a status bar at the bottom. In the prototype every response is mocked; the workspace never
-pretends to run a real shell.
+The terminal workspace is the main window: tabs across the top, one or two terminal panes per tab, a side panel on the
+right and a status bar at the bottom. Every pane is a real shell running in the Orbit host, so tabs and their output
+come back after the window closes and reopens.
 
 ## 2. Specification
 
@@ -17,49 +17,73 @@ pretends to run a real shell.
 
 | Part | What it does |
 | --- | --- |
-| Side rail | Brand mark, Terminals (active) and Search terminals buttons. |
-| Tabs | One tab per terminal session. **New terminal** (+) adds `shell N` and selects it. Every tab except the first can be closed. |
-| Top actions | **Split terminal**, **Toggle theme**, **Toggle process panel**. |
-| Primary pane | Title (`zsh`), **Clear terminal**, the output, and the command line with its prompt. |
-| Secondary pane | Opens with **Split terminal**; shows a second view (`server`) and closes with its own ×. |
-| Process panel | Session processes with a running or idle dot, an active count, and CPU, Memory and Up time figures. |
-| Status bar | Branch, shell, encoding, cursor position. |
+| Side rail | Brand mark; **Processes**, **Search history**, **Changes**, **Assistant** switch the side panel or open a dialog; **Account and sync** and **Settings** at the bottom. |
+| Tabs | One tab per terminal. **New terminal** (+) opens a shell in the focused pane's folder. A dot shows a running command; a lock marks a private tab; a robot marks a tab running an AI tool (RFC 0008). × closes the tab and ends its shells. |
+| Top actions | **Split terminal**, **Toggle theme**, **Toggle side panel**. |
+| Panes | Each pane is its own shell, with a title, **Find** (Ctrl+Shift+F) and, for a second pane, ×. **Split terminal** opens a second shell in the same folder, side by side. |
+| Side panel | **Processes** (below), **Changes** (RFC 0007), **Assistant** (RFC 0008) or **Account and sync** (RFC 0005, RFC 0009). |
+| Status bar | Branch and changes (RFC 0007), shell, encoding, "shell integration off" or "private" when they apply, the AI tool running, and the focused pane's folder. |
+
+**Processes panel**: every process under the focused pane's shell (name, running or idle, CPU, memory, the foreground
+process marked), the session's CPU, memory and up time, refreshed every 2 seconds, and **Recent commands** in that pane
+with copy and put-on-the-line buttons.
+
+**Keyboard shortcuts** (also in the menus):
+
+| Keys | Action |
+| --- | --- |
+| Ctrl+Shift+T / Ctrl+Shift+P | New terminal / new private terminal |
+| Ctrl+Shift+D | Split terminal |
+| Ctrl+Shift+W | Close terminal |
+| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |
+| Ctrl+Shift+C / Ctrl+Shift+V | Copy / paste |
+| Ctrl+Shift+F | Find in the pane |
+| Ctrl+R | Search history (can be given back to the shell, RFC 0006) |
+| Ctrl+Shift+B / Ctrl+Shift+A / Ctrl+Shift+G | Side panel / assistant / changes |
+| Ctrl+, | Settings |
+
+All other keys go to the shell.
 
 **Rules**
 
-- The command line accepts local mock commands only: `ls`, `pwd`, `git status` and `clear`. Anything else answers
-  `command not found: <command>`, shown as an error line.
-- `clear` and **Clear terminal** empty the output.
-- Output lines have a kind (muted, prompt, output, success, error), each with its own colour ([RFC 0004](0004-design-themes-and-layout.md)).
-- The output area is announced to screen readers as it changes (`aria-live="polite"`).
-- The process panel reports session state and resource summaries.
+- At least one terminal is always open: closing the last one opens a new one.
+- When a tab closes, the selection moves to its neighbour.
+- Tabs, splits and the active tab are saved; reopening the window reattaches to the sessions still running in the host
+  and replays their output. Sessions started outside the window (an agent, RFC 0008) get a tab of their own.
+- If the connection to the host drops, a banner says so and the window reconnects (restarting the host if needed).
+- Output is announced to screen readers by xterm.js's own accessibility layer.
 
 ## 3. Implementation
 
-- *Built (24 December 2026):* everything in the table above. Tabs, split, theme and panel toggles, clear and the four
-  mock commands work. *Not yet:* each tab having its own output (all tabs share one output today); real processes and
-  figures in the panel and the status bar (all fixed text); search; command history (arrow keys; now [RFC 0006](0006-command-history.md)); the real git branch in the status bar
-  ([RFC 0007](0007-version-control.md)); keyboard shortcuts;
-  tab persistence; closing a tab does not move the selection to another tab.
+- *Built (24 December 2026):* the prototype with mocked responses.
+- *Built (25 December 2026):* everything above with real shells: tabs and splits with their own sessions, private tabs,
+  the processes panel from `/proc`, the status bar, find, shortcuts and menus, saved layout and reattach after the window
+  closes, command marks (RFC 0006). Checked with `npm run test:host` and the smoke check (screenshots of the real
+  window). *Not yet:* SSH sessions in the tab model; renaming a tab; dragging tabs.
 
 **Where the code lives**
 
-- Workspace component (`src/App.tsx`): state for tabs, active tab, output lines, command, theme, panel and split; the
-  mock responses in `runCommand`.
-- Styles (`src/App.css`): rail, top bar, tabs, panes, process panel, status bar.
+- Window and workspace state (`src/App.tsx`): tabs, panes, side panel, shortcuts, saved layout.
+- Terminal pane (`src/components/TerminalPane.tsx`): xterm.js, find, command marks, which keys go to the window.
+- Processes panel (`src/components/ProcessPanel.tsx`), status bar (`src/components/StatusBar.tsx`).
+- Session figures from `/proc` (`electron/lib/procstats.cjs`); sessions and scrollback (`electron/host/`).
+- Styles (`src/App.css`).
 
 ## 4. Decisions
 
 | Decision | Detail |
 |---|---|
-| Mocked responses only (24 December 2026) | Until RFC 0002's backend exists, the command line answers four commands from a fixed list. |
-| The first tab cannot be closed (24 December 2026) | Keeps at least one session open. |
+| Mocked responses only (24 December 2026) | Until RFC 0002's backend existed, the command line answered four commands from a fixed list. Replaced on 25 December 2026. |
+| The first tab cannot be closed (24 December 2026) | Kept at least one session open. Replaced on 25 December 2026 by "closing the last tab opens a new one". |
+| Closing the last tab opens a new one (25 December 2026) | Any tab can be closed, including the first; one terminal is always open. |
+| The split pane is a second shell (25 December 2026) | Answers the open question: the secondary pane is a real shell in the same folder, not a fixed view. |
+| Session restoration through the host (25 December 2026) | Answers the open question: sessions keep running in the host (RFC 0002) and the layout is saved in settings, so reopening reattaches. |
+| One side panel switched from the rail (25 December 2026) | Answers the open question: Processes, Changes, Assistant and Account share the right panel. |
+| The status bar shows the folder instead of the cursor position (25 December 2026) | A line and column mean nothing in a shell; the folder does. |
 
 ## 5. Open questions
 
 | Topic | Proposal on the table |
 |---|---|
-| Session restoration | Local file state or profile-based state. |
 | SSH sessions in the tab model | How an SSH session appears among the tabs: not proposed yet. |
-| Where the AI assistant and the Changes panel sit | Beside **Processes** in the right panel, or a panel each (RFCs 0007, 0008). |
-| What the secondary pane holds | Today a fixed "server" view; with a real backend it could be a second shell. |
+| Renaming tabs | Double-click the title; or follow the running command's name automatically. |

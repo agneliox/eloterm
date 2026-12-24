@@ -1,0 +1,244 @@
+// Shapes shared by the page and the Electron bridge (electron/preload.cjs).
+
+export type SessionInfo = {
+  id: string
+  name: string
+  shell: string
+  cwd: string
+  pid: number
+  cols: number
+  rows: number
+  private: boolean
+  integrated: boolean
+  createdAt: number
+  exited: boolean
+  exitCode: number | null
+  controller: string | null
+  running: boolean
+  agent: boolean
+}
+
+export type CommandEntry = {
+  id: string
+  command: string | null
+  recorded: boolean
+  saved?: boolean
+  cwd: string | null
+  startedAt: number
+  durationMs: number | null
+  exitCode: number | null
+  sessionId: string | null
+  tabTitle: string | null
+  device: string | null
+  host: string | null
+  branch: string | null
+  outputTail?: string | null
+  deleted?: boolean
+}
+
+export type ProcessInfo = { pid: number; name: string; command: string; state: string; cpu: number; memory: number; foreground: boolean }
+
+export type SessionStats = {
+  processes: ProcessInfo[]
+  cpu: number
+  memory: number
+  uptimeMs: number
+  cwd: string | null
+  foreground: { pid: number; name: string; command: string } | null
+}
+
+export type HostEvent =
+  | { t: 'data'; id: string; data: string }
+  | { t: 'exit'; id: string; code: number }
+  | { t: 'cwd'; id: string; cwd: string }
+  | { t: 'command-start'; id: string; command: string | null; cwd: string }
+  | { t: 'command'; id: string; entry: CommandEntry }
+  | { t: 'sessions'; sessions: SessionInfo[] }
+  | { t: 'control'; id: string; controller: string; kind: string }
+  | { t: 'host-disconnected' }
+  | { t: 'host-reconnected' }
+
+export type AiContextLevel = 'none' | 'line' | 'commands' | 'output'
+export type ApprovalMode = 'ask' | 'safe' | 'folder'
+export type ProviderId = 'anthropic' | 'openai' | 'google' | 'ollama'
+
+export type McpServerConfig = { name: string; command?: string; args?: string[]; url?: string; enabled: boolean; envKeys?: string[] }
+
+export type Settings = {
+  theme: 'system' | 'dark' | 'light'
+  shellIntegration: boolean | null
+  keepSessionsRunning: boolean
+  history: { enabled: boolean; secretAction: 'mask' | 'drop'; keepFailedOutput: boolean; ctrlR: boolean }
+  ai: {
+    provider: ProviderId | null
+    models: Record<ProviderId, string>
+    baseUrls: { openai: string; ollama: string }
+    context: AiContextLevel
+    includeGit: boolean
+    showBeforeSend: boolean
+    approvalMode: ApprovalMode
+    allowedFolder: string | null
+    networkAllow: string[]
+    mcpServers: McpServerConfig[]
+    allowedTools: string[]
+    agentSandbox: boolean
+    aiToolsNotify: boolean
+  }
+  git: { codeHost: { github: { clientId: string }; gitlab: { clientId: string; baseUrl: string } } }
+  account: { server: string }
+  sync: { enabled: boolean; kinds: { settings: boolean; history: boolean; workspaces: boolean; ai: boolean; skills: boolean } }
+  telemetry: boolean
+  workspace: Workspace | null
+}
+
+export type Tab = {
+  id: string
+  title: string
+  private: boolean
+  panes: string[]
+  aiContext?: AiContextLevel
+  noAi?: boolean
+}
+
+export type Workspace = { tabs: Tab[]; activeTab: string | null }
+
+export type GitFile = { path: string; index: string; worktree: string; staged: boolean; untracked: boolean }
+export type GitStatus = {
+  repo: boolean
+  root?: string
+  branch?: string | null
+  upstream?: string | null
+  ahead?: number
+  behind?: number
+  files?: GitFile[]
+}
+
+export type PullRequestInfo = {
+  host: 'github' | 'gitlab'
+  connected: boolean
+  number?: number
+  title?: string
+  state?: string
+  url?: string
+  reviews?: { approved: number; changesRequested: number }
+  checks?: { total: number; passed: number; failed: number; pending: number }
+  error?: string
+}
+
+export type AiEvent =
+  | { type: 'text'; requestId: string; text: string }
+  | { type: 'done'; requestId: string; text: string; conversationId?: string }
+  | { type: 'error'; requestId: string; message: string }
+  | { type: 'agent-step'; agentId: string; step: AgentStep }
+  | { type: 'agent-approval'; agentId: string; approvalId: string; kind: 'command' | 'tool'; detail: string; reason: string }
+  | { type: 'agent-done'; agentId: string; summary: string }
+  | { type: 'agent-error'; agentId: string; message: string }
+
+export type AgentStep = { kind: 'thought' | 'command' | 'result' | 'tool' | 'skipped'; text: string; exitCode?: number | null }
+
+export type AccountStatus = {
+  signedIn: boolean
+  server: string
+  account?: { id: string; name: string; email?: string | null }
+  providers?: string[]
+  deviceId?: string
+}
+
+export type DeviceInfo = { id: string; name: string; createdAt: number; lastSeenAt: number; current: boolean }
+
+export type SyncStatus = {
+  enabled: boolean
+  hasKey: boolean
+  lastSyncAt: number | null
+  error: string | null
+  pending: number
+}
+
+export type RemoteStatus = {
+  enabled: boolean
+  connected: boolean
+  hostId: string
+  viewers: { id: string; name: string; approved: boolean; fingerprint: string }[]
+  pending: { id: string; name: string; fingerprint: string }[]
+}
+
+type Unsubscribe = () => void
+
+export type OrbitBridge = {
+  platform: string
+  host: { request: <T = unknown>(message: Record<string, unknown>) => Promise<T>; onEvent: (cb: (e: HostEvent) => void) => Unsubscribe }
+  settings: { get: () => Promise<Settings>; update: (patch: unknown) => Promise<Settings>; onChange: (cb: (s: Settings) => void) => Unsubscribe }
+  workspace: { save: (w: Workspace) => Promise<boolean> }
+  secrets: { set: (name: string, value: string | null) => Promise<boolean>; has: (name: string) => Promise<boolean> }
+  app: {
+    info: () => Promise<{ platform: string; version: string; dark: boolean; home: string }>
+    openExternal: (url: string) => Promise<void>
+    notify: (title: string, body: string) => Promise<boolean>
+    endAllSessions: () => Promise<boolean>
+    onTheme: (cb: (dark: boolean) => void) => Unsubscribe
+    onMenu: (cb: (action: string) => void) => Unsubscribe
+  }
+  history: {
+    search: (filters: Record<string, unknown>) => Promise<CommandEntry[]>
+    delete: (id: string) => Promise<boolean>
+    clear: () => Promise<boolean>
+  }
+  git: {
+    status: (cwd: string) => Promise<GitStatus>
+    diff: (cwd: string, file: string, staged: boolean) => Promise<string>
+    action: (sessionId: string, cwd: string, action: string, args?: Record<string, unknown>) => Promise<{ exitCode: number | null }>
+    pullRequest: (cwd: string) => Promise<PullRequestInfo | null>
+    createPullRequest: (cwd: string, input: { title: string; body: string; base: string }) => Promise<PullRequestInfo>
+    connectHost: (host: 'github' | 'gitlab') => Promise<boolean>
+    disconnectHost: (host: 'github' | 'gitlab') => Promise<boolean>
+    hostStatus: () => Promise<{ github: boolean; gitlab: boolean }>
+    onDeviceCode: (cb: (info: { host: string; userCode: string; verificationUri: string }) => void) => Unsubscribe
+  }
+  ai: {
+    preview: (input: Record<string, unknown>) => Promise<{ text: string; masked: number }>
+    ask: (input: Record<string, unknown>) => Promise<{ requestId: string }>
+    cancel: (requestId: string) => Promise<boolean>
+    testProvider: (provider: ProviderId) => Promise<{ ok: boolean; message: string; models?: string[] }>
+    startAgent: (input: Record<string, unknown>) => Promise<{ agentId: string; sessionId: string }>
+    approve: (agentId: string, approvalId: string, decision: 'run' | 'skip' | 'always') => Promise<boolean>
+    stopAgent: (agentId: string) => Promise<boolean>
+    mcpStatus: () => Promise<{ name: string; connected: boolean; tools: string[]; error?: string }[]>
+    skills: (cwd?: string) => Promise<{ name: string; description: string; path: string }[]>
+    conversations: () => Promise<{ id: string; title: string; updatedAt: number; messages: { role: string; content: string }[] }[]>
+    onEvent: (cb: (e: AiEvent) => void) => Unsubscribe
+  }
+  account: {
+    status: () => Promise<AccountStatus>
+    providers: () => Promise<{ id: string; name: string }[]>
+    signIn: (provider: string) => Promise<AccountStatus>
+    signInWithCode: () => Promise<AccountStatus>
+    link: (provider: string) => Promise<AccountStatus>
+    unlink: (provider: string) => Promise<AccountStatus>
+    devices: () => Promise<DeviceInfo[]>
+    revokeDevice: (id: string) => Promise<boolean>
+    signOut: () => Promise<boolean>
+    deleteAccount: () => Promise<boolean>
+    onEvent: (cb: (e: { type: string; userCode?: string; verificationUri?: string; message?: string }) => void) => Unsubscribe
+  }
+  sync: {
+    status: () => Promise<SyncStatus>
+    enable: () => Promise<{ recoveryKey: string | null; status: SyncStatus }>
+    disable: () => Promise<SyncStatus>
+    now: () => Promise<SyncStatus>
+    recoveryKey: () => Promise<string | null>
+    useRecoveryKey: (key: string) => Promise<SyncStatus>
+    createPairingCode: () => Promise<string>
+    usePairingCode: (code: string) => Promise<SyncStatus>
+    remoteStatus: () => Promise<RemoteStatus>
+    setRemote: (enabled: boolean) => Promise<RemoteStatus>
+    approveViewer: (id: string) => Promise<RemoteStatus>
+    revokeViewer: (id: string) => Promise<RemoteStatus>
+    onEvent: (cb: (e: { type: string; status?: SyncStatus; remote?: RemoteStatus }) => void) => Unsubscribe
+  }
+}
+
+declare global {
+  interface Window {
+    orbit?: OrbitBridge
+  }
+}

@@ -1,0 +1,126 @@
+// End-to-end host tests with a real bash on a pseudo-terminal. Run under Electron's Node
+// (npm run test:host), because node-pty is built for Electron.
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const { tempDirs, waitFor } = require('./helpers.cjs')
+
+const root = tempDirs('host')
+process.env.HOME = path.join(root, 'home') // no personal ~/.bashrc in tests
+fs.mkdirSync(process.env.HOME, { recursive: true })
+process.env.SHELL = '/bin/bash'
+process.env.ORBIT_HOST_IDLE_MS = '600000'
+
+const paths = require('../electron/lib/paths.cjs')
+const { Host, serveLocal } = require('../electron/host/host.cjs')
+const { HostClient } = require('../electron/lib/host-client.cjs')
+
+const host = new Host()
+serveLocal(host, paths.socketPath())
+const client = new HostClient()
+const events = []
+client.on('event', (e) => events.push(e))
+
+test.after(() => {
+  client.close()
+  for (const s of host.sessions.values()) s.kill()
+  host.server.close()
+  clearTimeout(host.idleTimer)
+  host.history.close()
+})
+
+async function newSession(options = {}) {
+  const session = await client.request({ t: 'create', options: { cols: 100, rows: 30, cwd: process.env.HOME, ...options } })
+  await client.request({ t: 'attach', id: session.id })
+  // wait for the first prompt (shell integration sends a cwd mark with each prompt)
+  await waitFor(() => host.sessions.get(session.id)?.scrollback.join('').includes('\x1b]133;A'))
+  return session
+}
+
+function commandsFor(id) {
+  return events.filter((e) => e.t === 'command' && e.id === id).map((e) => e.entry)
+}
+
+test('connects and creates a bash session with shell integration', { timeout: 15000 }, async () => {
+  const hello = await client.connect({ spawnIfMissing: false })
+  assert.ok(hello.hostId)
+  const session = await newSession({ name: 'first' })
+  assert.equal(session.shell, 'bash')
+  assert.equal(session.integrated, true)
+  const list = await client.request({ t: 'list' })
+  assert.equal(list.length, 1)
+})
+
+test('records commands with exit code, folder and duration; ignores a leading space', { timeout: 15000 }, async () => {
+  const session = await newSession()
+  await client.request({ t: 'input', id: session.id, data: 'echo hello-orbit\r' })
+  await waitFor(() => commandsFor(session.id).length >= 1)
+  await client.request({ t: 'input', id: session.id, data: 'false\r' })
+  await waitFor(() => commandsFor(session.id).length >= 2)
+  await client.request({ t: 'input', id: session.id, data: ' echo secret-hidden\r' })
+  await waitFor(() => commandsFor(session.id).length >= 3)
+  await client.request({ t: 'input', id: session.id, data: 'mkdir -p sub && cd sub\r' })
+  await waitFor(() => events.some((e) => e.t === 'cwd' && e.id === session.id && e.cwd.endsWith('/sub')))
+
+  const [first, second, third] = commandsFor(session.id)
+  assert.equal(first.command, 'echo hello-orbit')
+  assert.equal(first.exitCode, 0)
+  assert.equal(first.cwd, process.env.HOME)
+  assert.ok(first.outputTail.includes('hello-orbit'))
+  assert.equal(second.command, 'false')
+  assert.equal(second.exitCode, 1)
+  assert.equal(third.recorded, false)
+  assert.equal(third.command, null)
+
+  const saved = host.history.search({ sessionId: session.id })
+  assert.deepEqual(saved.map((e) => e.command).sort(), ['echo hello-orbit', 'false', 'mkdir -p sub && cd sub'])
+})
+
+test('masks secrets before saving to history', { timeout: 15000 }, async () => {
+  const session = await newSession()
+  await client.request({ t: 'input', id: session.id, data: 'export MY_API_TOKEN=abc123456789 && true\r' })
+  await waitFor(() => commandsFor(session.id).length >= 1)
+  const [entry] = host.history.search({ sessionId: session.id })
+  assert.equal(entry.command, 'export MY_API_TOKEN=•••• && true')
+})
+
+test('a private session records nothing', { timeout: 15000 }, async () => {
+  const session = await newSession({ private: true })
+  await client.request({ t: 'input', id: session.id, data: 'echo private-run\r' })
+  await waitFor(() => commandsFor(session.id).length >= 1)
+  assert.equal(commandsFor(session.id)[0].recorded, false)
+  assert.equal(host.history.search({ sessionId: session.id }).length, 0)
+})
+
+test('runs a command visibly and returns its result', { timeout: 15000 }, async () => {
+  const session = await newSession()
+  const result = await client.request({ t: 'run', id: session.id, command: 'printf "run-ok\\n"; exit_code_test() { return 3; }; exit_code_test' })
+  assert.equal(result.exitCode, 3)
+  assert.ok(result.outputTail.includes('run-ok'))
+})
+
+test('reports processes, memory and the foreground process', { timeout: 15000 }, async () => {
+  const session = await newSession()
+  await client.request({ t: 'input', id: session.id, data: 'sleep 30\r' })
+  await waitFor(() => events.some((e) => e.t === 'command-start' && e.id === session.id))
+  await new Promise((r) => setTimeout(r, 200))
+  const stats = await client.request({ t: 'stats', id: session.id })
+  assert.ok(stats.processes.some((p) => p.name === 'sleep'))
+  assert.equal(stats.foreground.name, 'sleep')
+  assert.ok(stats.memory > 0)
+  await client.request({ t: 'input', id: session.id, data: '\x03' })
+})
+
+test('reattaching returns the scrollback; killing ends the session', { timeout: 15000 }, async () => {
+  const session = await newSession()
+  await client.request({ t: 'input', id: session.id, data: 'echo keep-me\r' })
+  await waitFor(() => commandsFor(session.id).length >= 1)
+  const second = new HostClient()
+  await second.connect({ spawnIfMissing: false })
+  const attached = await second.request({ t: 'attach', id: session.id })
+  assert.ok(attached.snapshot.includes('keep-me'))
+  second.close()
+  await client.request({ t: 'kill', id: session.id })
+  await waitFor(() => events.some((e) => e.t === 'exit' && e.id === session.id))
+})

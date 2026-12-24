@@ -6,16 +6,17 @@ Each phase ships complete pieces. Struck-through items are built; the rest is op
 1. **Visual prototype (built 24 December 2026)**: ~~workspace with tabs, split pane, command line with mock commands,
    process panel, status bar ([RFC 0003](rfcs/0003-terminal-workspace.md))~~ built; ~~dark and light themes,
    narrow-window layouts ([RFC 0004](rfcs/0004-design-themes-and-layout.md))~~ built; ~~Electron shell with context
-   isolation ([RFC 0002](rfcs/0002-architecture-and-technology.md))~~ built; still to do: launch the Electron window on
-   Linux and record the result; settle the product name; remove the starter files nothing uses.
-2. **Real terminal ([RFC 0002](rfcs/0002-architecture-and-technology.md))**: choose the pseudo-terminal library
-   (`node-pty` or `portable-pty`) and the renderer (xterm.js likely); a narrow preload bridge; one real shell per tab,
-   each tab with its own output; the process panel and status bar from the real session.
-3. **Daily use ([RFC 0003](rfcs/0003-terminal-workspace.md))**: keyboard shortcuts; search; saved and restored sessions;
-   profiles; SSH sessions in the tab model; native OS menus; following the system theme; security basics: keychain and
-   secret filters ([RFC 0010](rfcs/0010-security-and-privacy.md)).
-   - **Command history** ([RFC 0006](rfcs/0006-command-history.md)): shell integration, local database, search,
-     private tabs.
+   isolation ([RFC 0002](rfcs/0002-architecture-and-technology.md))~~ built; ~~launch the Electron window on Linux and
+   record the result~~ done 25 December 2026 (smoke check); ~~remove the starter files nothing uses~~ done 25 December
+   2026; still to do: settle the product name.
+2. **Real terminal (built 25 December 2026, [RFC 0002](rfcs/0002-architecture-and-technology.md))**: ~~choose the
+   pseudo-terminal library (node-pty) and the renderer (xterm.js); a narrow preload bridge; one real shell per pane;
+   the process panel and status bar from the real session; sessions that survive closing the window~~ built.
+3. **Daily use ([RFC 0003](rfcs/0003-terminal-workspace.md))**: ~~keyboard shortcuts; find; saved and restored sessions;
+   native OS menus; following the system theme; security basics: keychain and secret filters
+   ([RFC 0010](rfcs/0010-security-and-privacy.md))~~ built 25 December 2026; profiles; SSH sessions in the tab model.
+   - **Command history** ([RFC 0006](rfcs/0006-command-history.md)): ~~shell integration, local database, search,
+     private tabs~~ built 25 December 2026; Fish, importing shell history.
    - **Git** ([RFC 0007](rfcs/0007-version-control.md)): branch and changes in the status bar, the Changes panel.
 4. **AI-first** ([RFC 0008](rfcs/0008-ai-assistant-agents-and-mcp.md)): provider layer with your own key and local
    models; command from words, explain, fix a failure; agents with approval modes; MCP client; skills; MCP server later.

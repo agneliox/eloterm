@@ -1,0 +1,257 @@
+// Electron main process (RFC 0002): the window, the connection to the Orbit host, settings, and the
+// feature modules (history, git, AI, accounts, sync). The page reaches all of this only through the
+// narrow bridge in preload.cjs; every channel here checks what it is given.
+const { app, BrowserWindow, ipcMain, Menu, nativeTheme, shell, Notification } = require('electron')
+const path = require('node:path')
+const { HostClient } = require('./lib/host-client.cjs')
+const { Settings } = require('./lib/settings.cjs')
+const { HistoryStore } = require('./lib/history.cjs')
+const paths = require('./lib/paths.cjs')
+const keychain = require('./lib/keychain.cjs')
+
+const HOST_REQUESTS = new Set(['list', 'create', 'attach', 'detach', 'input', 'take', 'resize', 'rename', 'kill', 'stats', 'last-command'])
+const SECRET_NAMES = /^(ai\.(anthropic|openai|google|ollama)|mcp\.[A-Za-z0-9_.-]+|github\.token|gitlab\.token)$/
+
+let mainWindow = null
+const settings = new Settings()
+const host = new HostClient()
+let history = null
+
+function send(channel, payload) {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload)
+}
+
+function hostConfigFromSettings(values) {
+  return {
+    integration: values.shellIntegration === true,
+    history: values.history.enabled,
+    secretAction: values.history.secretAction,
+    keepFailedOutput: values.history.keepFailedOutput,
+  }
+}
+
+async function connectHost() {
+  await host.connect()
+  await host.request({ t: 'config', config: hostConfigFromSettings(settings.get()) })
+}
+
+host.on('event', (event) => {
+  send('host:event', event)
+  if (event.t === 'command') features.emit('command', event)
+})
+host.on('disconnect', () => {
+  send('host:event', { t: 'host-disconnected' })
+  // The host stops only when asked to or when it has nothing to do; reconnect (and restart it) once.
+  setTimeout(() => connectHost().then(() => send('host:event', { t: 'host-reconnected' })).catch(() => {}), 500)
+})
+
+settings.onChange((values) => {
+  host.request({ t: 'config', config: hostConfigFromSettings(values) }).catch(() => {})
+  nativeTheme.themeSource = values.theme
+  send('settings:changed', values)
+})
+
+// Feature modules register their own channels; each receives the same context.
+const { EventEmitter } = require('node:events')
+const features = new EventEmitter()
+const context = {
+  ipcMain,
+  settings,
+  host,
+  keychain,
+  send,
+  features,
+  getHistory: () => history,
+  getWindow: () => mainWindow,
+}
+
+function registerCore() {
+  ipcMain.handle('host:request', (_event, message) => {
+    if (!message || !HOST_REQUESTS.has(message.t)) throw new Error('Request not allowed.')
+    return host.request(message)
+  })
+  ipcMain.handle('settings:get', () => settings.get())
+  ipcMain.handle('settings:update', (_event, patch) => {
+    if (!patch || typeof patch !== 'object') throw new Error('Invalid settings.')
+    return settings.update(patch)
+  })
+  ipcMain.handle('workspace:save', (_event, workspace) => {
+    settings.update({ workspace })
+    return true
+  })
+  ipcMain.handle('secrets:set', async (_event, name, value) => {
+    if (!SECRET_NAMES.test(name)) throw new Error('Unknown secret.')
+    if (value) await keychain.setSecret(name, String(value))
+    else await keychain.deleteSecret(name)
+    return true
+  })
+  ipcMain.handle('secrets:has', (_event, name) => {
+    if (!SECRET_NAMES.test(name)) throw new Error('Unknown secret.')
+    return keychain.hasSecret(name)
+  })
+  ipcMain.handle('app:info', () => ({
+    platform: process.platform,
+    version: app.getVersion(),
+    dark: nativeTheme.shouldUseDarkColors,
+    home: app.getPath('home'),
+  }))
+  ipcMain.handle('app:open-external', (_event, url) => {
+    if (!/^https?:\/\//.test(String(url))) throw new Error('Only web links can be opened.')
+    return shell.openExternal(url)
+  })
+  ipcMain.handle('app:notify', (_event, title, body) => {
+    if (Notification.isSupported()) new Notification({ title: String(title).slice(0, 100), body: String(body).slice(0, 300) }).show()
+    return true
+  })
+  ipcMain.handle('app:end-all-sessions', () => host.request({ t: 'shutdown' }))
+  nativeTheme.on('updated', () => send('app:theme', nativeTheme.shouldUseDarkColors))
+
+  // Command history (RFC 0006)
+  ipcMain.handle('history:search', (_event, filters) => history.search(filters || {}))
+  ipcMain.handle('history:delete', (_event, id) => {
+    history.delete(String(id))
+    features.emit('history-changed')
+    return true
+  })
+  ipcMain.handle('history:clear', () => {
+    history.clear()
+    features.emit('history-changed')
+    return true
+  })
+}
+
+function loadFeatures() {
+  for (const name of ['git', 'ai', 'account', 'sync']) {
+    try {
+      require(`./features/${name}.cjs`).register(context)
+    } catch (error) {
+      if (error.code !== 'MODULE_NOT_FOUND' || !String(error.message).includes(`features/${name}.cjs`)) throw error
+    }
+  }
+}
+
+function buildMenu() {
+  const run = (action) => () => send('menu:action', action)
+  const template = [
+    {
+      label: 'File',
+      submenu: [
+        { label: 'New Terminal', accelerator: 'Ctrl+Shift+T', click: run('new-tab') },
+        { label: 'New Private Terminal', accelerator: 'Ctrl+Shift+P', click: run('new-private-tab') },
+        { label: 'Split Terminal', accelerator: 'Ctrl+Shift+D', click: run('split') },
+        { label: 'Close Terminal', accelerator: 'Ctrl+Shift+W', click: run('close-tab') },
+        { type: 'separator' },
+        { label: 'Settings', accelerator: 'Ctrl+,', click: run('settings') },
+        { type: 'separator' },
+        { label: 'End All Sessions and Quit', click: () => host.request({ t: 'shutdown' }).finally(() => app.quit()) },
+        { role: 'quit' },
+      ],
+    },
+    {
+      label: 'Edit',
+      submenu: [
+        { label: 'Copy', accelerator: 'Ctrl+Shift+C', click: run('copy') },
+        { label: 'Paste', accelerator: 'Ctrl+Shift+V', click: run('paste') },
+        { label: 'Find', accelerator: 'Ctrl+Shift+F', click: run('find') },
+        { label: 'Search History', click: run('history') },
+      ],
+    },
+    {
+      label: 'View',
+      submenu: [
+        { label: 'Toggle Theme', click: run('toggle-theme') },
+        { label: 'Toggle Side Panel', accelerator: 'Ctrl+Shift+B', click: run('toggle-panel') },
+        { label: 'Assistant', accelerator: 'Ctrl+Shift+A', click: run('assistant') },
+        { label: 'Changes', accelerator: 'Ctrl+Shift+G', click: run('changes') },
+        { type: 'separator' },
+        { role: 'zoomIn' },
+        { role: 'zoomOut' },
+        { role: 'resetZoom' },
+        { role: 'togglefullscreen' },
+        { role: 'toggleDevTools' },
+      ],
+    },
+    {
+      label: 'Help',
+      submenu: [{ label: 'Documentation', click: () => shell.openExternal('https://github.com/agneliox/eterminal/tree/main/docs') }],
+    },
+  ]
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+}
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1180,
+    height: 760,
+    minWidth: 720,
+    minHeight: 480,
+    title: 'Orbit Terminal',
+    backgroundColor: '#171b1d',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  })
+
+  // Links in the page open in the system browser, never inside the app (RFC 0005).
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//.test(url)) shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (url !== mainWindow.webContents.getURL()) event.preventDefault()
+  })
+
+  const devUrl = process.env.VITE_DEV_SERVER_URL
+  if (devUrl) mainWindow.loadURL(devUrl)
+  else mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'))
+
+  if (process.env.ORBIT_SMOKE_SCREENSHOT) {
+    mainWindow.webContents.on('console-message', (event) => {
+      if (event.level === 'error' || event.level === 'warning') console.log(`[page ${event.level}] ${event.message}`)
+    })
+    // Used by the smoke check (docs/development/guide.md): capture the window, then quit.
+    mainWindow.webContents.once('did-finish-load', () => {
+      if (process.env.ORBIT_SMOKE_INPUT) {
+        setTimeout(async () => {
+          const [first] = await host.request({ t: 'list' })
+          if (first) await host.request({ t: 'input', id: first.id, data: process.env.ORBIT_SMOKE_INPUT.replace(/\\r/g, '\r') })
+        }, 1500)
+      }
+      setTimeout(async () => {
+        const image = await mainWindow.webContents.capturePage()
+        require('node:fs').writeFileSync(process.env.ORBIT_SMOKE_SCREENSHOT, image.toPNG())
+        app.quit()
+      }, Number(process.env.ORBIT_SMOKE_DELAY || 4000))
+    })
+  }
+}
+
+app.whenReady().then(async () => {
+  nativeTheme.themeSource = settings.get().theme
+  history = new HistoryStore(paths.historyDb())
+  registerCore()
+  loadFeatures()
+  buildMenu()
+  try {
+    await connectHost()
+  } catch (error) {
+    console.error(error)
+  }
+  createWindow()
+  features.emit('ready')
+})
+
+app.on('window-all-closed', () => {
+  // Sessions stay in the host when the window closes (RFC 0009), unless the person turned that off.
+  const done = settings.get().keepSessionsRunning ? Promise.resolve() : host.request({ t: 'shutdown' }).catch(() => {})
+  done.finally(() => {
+    if (process.platform !== 'darwin') app.quit()
+  })
+})
+
+app.on('activate', () => {
+  if (BrowserWindow.getAllWindows().length === 0) createWindow()
+})

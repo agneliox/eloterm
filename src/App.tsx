@@ -1,240 +1,476 @@
-import { useState } from 'react'
-import type { FormEvent } from 'react'
+// The Orbit Terminal window (RFC 0003): tabs, one or two panes per tab, the side panel, the status
+// bar and the dialogs. Real shells come from the Orbit host through the Electron bridge (RFC 0002).
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  Bot,
   Columns2,
+  GitBranch,
+  History,
+  Lock,
   Moon,
   PanelRightClose,
   Plus,
-  Search,
+  Settings as SettingsIcon,
   Sun,
   TerminalSquare,
-  Trash2,
+  UserRound,
   X,
 } from 'lucide-react'
 import './App.css'
+import { onHostEvent, orbit } from './bus'
+import { TerminalPane } from './components/TerminalPane'
+import type { PaneHandle } from './components/TerminalPane'
+import { ProcessPanel } from './components/ProcessPanel'
+import { HistorySearch } from './components/HistorySearch'
+import { StatusBar } from './components/StatusBar'
+import { SettingsDialog } from './components/SettingsDialog'
+import { ChangesPanel } from './components/ChangesPanel'
+import { AssistantPanel } from './components/AssistantPanel'
+import { AccountPanel } from './components/AccountPanel'
+import type { CommandEntry, GitStatus, SessionInfo, Settings, SessionStats, Tab, Workspace } from './types'
 
-const initialLines = [
-  { kind: 'muted', text: 'Welcome to Terminal Studio · zsh 5.9' },
-  { kind: 'muted', text: 'Workspace: ~/work/orbit / main' },
-  { kind: 'prompt', text: 'lhava@studio orbit % git status' },
-  { kind: 'output', text: 'On branch main' },
-  { kind: 'output', text: 'Your branch is up to date with origin/main.' },
-  { kind: 'success', text: 'nothing to commit, working tree clean' },
-]
+type Panel = 'processes' | 'changes' | 'assistant' | 'account' | null
 
-function App() {
-  const [tabs, setTabs] = useState(['orbit', 'server'])
-  const [activeTab, setActiveTab] = useState('orbit')
-  const [lines, setLines] = useState(initialLines)
-  const [command, setCommand] = useState('')
-  const [dark, setDark] = useState(true)
-  const [sidebar, setSidebar] = useState(true)
-  const [split, setSplit] = useState(false)
+const AI_TOOLS = ['claude', 'codex', 'gemini', 'aider', 'opencode', 'goose', 'cursor-agent', 'amp', 'qwen']
 
-  const runCommand = (event: FormEvent) => {
-    event.preventDefault()
-    const next = command.trim()
-    if (!next) return
+const newId = () => Math.random().toString(36).slice(2, 10)
 
-    const responses: Record<string, string[]> = {
-      'ls': ['src/', 'public/', 'package.json', 'README.md'],
-      'pwd': ['/Users/lhava/work/orbit'],
-      'git status': ['On branch main', 'nothing to commit, working tree clean'],
-      'clear': [],
+function stripOsc(data: string) {
+  // eslint-disable-next-line no-control-regex -- removes escape sequences
+  return data.replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, '')
+}
+
+export default function App() {
+  const bridge = orbit()
+  const [settings, setSettings] = useState<Settings | null>(null)
+  const [systemDark, setSystemDark] = useState(true)
+  const [home, setHome] = useState('')
+  const [tabs, setTabs] = useState<Tab[]>([])
+  const [activeTab, setActiveTab] = useState<string | null>(null)
+  const [focusedPane, setFocusedPane] = useState<string | null>(null)
+  const [sessions, setSessions] = useState<Record<string, SessionInfo>>({})
+  const [cwds, setCwds] = useState<Record<string, string>>({})
+  const [commands, setCommands] = useState<Record<string, CommandEntry[]>>({})
+  const [panel, setPanel] = useState<Panel>('processes')
+  const [showHistory, setShowHistory] = useState(false)
+  const [showSettings, setShowSettings] = useState(false)
+  const [markMenu, setMarkMenu] = useState<{ entry: CommandEntry; x: number; y: number } | null>(null)
+  const [git, setGit] = useState<GitStatus | null>(null)
+  const [aiTools, setAiTools] = useState<Record<string, string>>({})
+  const [assistantSeed, setAssistantSeed] = useState<{ mode: string; text?: string; key: number } | null>(null)
+  const [ready, setReady] = useState(false)
+  const [hostDown, setHostDown] = useState(false)
+  const handles = useRef(new Map<string, PaneHandle>())
+  // Sessions this window is creating: their tab is added by the code that created them.
+  const creating = useRef(new Set<string>())
+  const tabsRef = useRef(tabs)
+  useEffect(() => {
+    tabsRef.current = tabs
+  }, [tabs])
+
+  const dark = settings ? settings.theme === 'dark' || (settings.theme === 'system' && systemDark) : true
+  const tab = tabs.find((t) => t.id === activeTab) ?? null
+  const paneId = focusedPane && tab?.panes.includes(focusedPane) ? focusedPane : tab?.panes[0] ?? null
+  const session = paneId ? sessions[paneId] ?? null : null
+  const cwd = paneId ? cwds[paneId] ?? session?.cwd ?? null : null
+
+  // ---- sessions and tabs ----
+  const createSession = useCallback(async (options: { name: string; private?: boolean; cwd?: string | null }) => {
+    if (!bridge) return null
+    const id = crypto.randomUUID()
+    creating.current.add(id)
+    try {
+      const info = await bridge.host.request<SessionInfo>({
+        t: 'create',
+        options: { id, name: options.name, private: Boolean(options.private), cwd: options.cwd ?? undefined, cols: 100, rows: 30 },
+      })
+      setSessions((s) => ({ ...s, [info.id]: info }))
+      return info
+    } finally {
+      setTimeout(() => creating.current.delete(id), 1000)
     }
+  }, [bridge])
 
-    if (next === 'clear') {
-      setLines([])
-    } else {
-      setLines((current) => [
-        ...current,
-        { kind: 'prompt', text: `lhava@studio orbit % ${next}` },
-        ...(responses[next] ?? [`command not found: ${next}`]).map((text) => ({
-          kind: responses[next] ? 'output' : 'error',
-          text,
-        })),
+  const addTab = useCallback(async (privateTab = false) => {
+    const count = tabsRef.current.length + 1
+    const name = privateTab ? `private ${count}` : `shell ${count}`
+    const info = await createSession({ name, private: privateTab, cwd })
+    if (!info) return
+    const created: Tab = { id: newId(), title: name, private: privateTab, panes: [info.id] }
+    setTabs((t) => [...t, created])
+    setActiveTab(created.id)
+    setFocusedPane(info.id)
+  }, [createSession, cwd])
+
+  const splitTab = useCallback(async () => {
+    if (!tab || tab.panes.length >= 2) return
+    const info = await createSession({ name: `${tab.title} (split)`, private: tab.private, cwd })
+    if (!info) return
+    setTabs((all) => all.map((t) => (t.id === tab.id ? { ...t, panes: [...t.panes, info.id] } : t)))
+    setFocusedPane(info.id)
+  }, [tab, createSession, cwd])
+
+  const closePane = useCallback((sessionId: string) => {
+    bridge?.host.request({ t: 'kill', id: sessionId }).catch(() => {})
+  }, [bridge])
+
+  const closeTab = useCallback((tabId: string) => {
+    const target = tabsRef.current.find((t) => t.id === tabId)
+    if (!target) return
+    for (const id of target.panes) closePane(id)
+  }, [closePane])
+
+  // Removes a finished session from its tab; a tab with no panes closes, and the selection moves on.
+  const removeSession = useCallback((sessionId: string) => {
+    setSessions((s) => {
+      const next = { ...s }
+      delete next[sessionId]
+      return next
+    })
+    setTabs((all) => {
+      const index = all.findIndex((t) => t.panes.includes(sessionId))
+      if (index === -1) return all
+      const updated = all.map((t) => (t.panes.includes(sessionId) ? { ...t, panes: t.panes.filter((p) => p !== sessionId) } : t))
+      const remaining = updated.filter((t) => t.panes.length > 0)
+      setActiveTab((current) => {
+        if (remaining.some((t) => t.id === current)) return current
+        return remaining[Math.min(index, remaining.length - 1)]?.id ?? null
+      })
+      return remaining
+    })
+  }, [])
+
+  // ---- start up: settings, theme, existing sessions in the host ----
+  useEffect(() => {
+    if (!bridge) return
+    let cancelled = false
+    ;(async () => {
+      const [values, info, list] = await Promise.all([
+        bridge.settings.get(),
+        bridge.app.info(),
+        bridge.host.request<SessionInfo[]>({ t: 'list' }).catch(() => [] as SessionInfo[]),
       ])
+      if (cancelled) return
+      setSettings(values)
+      setSystemDark(info.dark)
+      setHome(info.home)
+      setSessions(Object.fromEntries(list.map((s) => [s.id, s])))
+      const live = new Set(list.map((s) => s.id))
+      const saved = values.workspace?.tabs ?? []
+      const restored = saved.map((t) => ({ ...t, panes: t.panes.filter((p) => live.has(p)) })).filter((t) => t.panes.length > 0)
+      const placed = new Set(restored.flatMap((t) => t.panes))
+      for (const s of list) {
+        if (!placed.has(s.id)) restored.push({ id: newId(), title: s.name, private: s.private, panes: [s.id] })
+      }
+      if (restored.length) {
+        setTabs(restored)
+        const active = restored.find((t) => t.id === values.workspace?.activeTab) ?? restored[0]
+        setActiveTab(active.id)
+        setFocusedPane(active.panes[0])
+      }
+      setReady(true)
+    })()
+    const offTheme = bridge.app.onTheme(setSystemDark)
+    const offSettings = bridge.settings.onChange(setSettings)
+    return () => {
+      cancelled = true
+      offTheme()
+      offSettings()
     }
-    setCommand('')
+  }, [bridge])
+
+  // Always keep one terminal open.
+  useEffect(() => {
+    if (ready && tabs.length === 0) addTab()
+  }, [ready, tabs.length, addTab])
+
+  // Save the layout so it comes back after the window closes (sessions keep running in the host).
+  useEffect(() => {
+    if (!bridge || !ready) return
+    const timer = setTimeout(() => {
+      const workspace: Workspace = { tabs, activeTab }
+      bridge.workspace.save(workspace)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [bridge, ready, tabs, activeTab])
+
+  // ---- host events ----
+  useEffect(() => {
+    if (!bridge) return
+    return onHostEvent((event) => {
+      if (event.t === 'sessions') {
+        setSessions(Object.fromEntries(event.sessions.map((s) => [s.id, s])))
+        // sessions started elsewhere (an agent, another window) get a tab of their own
+        setTabs((all) => {
+          const placed = new Set(all.flatMap((t) => t.panes))
+          const extra = event.sessions.filter((s) => !placed.has(s.id) && !creating.current.has(s.id)).map((s) => ({ id: newId(), title: s.name, private: s.private, panes: [s.id] }))
+          return extra.length ? [...all, ...extra] : all
+        })
+      } else if (event.t === 'exit') {
+        removeSession(event.id)
+      } else if (event.t === 'cwd') {
+        setCwds((c) => ({ ...c, [event.id]: event.cwd }))
+      } else if (event.t === 'command') {
+        setCommands((c) => ({ ...c, [event.id]: [event.entry, ...(c[event.id] ?? [])].slice(0, 50) }))
+      } else if (event.t === 'data' && stripOsc(event.data).includes('\x07')) {
+        // A bell from an AI tool usually means it is waiting for the person (RFC 0008).
+        setAiTools((tools) => {
+          const tool = tools[event.id]
+          if (tool && !document.hasFocus() && settings?.ai.aiToolsNotify) {
+            const owner = tabsRef.current.find((t) => t.panes.includes(event.id))
+            bridge.app.notify(`${tool} needs you`, `In ${owner?.title ?? 'a terminal'}`)
+          }
+          return tools
+        })
+      } else if (event.t === 'host-disconnected') {
+        setHostDown(true)
+      } else if (event.t === 'host-reconnected') {
+        setHostDown(false)
+      }
+    })
+  }, [bridge, removeSession, settings?.ai.aiToolsNotify])
+
+  // Recognise AI command-line tools in the focused session (RFC 0008).
+  useEffect(() => {
+    if (!bridge || !paneId) return
+    const check = () => {
+      bridge.host.request<SessionStats>({ t: 'stats', id: paneId }).then((stats) => {
+        const name = stats.foreground?.name ?? ''
+        const command = stats.foreground?.command ?? ''
+        const tool = AI_TOOLS.find((t) => name === t || command.split(' ').some((part) => part.endsWith(`/${t}`) || part === t)) ?? null
+        setAiTools((tools) => (tools[paneId] === (tool ?? undefined) ? tools : { ...tools, [paneId]: tool ?? undefined } as Record<string, string>))
+        if (stats.cwd) setCwds((c) => (c[paneId] === stats.cwd ? c : { ...c, [paneId]: stats.cwd as string }))
+      }).catch(() => {})
+    }
+    check()
+    const timer = setInterval(check, 3000)
+    return () => clearInterval(timer)
+  }, [bridge, paneId])
+
+  // Git status for the focused folder (RFC 0007).
+  const refreshGit = useCallback(() => {
+    if (!bridge) return
+    const request = cwd ? bridge.git.status(cwd) : Promise.resolve(null)
+    request.then(setGit).catch(() => setGit(null))
+  }, [bridge, cwd])
+
+  useEffect(() => {
+    refreshGit()
+  }, [refreshGit, commands])
+
+  // ---- actions ----
+  const putOnLine = useCallback((text: string) => {
+    if (!paneId) return
+    handles.current.get(paneId)?.writeInput(text)
+  }, [paneId])
+
+  const runShortcut = useCallback((action: string) => {
+    const handle = paneId ? handles.current.get(paneId) : undefined
+    switch (action) {
+      case 'new-tab': addTab(); break
+      case 'new-private-tab': addTab(true); break
+      case 'close-tab': if (tab) closeTab(tab.id); break
+      case 'split': splitTab(); break
+      case 'copy': handle?.copy(); break
+      case 'paste': handle?.paste(); break
+      case 'find': handle?.find(); break
+      case 'history': setShowHistory(true); break
+      case 'settings': setShowSettings(true); break
+      case 'toggle-panel': setPanel((p) => (p ? null : 'processes')); break
+      case 'assistant': setPanel('assistant'); break
+      case 'changes': setPanel('changes'); break
+      case 'toggle-theme': bridge?.settings.update({ theme: dark ? 'light' : 'dark' }); break
+      case 'next-tab':
+      case 'previous-tab': {
+        const index = tabs.findIndex((t) => t.id === activeTab)
+        if (index === -1 || tabs.length < 2) break
+        const next = tabs[(index + (action === 'next-tab' ? 1 : tabs.length - 1)) % tabs.length]
+        setActiveTab(next.id)
+        setFocusedPane(next.panes[0])
+        break
+      }
+      default: break
+    }
+  }, [paneId, tab, tabs, activeTab, addTab, closeTab, splitTab, bridge, dark])
+
+  useEffect(() => bridge?.app.onMenu(runShortcut), [bridge, runShortcut])
+
+  const registerHandle = useCallback((id: string, handle: PaneHandle | null) => {
+    if (handle) handles.current.set(id, handle)
+    else handles.current.delete(id)
+  }, [])
+
+  const askAssistant = useCallback((mode: string, text?: string) => {
+    setPanel('assistant')
+    setAssistantSeed({ mode, text, key: Date.now() })
+  }, [])
+
+  const lastFailure = useMemo(() => (paneId ? (commands[paneId] ?? []).find((c) => c.exitCode !== 0 && c.exitCode !== null) ?? null : null), [commands, paneId])
+
+  if (!bridge) {
+    return (
+      <main className="app dark">
+        <aside className="rail" aria-label="Workspace navigation">
+          <span className="brand-mark" aria-label="Orbit Terminal"><TerminalSquare size={18} strokeWidth={2.2} /></span>
+        </aside>
+        <section className="workspace browser-only">
+          <div className="browser-notice">
+            <h1>Orbit Terminal runs as a desktop app</h1>
+            <p>The terminal needs the desktop app to start real shells on this machine. Start it with:</p>
+            <pre>npm run electron:dev</pre>
+            <p>To reach a session running on another machine from a browser, use the web client served by the Orbit service.</p>
+          </div>
+        </section>
+      </main>
+    )
   }
 
-  const addTab = () => {
-    const name = `shell ${tabs.length + 1}`
-    setTabs((current) => [...current, name])
-    setActiveTab(name)
-  }
+  const consentNeeded = settings?.shellIntegration === null
 
   return (
     <main className={dark ? 'app dark' : 'app'}>
       <aside className="rail" aria-label="Workspace navigation">
-        <button className="brand-mark" aria-label="Terminal Studio">
-          <TerminalSquare size={18} strokeWidth={2.2} />
-        </button>
+        <span className="brand-mark" aria-label="Orbit Terminal"><TerminalSquare size={18} strokeWidth={2.2} /></span>
         <div className="rail-spacer" />
-        <button className="rail-button active" aria-label="Terminals">
+        <button className={panel === 'processes' ? 'rail-button active' : 'rail-button'} onClick={() => setPanel(panel === 'processes' ? null : 'processes')} aria-label="Processes" title="Processes">
           <TerminalSquare size={18} />
         </button>
-        <button className="rail-button" aria-label="Search terminals">
-          <Search size={18} />
+        <button className="rail-button" onClick={() => setShowHistory(true)} aria-label="Search history" title="Search history (Ctrl+R)">
+          <History size={18} />
+        </button>
+        <button className={panel === 'changes' ? 'rail-button active' : 'rail-button'} onClick={() => setPanel(panel === 'changes' ? null : 'changes')} aria-label="Changes" title="Changes (Ctrl+Shift+G)">
+          <GitBranch size={18} />
+        </button>
+        <button className={panel === 'assistant' ? 'rail-button active' : 'rail-button'} onClick={() => setPanel(panel === 'assistant' ? null : 'assistant')} aria-label="Assistant" title="Assistant (Ctrl+Shift+A)">
+          <Bot size={18} />
+        </button>
+        <div className="rail-fill" />
+        <button className={panel === 'account' ? 'rail-button active' : 'rail-button'} onClick={() => setPanel(panel === 'account' ? null : 'account')} aria-label="Account and sync" title="Account and sync">
+          <UserRound size={18} />
+        </button>
+        <button className="rail-button" onClick={() => setShowSettings(true)} aria-label="Settings" title="Settings (Ctrl+,)">
+          <SettingsIcon size={18} />
         </button>
       </aside>
 
       <section className="workspace">
         <header className="topbar">
           <div className="tabs" role="tablist" aria-label="Terminal tabs">
-            {tabs.map((tab) => (
+            {tabs.map((t) => (
               <button
-                key={tab}
+                key={t.id}
                 role="tab"
-                aria-selected={activeTab === tab}
-                className={activeTab === tab ? 'tab active' : 'tab'}
-                onClick={() => setActiveTab(tab)}
+                aria-selected={t.id === activeTab}
+                className={t.id === activeTab ? 'tab active' : 'tab'}
+                onClick={() => { setActiveTab(t.id); setFocusedPane(t.panes[0]) }}
               >
-                <span className="tab-dot" />
-                <span>{tab}</span>
-                {tab !== 'orbit' && (
-                  <X
-                    size={13}
-                    className="tab-close"
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      setTabs((current) => current.filter((item) => item !== tab))
-                    }}
-                  />
-                )}
+                {t.private ? <Lock size={12} className="tab-icon" /> : <span className={t.panes.some((p) => sessions[p]?.running) ? 'tab-dot busy' : 'tab-dot'} />}
+                <span className="tab-title">{t.title}</span>
+                {t.panes.some((p) => aiTools[p]) && <Bot size={12} className="tab-icon" />}
+                <X size={13} className="tab-close" aria-label={`Close ${t.title}`} onClick={(event) => { event.stopPropagation(); closeTab(t.id) }} />
               </button>
             ))}
-            <button className="icon-button add-tab" onClick={addTab} aria-label="New terminal">
+            <button className="icon-button add-tab" onClick={() => addTab()} aria-label="New terminal" title="New terminal (Ctrl+Shift+T)">
               <Plus size={16} />
             </button>
           </div>
           <div className="top-actions">
-            <button
-              className={split ? 'icon-button active' : 'icon-button'}
-              onClick={() => setSplit((current) => !current)}
-              aria-label="Split terminal"
-              title="Split terminal"
-            >
+            <button className={tab && tab.panes.length > 1 ? 'icon-button active' : 'icon-button'} onClick={splitTab} aria-label="Split terminal" title="Split terminal (Ctrl+Shift+D)">
               <Columns2 size={16} />
             </button>
-            <button
-              className="icon-button"
-              onClick={() => setDark((current) => !current)}
-              aria-label="Toggle theme"
-              title="Toggle theme"
-            >
+            <button className="icon-button" onClick={() => runShortcut('toggle-theme')} aria-label="Toggle theme" title="Toggle theme">
               {dark ? <Sun size={16} /> : <Moon size={16} />}
             </button>
-            <button
-              className={sidebar ? 'icon-button active' : 'icon-button'}
-              onClick={() => setSidebar((current) => !current)}
-              aria-label="Toggle process panel"
-              title="Toggle process panel"
-            >
+            <button className={panel ? 'icon-button active' : 'icon-button'} onClick={() => setPanel(panel ? null : 'processes')} aria-label="Toggle side panel" title="Toggle side panel (Ctrl+Shift+B)">
               <PanelRightClose size={16} />
             </button>
           </div>
         </header>
 
-        <div className="main-grid">
-          <section className={split ? 'terminal-area split' : 'terminal-area'}>
-            <div className="pane primary-pane">
-              <div className="pane-title">
-                <span>zsh</span>
-                <button
-                  className="pane-action"
-                  onClick={() => setLines([])}
-                  aria-label="Clear terminal"
-                  title="Clear terminal"
-                >
-                  <Trash2 size={14} />
-                </button>
-              </div>
-              <div className="terminal-output" aria-live="polite">
-                {lines.map((line, index) => (
-                  <div className={`line ${line.kind}`} key={`${line.text}-${index}`}>
-                    {line.text}
-                  </div>
+        {consentNeeded && (
+          <div className="banner" role="region" aria-label="Shell integration">
+            <div>
+              <strong>Turn on shell integration?</strong> Orbit loads a small script into each new shell, after your own setup,
+              so it can keep command history, mark finished commands and see which command failed. Nothing leaves this computer.
+            </div>
+            <button className="text-button primary" onClick={() => bridge.settings.update({ shellIntegration: true })}>Turn on</button>
+            <button className="text-button" onClick={() => bridge.settings.update({ shellIntegration: false })}>Not now</button>
+          </div>
+        )}
+        {settings?.shellIntegration && session && !session.integrated && !session.agent && (
+          <div className="banner subtle">
+            <div>This terminal started before shell integration was on.</div>
+            <button className="text-button" onClick={async () => { await addTab(tab?.private); if (tab) closeTab(tab.id) }}>Restart it</button>
+          </div>
+        )}
+        {hostDown && <div className="banner warning">Lost the connection to the Orbit host. Reconnecting…</div>}
+
+        <div className={panel ? 'main-grid' : 'main-grid no-panel'}>
+          <section className={tab && tab.panes.length > 1 ? 'terminal-area split' : 'terminal-area'}>
+            {tabs.map((t) => (
+              <div key={t.id} className="tab-panes" hidden={t.id !== activeTab}>
+                {t.panes.map((id, index) => (
+                  <TerminalPane
+                    key={id}
+                    sessionId={id}
+                    title={`${sessions[id]?.shell ?? 'shell'}${index > 0 ? ' (split)' : ''}`}
+                    dark={dark}
+                    focused={t.id === activeTab && id === paneId}
+                    ctrlR={settings?.history.ctrlR ?? true}
+                    onFocus={() => setFocusedPane(id)}
+                    onShortcut={runShortcut}
+                    onMarkClick={(entry, x, y) => setMarkMenu({ entry, x, y })}
+                    onClose={t.panes.length > 1 ? () => closePane(id) : undefined}
+                    registerHandle={registerHandle}
+                  />
                 ))}
               </div>
-              <form className="command-line" onSubmit={runCommand}>
-                <span className="prompt-mark">lhava@studio orbit %</span>
-                <input
-                  value={command}
-                  onChange={(event) => setCommand(event.target.value)}
-                  aria-label="Terminal command"
-                  autoComplete="off"
-                  spellCheck="false"
-                  placeholder="type a command"
-                />
-              </form>
-            </div>
-
-            {split && (
-              <div className="pane secondary-pane">
-                <div className="pane-title">
-                  <span>server</span>
-                  <button className="pane-action" onClick={() => setSplit(false)} aria-label="Close split">
-                    <X size={14} />
-                  </button>
-                </div>
-                <div className="terminal-output">
-                  <div className="line muted">Vite dev server</div>
-                  <div className="line success">Local: http://localhost:5173</div>
-                  <div className="line output">ready in 184 ms</div>
-                </div>
-              </div>
-            )}
+            ))}
           </section>
 
-          {sidebar && (
-            <aside className="process-panel">
-              <div className="panel-heading">
-                <div>
-                  <span className="panel-kicker">Session</span>
-                  <h2>Processes</h2>
-                </div>
-                <span className="live-label">4 active</span>
-              </div>
-
-              <div className="process-list">
-                <article className="process-row">
-                  <span className="process-name"><span className="process-dot running" />vite</span>
-                  <span className="process-meta">5173</span>
-                </article>
-                <article className="process-row">
-                  <span className="process-name"><span className="process-dot running" />typescript</span>
-                  <span className="process-meta">watch</span>
-                </article>
-                <article className="process-row">
-                  <span className="process-name"><span className="process-dot idle" />git</span>
-                  <span className="process-meta">idle</span>
-                </article>
-                <article className="process-row">
-                  <span className="process-name"><span className="process-dot idle" />zsh</span>
-                  <span className="process-meta">shell</span>
-                </article>
-              </div>
-
-              <div className="session-stats">
-                <div><span>CPU</span><strong>12%</strong></div>
-                <div><span>Memory</span><strong>1.8 GB</strong></div>
-                <div><span>Up time</span><strong>42m</strong></div>
-              </div>
-            </aside>
+          {panel === 'processes' && <ProcessPanel sessionId={paneId} commands={paneId ? commands[paneId] ?? [] : []} onRun={putOnLine} />}
+          {panel === 'changes' && <ChangesPanel cwd={cwd} sessionId={paneId} git={git} onRefresh={refreshGit} onAsk={askAssistant} />}
+          {panel === 'assistant' && settings && (
+            <AssistantPanel
+              settings={settings}
+              tab={tab}
+              sessionId={paneId}
+              cwd={cwd}
+              lastFailure={lastFailure}
+              seed={assistantSeed}
+              onPutOnLine={putOnLine}
+              onTabContext={(patch: Partial<Tab>) => tab && setTabs((all) => all.map((t) => (t.id === tab.id ? { ...t, ...patch } : t)))}
+              onOpenSettings={() => setShowSettings(true)}
+            />
           )}
+          {panel === 'account' && settings && <AccountPanel settings={settings} />}
         </div>
 
-        <footer className="statusbar">
-          <span>main</span>
-          <span>zsh</span>
-          <span>UTF-8</span>
-          <span className="status-spacer" />
-          <span>Ln 24, Col 8</span>
-        </footer>
+        <StatusBar session={session} cwd={cwd} home={home} git={git} aiTool={paneId ? aiTools[paneId] ?? null : null} onGitClick={() => setPanel('changes')} />
       </section>
+
+      {showHistory && (
+        <HistorySearch
+          sessionId={paneId}
+          cwd={cwd}
+          home={home}
+          onClose={() => { setShowHistory(false); if (paneId) handles.current.get(paneId)?.focus() }}
+          onPick={(command) => { setShowHistory(false); putOnLine(command) }}
+        />
+      )}
+      {showSettings && settings && <SettingsDialog settings={settings} onClose={() => setShowSettings(false)} />}
+      {markMenu && (
+        <div className="overlay transparent" onMouseDown={() => setMarkMenu(null)}>
+          <div className="mark-menu" style={{ left: markMenu.x - 160, top: markMenu.y + 8 }} onMouseDown={(e) => e.stopPropagation()}>
+            <code>{markMenu.entry.command}</code>
+            <button className="text-button" onClick={() => { navigator.clipboard.writeText(markMenu.entry.command ?? ''); setMarkMenu(null) }}>Copy</button>
+            <button className="text-button" onClick={() => { putOnLine(markMenu.entry.command ?? ''); setMarkMenu(null) }}>Put on the line</button>
+            {markMenu.entry.exitCode !== 0 && (
+              <button className="text-button" onClick={() => { askAssistant('fix'); setMarkMenu(null) }}>Ask why it failed</button>
+            )}
+          </div>
+        </div>
+      )}
     </main>
   )
 }
-
-export default App

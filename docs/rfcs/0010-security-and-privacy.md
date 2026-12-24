@@ -1,6 +1,6 @@
 # RFC 0010: Security and Privacy
 
-- **Status**: Proposed (25 December 2026)
+- **Status**: Accepted; built in part (25 December 2026)
 - **Module**: Cross-cutting: secrets, data leaving the device, AI permissions
 - **Updated**: 25 December 2026
 
@@ -50,19 +50,30 @@ listed and revoked; an account can be deleted with all its data.
 
 ## 3. Implementation
 
-*Built (24 December 2026):* the window rules in RFC 0002 (context isolation, no Node integration). *Not yet:*
-everything else here.
+- *Built (24 December 2026):* the window rules in RFC 0002 (context isolation, no Node integration).
+- *Built (25 December 2026):* the keychain (Secret Service through `secret-tool`); secret filters applied before
+  history is saved; private tabs; the **Privacy** page in Settings listing what can leave and when; no usage statistics
+  or crash reports are collected at all; the host socket and data folders readable only by the person; a sandboxed page
+  with a fixed list of calls.
+
+**Where the code lives**
+
+- Keychain (`electron/lib/keychain.cjs`); secret filters (`electron/lib/secrets.cjs`, tested in `tests/unit.test.cjs`).
+- Settings without secrets (`electron/lib/settings.cjs`); Privacy page (`src/components/SettingsDialog.tsx`).
 
 ## 4. Decisions
+
+| Decision | Detail |
+|---|---|
+| Keychain for every secret (25 December 2026) | Never in plain files, history or sync; on Linux through `secret-tool` (libsecret). |
+| Nothing leaves the device by default (25 December 2026) | Each kind of data has its own switch. |
+| No usage statistics or crash reports at all (25 December 2026) | Stricter than the proposal (opt-in): nothing is collected, so there is nothing to opt into. |
 
 *Proposed (25 December 2026):*
 
 | Decision | Detail |
 |---|---|
-| Keychain for every secret | Never in plain files, history or sync. |
-| Nothing leaves the device by default | Each kind of data has its own switch. |
 | Output is data, not instructions | Defence against prompt injection by agents. |
-| Statistics opt-in only, never commands or output | Trust is the product. |
 
 ## 5. Open questions
 

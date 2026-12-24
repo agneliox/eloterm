@@ -1,0 +1,65 @@
+// Pure-module tests (no terminal needed): shell-integration marks, secret filters, history store.
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const path = require('node:path')
+const { tempDirs } = require('./helpers.cjs')
+
+tempDirs('unit')
+const { OscScanner, stripAnsi } = require('../electron/lib/osc.cjs')
+const { maskSecrets } = require('../electron/lib/secrets.cjs')
+const { HistoryStore } = require('../electron/lib/history.cjs')
+
+test('osc scanner reads command marks, even split across chunks', () => {
+  const scanner = new OscScanner()
+  const events = [
+    ...scanner.push('prompt\x1b]633;E;git commit -m "a\\x3b b"\x07\x1b]13'),
+    ...scanner.push('3;C\x07output\x1b]133;D;1\x07\x1b]7;file://box/home/a%20b\x1b\\'),
+  ]
+  assert.deepEqual(events, [
+    { type: 'command-line', command: 'git commit -m "a; b"' },
+    { type: 'output-start' },
+    { type: 'command-end', exitCode: 1 },
+    { type: 'cwd', host: 'box', cwd: '/home/a b' },
+  ])
+})
+
+test('osc scanner reports unrecorded commands', () => {
+  assert.deepEqual(new OscScanner().push('\x1b]633;U\x07'), [{ type: 'command-unrecorded' }])
+})
+
+test('stripAnsi leaves plain text', () => {
+  assert.equal(stripAnsi('\x1b[31mred\x1b[0m\r\nnext\x1b]133;D;0\x07'), 'red\nnext')
+})
+
+test('secret filters mask secrets and keep the command readable', () => {
+  const cases = [
+    ['export OPENAI_API_KEY=sk-abcdefghijklmnopqrstuvwxyz123', 'export OPENAI_API_KEY=••••'],
+    ['curl -H "Authorization: Bearer abcdef1234567890xyz" https://x', 'curl -H "Authorization: Bearer ••••" https://x'],
+    ['git clone https://me:hunter2secret@github.com/a/b', 'git clone https://me:••••@github.com/a/b'],
+    ['mysql -u root -pS3cretPass db', 'mysql -u root -p•••• db'],
+    ['deploy --token=ghp_abcdefghijklmnopqrstuvwxyz0123456789', 'deploy --token=••••'],
+    ['echo AKIAABCDEFGHIJKLMNOP', 'echo ••••'],
+  ]
+  for (const [input, expected] of cases) assert.equal(maskSecrets(input).text, expected, input)
+  assert.equal(maskSecrets('ls -la /tmp').found, 0)
+  assert.equal(maskSecrets('git status').text, 'git status')
+})
+
+test('history store adds, searches, deletes with tombstones, and merges remote entries', () => {
+  const store = new HistoryStore(path.join(require('../electron/lib/paths.cjs').ensure(process.env.ORBIT_DATA_DIR), 'h.sqlite'))
+  const a = store.add({ command: 'npm test', cwd: '/w', exitCode: 1, sessionId: 's1', startedAt: 1000 })
+  store.add({ command: 'ls 100%_done', cwd: '/w', exitCode: 0, sessionId: 's2', startedAt: 2000 })
+  assert.equal(store.search({ text: 'npm' }).length, 1)
+  assert.equal(store.search({ text: '100%_' }).length, 1)
+  assert.equal(store.search({ failedOnly: true })[0].command, 'npm test')
+  assert.equal(store.search({ sessionId: 's2' }).length, 1)
+  store.delete(a.id)
+  assert.equal(store.search({}).length, 1)
+  assert.equal(store.get(a.id).deleted, true)
+  assert.equal(store.unsynced().length, 2)
+  // a remote, newer live copy does not resurrect a deleted entry
+  assert.equal(store.applyRemote({ ...a, deleted: false, updatedAt: Date.now() + 1000 }), false)
+  assert.equal(store.applyRemote({ id: 'remote-1', command: 'make', startedAt: 3000, updatedAt: 5 }), true)
+  assert.equal(store.search({ text: 'make' }).length, 1)
+  store.close()
+})

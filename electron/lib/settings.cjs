@@ -1,0 +1,78 @@
+// Settings (no secrets: those are in the keychain, RFC 0010). Every switch that lets data leave the
+// device starts off (RFC 0010).
+const fs = require('node:fs')
+const paths = require('./paths.cjs')
+
+const DEFAULTS = {
+  theme: 'system', // 'system' | 'dark' | 'light' (RFC 0004)
+  shellIntegration: null, // null = not asked yet; true / false after the person answers (RFC 0006)
+  keepSessionsRunning: true, // sessions survive closing the window (RFC 0009 part B)
+  history: {
+    enabled: true,
+    secretAction: 'mask', // 'mask' | 'drop'
+    keepFailedOutput: false,
+    ctrlR: true, // Ctrl+R opens Orbit's search; off gives Ctrl+R back to the shell
+  },
+  ai: {
+    provider: null, // chosen on first use (RFC 0008)
+    models: { anthropic: 'claude-sonnet-5-5', openai: '', google: '', ollama: '' },
+    baseUrls: { openai: 'https://api.openai.com/v1', ollama: 'http://localhost:11434/v1' },
+    context: 'commands', // 'none' | 'line' | 'commands' | 'output' (per tab overrides live in the workspace)
+    includeGit: false,
+    showBeforeSend: true,
+    approvalMode: 'ask', // 'ask' | 'safe' | 'folder'
+    allowedFolder: null,
+    networkAllow: [],
+    mcpServers: [], // { name, command, args, env, url, enabled } — secrets in env are kept in the keychain
+    allowedTools: [], // MCP tools the person chose to always allow
+    agentSandbox: false,
+    aiToolsNotify: true,
+  },
+  git: { codeHost: { github: { clientId: '' }, gitlab: { clientId: '', baseUrl: 'https://gitlab.com' } } },
+  account: { server: 'http://localhost:8787' },
+  sync: {
+    enabled: false,
+    kinds: { settings: true, history: true, workspaces: true, ai: true, skills: true },
+  },
+  telemetry: false,
+  workspace: null,
+}
+
+function merge(base, extra) {
+  if (Array.isArray(base) || typeof base !== 'object' || base === null) return extra === undefined ? base : extra
+  const result = { ...base }
+  for (const [key, value] of Object.entries(extra || {})) {
+    result[key] = key in base ? merge(base[key], value) : value
+  }
+  return result
+}
+
+class Settings {
+  constructor(file = paths.settingsFile()) {
+    this.file = file
+    this.listeners = new Set()
+    try {
+      this.values = merge(DEFAULTS, JSON.parse(fs.readFileSync(file, 'utf8')))
+    } catch {
+      this.values = merge(DEFAULTS, {})
+    }
+  }
+
+  get() {
+    return this.values
+  }
+
+  update(patch) {
+    this.values = merge(this.values, patch)
+    fs.writeFileSync(this.file, JSON.stringify(this.values, null, 2), { mode: 0o600 })
+    for (const listener of this.listeners) listener(this.values)
+    return this.values
+  }
+
+  onChange(listener) {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
+  }
+}
+
+module.exports = { Settings, DEFAULTS, merge }

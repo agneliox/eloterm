@@ -8,32 +8,28 @@ Updated: 25 December 2026
 
 ## How it is checked
 
-By hand before each commit: `npm run build` (TypeScript and the Vite production build) and `npm run lint` (oxlint).
-Both passed on 25 December 2026. There are no automated tests yet. See
-[development/guide.md](development/guide.md#4-checks).
+Before each commit: `npm run build` (TypeScript and the Vite build), `npm run lint` (oxlint) and `npm test`:
+`tests/unit.test.cjs` (marks parser, secret filters, history store) and `tests/host.test.cjs` (real Bash sessions on a
+pseudo-terminal in the Orbit host). The smoke check (`npm run smoke`) opens the real Electron window and saves a
+screenshot. All passed on 25 December 2026. See [development/guide.md](development/guide.md#4-checks).
 
 ## Built and tested
 
 | Area | State | RFC |
 | --- | --- | --- |
-| Terminal workspace: tabs, split pane, command line with four mock commands, clear, process panel, status bar | Built (prototype, mocked); renders in the desktop browser preview | [0003](rfcs/0003-terminal-workspace.md) |
-| Dark and light themes, narrow-window layouts, accessibility labels | Built | [0004](rfcs/0004-design-themes-and-layout.md) |
-| Vite and React build, Electron main and preload | Built; production build passes | [0002](rfcs/0002-architecture-and-technology.md) |
+| Real terminal: node-pty shells in the Orbit host, xterm.js in the window, sessions that survive closing the window | Built; host tests and smoke check pass | [0002](rfcs/0002-architecture-and-technology.md) |
+| Workspace: tabs and split panes with their own shells, private tabs, processes panel from `/proc`, status bar, find, shortcuts, menus, saved layout | Built; checked in the real window | [0003](rfcs/0003-terminal-workspace.md) |
+| Themes (follow the system, dark, light), terminal colours, narrow layouts | Built | [0004](rfcs/0004-design-themes-and-layout.md) |
+| Command history: Bash shell integration with consent, recording, search, delete, clear, marks, secret masking, private tabs | Built; host tests pass | [0006](rfcs/0006-command-history.md) |
+| Keychain, secret filters, Privacy page, no statistics collected | Built | [0010](rfcs/0010-security-and-privacy.md) |
 
 ## Not yet tested
 
-- The Electron desktop window on this Linux workstation (`npm run electron:dev`) and the packaged build
-  (`npm run electron:build`).
-- The narrow layouts and the interactions, by automated tests.
+- Zsh shell integration (written; no Zsh on the development machine).
+- The packaged build (`npm run electron:build`) on a machine other than the development one.
+- The narrow layouts, by automated tests.
 
 ## Gaps
 
-- No real shell or pseudo-terminal: every response is mocked ([RFC 0002](rfcs/0002-architecture-and-technology.md)).
-- All tabs share one output; process panel and status bar figures are fixed text ([RFC 0003](rfcs/0003-terminal-workspace.md)).
-- No keyboard shortcuts, command history or saved sessions.
-- The code still uses the name "Terminal Studio" in places, and the prompt and paths are hard-coded examples
-  ([RFC 0001](rfcs/0001-product-vision-and-scope.md#5-open-questions)).
-- `electron-builder` writes to `dist/` by default, the same folder as the Vite build that it packages (`dist/**/*`).
-  Not tried yet; an output folder of its own (`build.directories.output`) is probably needed.
-- Leftover files from the Vite starter that nothing uses: `src/assets/hero.png`, `src/assets/react.svg`,
-  `src/assets/vite.svg`, `public/icons.svg`.
+- Version control, AI, accounts, sync and live sessions (RFCs 0005, 0007, 0008, 0009) are next.
+- Fish shell integration; importing existing shell history; SSH sessions in the tab model.

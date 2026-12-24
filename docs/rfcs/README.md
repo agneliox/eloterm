@@ -12,16 +12,16 @@ built) · **Future** (waits for something outside our control).
 | RFC | Title | Status |
 | --- | --- | --- |
 | [0001](0001-product-vision-and-scope.md) | Product Vision and Scope | Accepted (prototype phase) |
-| [0002](0002-architecture-and-technology.md) | Architecture and Technology | Accepted; prototype built 24 Dec 2026; pseudo-terminal not yet |
-| [0004](0004-design-themes-and-layout.md) | Design, Themes and Layout | Accepted; built 24 Dec 2026 |
-| [0010](0010-security-and-privacy.md) | Security and Privacy (secrets, data leaving the device, AI permissions) | Proposed 25 Dec 2026; window rules built |
+| [0002](0002-architecture-and-technology.md) | Architecture and Technology | Accepted; real terminal built 25 Dec 2026 (node-pty, xterm.js, Orbit host) |
+| [0004](0004-design-themes-and-layout.md) | Design, Themes and Layout | Accepted; built 24 Dec 2026; system theme 25 Dec 2026 |
+| [0010](0010-security-and-privacy.md) | Security and Privacy (secrets, data leaving the device, AI permissions) | Accepted; keychain, secret filters, Privacy page built 25 Dec 2026 |
 
 ## Modules
 
 | RFC | Module | Needs | Status |
 | --- | --- | --- | --- |
-| [0003](0003-terminal-workspace.md) | Terminal Workspace (tabs, panes, command input, process panel, status bar) | RFC 0002 backend for real output | Accepted; built as a prototype 24 Dec 2026, responses mocked |
-| [0006](0006-command-history.md) | Command History | RFC 0002, 0010 | Proposed 25 Dec 2026 |
+| [0003](0003-terminal-workspace.md) | Terminal Workspace (tabs, panes, process panel, status bar, shortcuts) | RFC 0002 | Accepted; built with real shells 25 Dec 2026 |
+| [0006](0006-command-history.md) | Command History | RFC 0002, 0010 | Accepted; built 25 Dec 2026 (Bash tested, Zsh untested) |
 | [0007](0007-version-control.md) | Version Control (git, then GitHub and GitLab) | RFC 0002; 0005 for code hosts | Proposed 25 Dec 2026 |
 | [0008](0008-ai-assistant-agents-and-mcp.md) | AI Assistant, Agents and MCP (providers, models, agents, MCP, skills) | RFC 0002, 0010; 0005 for hosted AI | Proposed 25 Dec 2026 |
 | [0011](0011-vs-code-extensions.md) | VS Code Extensions (terminal-relevant part of the API, from Open VSX) | RFC 0002, 0010 | Proposed 25 Dec 2026 |
@@ -39,9 +39,7 @@ built) · **Future** (waits for something outside our control).
 | Topic | Where |
 | --- | --- |
 | The product name: "Orbit Terminal" or "Terminal Studio" | [0001](0001-product-vision-and-scope.md) |
-| Pseudo-terminal library (`node-pty` or `portable-pty`) and terminal renderer | [0002](0002-architecture-and-technology.md) |
-| Session restoration; SSH sessions in the tab model | [0003](0003-terminal-workspace.md) |
-| Following the system's light or dark theme | [0004](0004-design-themes-and-layout.md) |
+| SSH sessions in the tab model; renaming tabs | [0003](0003-terminal-workspace.md) |
 | Business model: what is free and what is paid | [0001](0001-product-vision-and-scope.md), [0009](0009-sync-and-sessions-across-devices.md) |
 | Build the account service or use a managed identity service; server stack | [0005](0005-accounts-and-sign-in.md), [0002](0002-architecture-and-technology.md) |
 | Hosted AI; default provider; sandboxing agents | [0008](0008-ai-assistant-agents-and-mcp.md), [0010](0010-security-and-privacy.md) |
