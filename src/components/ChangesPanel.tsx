@@ -1,5 +1,231 @@
-// Placeholder until its phase is built.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function ChangesPanel(_props: Record<string, unknown>) {
-  return <aside className="side-panel"><p className="panel-empty">Not built yet.</p></aside>
+// The Changes panel (RFC 0007): changed files and their diffs, stage, commit, switch branch, pull and push.
+// Every action runs as a normal git command in the focused terminal, so the person sees what ran.
+import { useCallback, useEffect, useState } from 'react'
+import { ExternalLink, Minus, Plus, RefreshCw, Sparkles } from 'lucide-react'
+import { orbit } from '../bus'
+import type { GitFile, GitStatus, PullRequestInfo } from '../types'
+
+type Props = {
+  cwd: string | null
+  sessionId: string | null
+  git: GitStatus | null
+  onRefresh: () => void
+  onAsk: (mode: string, text?: string) => void
+}
+
+function statusLetter(file: GitFile) {
+  if (file.untracked) return 'U'
+  const code = file.staged ? file.index : file.worktree
+  return code === '.' ? '' : code
+}
+
+function DiffView({ text }: { text: string }) {
+  if (!text.trim()) return <p className="panel-empty">No changes to show.</p>
+  return (
+    <pre className="diff-view">
+      {text.split('\n').slice(0, 800).map((line, i) => {
+        const kind = line.startsWith('+') && !line.startsWith('+++') ? 'add' : line.startsWith('-') && !line.startsWith('---') ? 'del' : line.startsWith('@@') ? 'hunk' : ''
+        return <div key={i} className={kind}>{line || ' '}</div>
+      })}
+    </pre>
+  )
+}
+
+export function ChangesPanel({ cwd, sessionId, git, onRefresh, onAsk }: Props) {
+  const bridge = orbit()!
+  const [selected, setSelected] = useState<{ path: string; staged: boolean } | null>(null)
+  const [diff, setDiff] = useState('')
+  const [message, setMessage] = useState('')
+  const [branch, setBranch] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [pr, setPr] = useState<PullRequestInfo | null>(null)
+  const [prForm, setPrForm] = useState({ title: '', body: '', base: 'main' })
+  const [deviceCode, setDeviceCode] = useState<{ userCode: string; verificationUri: string } | null>(null)
+  const [drafting, setDrafting] = useState(false)
+
+  useEffect(() => {
+    if (!cwd || !selected) return
+    bridge.git.diff(cwd, selected.path, selected.staged).then(setDiff).catch((e: Error) => setDiff(e.message))
+  }, [bridge, cwd, selected, git])
+
+  const loadPr = useCallback(() => {
+    if (!cwd || !git?.repo) return
+    bridge.git.pullRequest(cwd).then(setPr).catch(() => setPr(null))
+  }, [bridge, cwd, git?.repo])
+
+  useEffect(() => {
+    loadPr()
+  }, [loadPr, git?.branch])
+
+  useEffect(() => bridge.git.onDeviceCode((info) => setDeviceCode(info)), [bridge])
+
+  const act = async (action: string, args?: Record<string, unknown>) => {
+    if (!cwd || !sessionId) return
+    setError(null)
+    setBusy(true)
+    try {
+      const result = await bridge.git.action(sessionId, cwd, action, args)
+      if (result.exitCode !== 0) setError(`git ${action} failed: see the terminal.`)
+      else if (action === 'commit') setMessage('')
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+      onRefresh()
+    }
+  }
+
+  const draftMessage = async () => {
+    if (!cwd) return
+    setDrafting(true)
+    setError(null)
+    const { requestId } = await bridge.ai.ask({ mode: 'commit', cwd, sessionId }).catch((e: Error) => {
+      setError(e.message)
+      setDrafting(false)
+      return { requestId: '' }
+    })
+    if (!requestId) return
+    const off = bridge.ai.onEvent((event) => {
+      if (!('requestId' in event) || event.requestId !== requestId) return
+      if (event.type === 'text') setMessage((m) => m + event.text)
+      if (event.type === 'done' || event.type === 'error') {
+        if (event.type === 'error') setError(event.message)
+        setDrafting(false)
+        off()
+      }
+    })
+    setMessage('')
+  }
+
+  if (!git?.repo) {
+    return (
+      <aside className="side-panel" aria-label="Changes">
+        <div className="panel-heading"><div><span className="panel-kicker">Version control</span><h2>Changes</h2></div></div>
+        <p className="panel-empty">This folder is not in a git repository. Run <code>git init</code> to start one.</p>
+      </aside>
+    )
+  }
+
+  const staged = git.files?.filter((f) => f.staged) ?? []
+  const changed = git.files?.filter((f) => !f.staged) ?? []
+
+  const fileRow = (file: GitFile, isStaged: boolean) => (
+    <div
+      key={`${isStaged}-${file.path}`}
+      className={selected?.path === file.path && selected.staged === isStaged ? 'file-row selected' : 'file-row'}
+      onClick={() => setSelected({ path: file.path, staged: isStaged })}
+    >
+      <span className={`file-status s-${statusLetter(file)}`}>{statusLetter(file)}</span>
+      <code title={file.path}>{file.path}</code>
+      <button
+        className="pane-action"
+        disabled={busy}
+        title={isStaged ? 'Unstage' : 'Stage'}
+        aria-label={isStaged ? `Unstage ${file.path}` : `Stage ${file.path}`}
+        onClick={(e) => { e.stopPropagation(); act(isStaged ? 'unstage' : 'stage', { file: file.path }) }}
+      >
+        {isStaged ? <Minus size={13} /> : <Plus size={13} />}
+      </button>
+    </div>
+  )
+
+  return (
+    <aside className="side-panel" aria-label="Changes">
+      <div className="panel-heading">
+        <div>
+          <span className="panel-kicker">{git.root?.split('/').pop()}</span>
+          <h2>{git.branch ?? 'detached'}</h2>
+        </div>
+        <span className="live-label">{git.upstream ? `↑${git.ahead} ↓${git.behind}` : 'no upstream'}</span>
+      </div>
+
+      <div className="panel-section git-actions">
+        <button className="text-button small" disabled={busy} onClick={() => act('pull')}>Pull</button>
+        <button className="text-button small" disabled={busy} onClick={() => act('push')}>Push</button>
+        <button className="text-button small" disabled={busy} onClick={() => act('fetch')}>Fetch</button>
+        <button className="pane-action" onClick={onRefresh} aria-label="Refresh" title="Refresh"><RefreshCw size={13} /></button>
+      </div>
+
+      {error && <div className="panel-error">{error}</div>}
+
+      <div className="panel-section">
+        <h3>Staged ({staged.length}) {staged.length > 0 && <button className="link-button" disabled={busy} onClick={() => act('unstage')}>Unstage all</button>}</h3>
+        {staged.length === 0 && <p className="panel-empty">Nothing staged.</p>}
+        {staged.map((f) => fileRow(f, true))}
+      </div>
+
+      <div className="panel-section">
+        <h3>Changes ({changed.length}) {changed.length > 0 && <button className="link-button" disabled={busy} onClick={() => act('stage')}>Stage all</button>}</h3>
+        {changed.length === 0 && <p className="panel-empty">Working tree clean.</p>}
+        {changed.map((f) => fileRow(f, false))}
+      </div>
+
+      {selected && (
+        <div className="panel-section">
+          <h3>{selected.path} {selected.staged ? '(staged)' : ''}</h3>
+          <DiffView text={diff} />
+          <button className="link-button" onClick={() => onAsk('explain', `Explain this change:\n\n${diff.slice(0, 6000)}`)}>Ask the assistant about this change</button>
+        </div>
+      )}
+
+      <div className="panel-section">
+        <h3>Commit</h3>
+        <textarea className="commit-box" rows={3} placeholder="Commit message" value={message} onChange={(e) => setMessage(e.target.value)} aria-label="Commit message" />
+        <div className="row-actions">
+          <button className="text-button small primary" disabled={busy || !staged.length || !message.trim()} onClick={() => act('commit', { message })}>Commit</button>
+          <button className="text-button small" disabled={drafting || !staged.length} onClick={draftMessage} title="Draft from the staged changes; you can edit it before committing">
+            <Sparkles size={12} /> {drafting ? 'Drafting…' : 'Draft with AI'}
+          </button>
+        </div>
+      </div>
+
+      <div className="panel-section">
+        <h3>Branch</h3>
+        <div className="row-actions">
+          <input className="text-input" placeholder="Branch name" value={branch} onChange={(e) => setBranch(e.target.value)} aria-label="Branch name" />
+          <button className="text-button small" disabled={busy || !branch} onClick={() => act('switch', { branch })}>Switch</button>
+          <button className="text-button small" disabled={busy || !branch} onClick={() => act('switch', { branch, create: true })}>Create</button>
+        </div>
+      </div>
+
+      {pr && (
+        <div className="panel-section">
+          <h3>{pr.host === 'github' ? 'Pull request' : 'Merge request'}</h3>
+          {!pr.connected && (
+            <>
+              <p className="panel-empty">Connect {pr.host === 'github' ? 'GitHub' : 'GitLab'} to see pull requests and checks for this branch.</p>
+              <button className="text-button small" onClick={() => bridge.git.connectHost(pr.host).then(() => { setDeviceCode(null); loadPr() }).catch((e: Error) => { setDeviceCode(null); setError(e.message) })}>
+                Connect {pr.host === 'github' ? 'GitHub' : 'GitLab'}
+              </button>
+              {deviceCode && <p className="device-code">Enter <strong>{deviceCode.userCode}</strong> at {deviceCode.verificationUri}</p>}
+            </>
+          )}
+          {pr.error && <p className="panel-error">{pr.error}</p>}
+          {pr.connected && pr.number && (
+            <div className="pr-card">
+              <a href={pr.url} target="_blank" rel="noreferrer">#{pr.number} {pr.title} <ExternalLink size={11} /></a>
+              <div className="pr-meta">
+                <span>{pr.state}</span>
+                {pr.reviews && <span>{pr.reviews.approved} approved{pr.reviews.changesRequested ? ` · ${pr.reviews.changesRequested} changes requested` : ''}</span>}
+                {pr.checks && pr.checks.total > 0 && <span>checks: {pr.checks.passed} passed{pr.checks.failed ? `, ${pr.checks.failed} failed` : ''}{pr.checks.pending ? `, ${pr.checks.pending} running` : ''}</span>}
+              </div>
+              <button className="link-button" onClick={() => onAsk('explain', `Summarise pull request #${pr.number}: ${pr.title}`)}>Summarise with the assistant</button>
+            </div>
+          )}
+          {pr.connected && !pr.number && !pr.error && (
+            <div className="pr-form">
+              <input className="text-input" placeholder="Title" value={prForm.title} onChange={(e) => setPrForm({ ...prForm, title: e.target.value })} />
+              <textarea className="commit-box" rows={3} placeholder="Description" value={prForm.body} onChange={(e) => setPrForm({ ...prForm, body: e.target.value })} />
+              <div className="row-actions">
+                <input className="text-input" placeholder="Into branch" value={prForm.base} onChange={(e) => setPrForm({ ...prForm, base: e.target.value })} />
+                <button className="text-button small primary" disabled={!prForm.title || busy} onClick={() => cwd && bridge.git.createPullRequest(cwd, prForm).then(setPr).catch((e: Error) => setError(e.message))}>Create</button>
+              </div>
+              <button className="link-button" onClick={() => bridge.git.disconnectHost(pr.host).then(loadPr)}>Disconnect {pr.host === 'github' ? 'GitHub' : 'GitLab'}</button>
+            </div>
+          )}
+        </div>
+      )}
+    </aside>
+  )
 }

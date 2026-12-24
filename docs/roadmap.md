@@ -17,7 +17,8 @@ Each phase ships complete pieces. Struck-through items are built; the rest is op
    ([RFC 0010](rfcs/0010-security-and-privacy.md))~~ built 25 December 2026; profiles; SSH sessions in the tab model.
    - **Command history** ([RFC 0006](rfcs/0006-command-history.md)): ~~shell integration, local database, search,
      private tabs~~ built 25 December 2026; Fish, importing shell history.
-   - **Git** ([RFC 0007](rfcs/0007-version-control.md)): branch and changes in the status bar, the Changes panel.
+   - **Git** ([RFC 0007](rfcs/0007-version-control.md)): ~~branch and changes in the status bar, the Changes panel;
+     GitHub and GitLab pull requests and checks~~ built 25 December 2026; an Orbit OAuth app on both.
 4. **AI-first** ([RFC 0008](rfcs/0008-ai-assistant-agents-and-mcp.md)): provider layer with your own key and local
    models; command from words, explain, fix a failure; agents with approval modes; MCP client; skills; MCP server later.
    - **VS Code extensions** ([RFC 0011](rfcs/0011-vs-code-extensions.md)): colour themes first (can start before the real
@@ -27,7 +28,7 @@ Each phase ships complete pieces. Struck-through items are built; the rest is op
      25 December 2026).
 5. **Orbit service (proposed)**: account service and sign-in with GitHub, Google and Microsoft
    ([RFC 0005](rfcs/0005-accounts-and-sign-in.md)); end-to-end encrypted sync ([RFC 0009](rfcs/0009-sync-and-sessions-across-devices.md)
-   part A); GitHub and GitLab pull requests and checks (RFC 0007 phase 2); then live sessions through the Orbit host and
+   part A); then live sessions through the Orbit host and
    relay, and a web client (RFC 0009 part B); hosted AI if offered.
 6. **Quality**: automated tests for interactions and narrow layouts; a packaged Linux release; an outside security
    review before the service opens to the public.

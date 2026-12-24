@@ -220,6 +220,7 @@ function createWindow() {
           if (first) await host.request({ t: 'input', id: first.id, data: process.env.ORBIT_SMOKE_INPUT.replace(/\\r/g, '\r') })
         }, 1500)
       }
+      if (process.env.ORBIT_SMOKE_MENU) setTimeout(() => send('menu:action', process.env.ORBIT_SMOKE_MENU), 2500)
       setTimeout(async () => {
         const image = await mainWindow.webContents.capturePage()
         require('node:fs').writeFileSync(process.env.ORBIT_SMOKE_SCREENSHOT, image.toPNG())

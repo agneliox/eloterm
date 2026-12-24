@@ -142,6 +142,10 @@ class Host {
         reject(new Error('This session has no shell integration, so the result of a command cannot be read.'))
         return
       }
+      if (session.current) {
+        reject(new Error('A command is still running in this terminal. Wait for it to finish, or use another terminal.'))
+        return
+      }
       if (this.waiters.has(session.id)) {
         reject(new Error('A command is already running in this session.'))
         return

@@ -124,3 +124,11 @@ test('reattaching returns the scrollback; killing ends the session', { timeout: 
   await client.request({ t: 'kill', id: session.id })
   await waitFor(() => events.some((e) => e.t === 'exit' && e.id === session.id))
 })
+
+test('a command cannot be run over one that is still running', { timeout: 15000 }, async () => {
+  const session = await newSession()
+  await client.request({ t: 'input', id: session.id, data: 'sleep 5\r' })
+  await waitFor(() => host.sessions.get(session.id)?.current)
+  await assert.rejects(client.request({ t: 'run', id: session.id, command: 'git status' }), /still running/)
+  await client.request({ t: 'input', id: session.id, data: '\x03' })
+})

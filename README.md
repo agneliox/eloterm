@@ -15,7 +15,7 @@ AI-first, with sign-in and sync so people can continue on any device. Scope and 
 | Desktop shell and host | Electron window, preload bridge, Orbit host with node-pty sessions, Linux packaging | `electron/` | [0002](docs/rfcs/0002-architecture-and-technology.md) |
 | Accounts and sign-in *(proposed)* | GitHub, Google, Microsoft sign-in; optional | — | [0005](docs/rfcs/0005-accounts-and-sign-in.md) |
 | Command history | Shell integration, record, search, rerun; secret filtering | `electron/shell-integration/`, `electron/lib/history.cjs` | [0006](docs/rfcs/0006-command-history.md) |
-| Version control *(proposed)* | Git status and Changes panel; GitHub and GitLab | — | [0007](docs/rfcs/0007-version-control.md) |
+| Version control | Git status and Changes panel; GitHub and GitLab pull requests | `electron/features/git.cjs`, `src/components/ChangesPanel.tsx` | [0007](docs/rfcs/0007-version-control.md) |
 | AI *(proposed)* | Providers and local models, assistant, agents, MCP, skills | — | [0008](docs/rfcs/0008-ai-assistant-agents-and-mcp.md) |
 | VS Code extensions *(proposed)* | Themes, terminal and AI extensions from Open VSX | — | [0011](docs/rfcs/0011-vs-code-extensions.md) |
 | Orbit for VS Code *(proposed)* | History, AI, sign-in, sync and live sessions inside VS Code's terminal | — | [0012](docs/rfcs/0012-orbit-for-vs-code.md) |

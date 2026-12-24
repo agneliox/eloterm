@@ -6,7 +6,7 @@ import { orbit } from '../bus'
 import type { McpServerConfig, ProviderId, Settings } from '../types'
 
 type Props = { settings: Settings; onClose: () => void }
-type Section = 'general' | 'history' | 'ai' | 'mcp' | 'privacy'
+type Section = 'general' | 'history' | 'ai' | 'mcp' | 'git' | 'privacy'
 
 const PROVIDERS: { id: ProviderId; name: string; keyed: boolean; hint: string }[] = [
   { id: 'anthropic', name: 'Anthropic (Claude)', keyed: true, hint: 'For example claude-sonnet-5-5 or claude-opus-5-5' },
@@ -111,9 +111,9 @@ export function SettingsDialog({ settings, onClose }: Props) {
         </div>
         <div className="settings-body">
           <nav className="settings-nav">
-            {(['general', 'history', 'ai', 'mcp', 'privacy'] as Section[]).map((s) => (
+            {(['general', 'history', 'ai', 'mcp', 'git', 'privacy'] as Section[]).map((s) => (
               <button key={s} className={s === section ? 'active' : ''} onClick={() => setSection(s)}>
-                {{ general: 'General', history: 'History', ai: 'AI', mcp: 'MCP servers', privacy: 'Privacy' }[s]}
+                {{ general: 'General', history: 'History', ai: 'AI', mcp: 'MCP servers', git: 'Code hosts', privacy: 'Privacy' }[s]}
               </button>
             ))}
           </nav>
@@ -208,6 +208,27 @@ export function SettingsDialog({ settings, onClose }: Props) {
               </>
             )}
             {section === 'mcp' && <McpSettings settings={settings} />}
+            {section === 'git' && (
+              <>
+                <p className="setting-note">
+                  Pull requests and checks need access to GitHub or GitLab, asked for separately from sign-in. Connecting uses
+                  the code host's device sign-in, which needs the client ID of an OAuth app with device flow turned on. The
+                  token is kept in the system keychain.
+                </p>
+                <label className="setting-row">
+                  <span>GitHub OAuth app client ID</span>
+                  <input className="text-input" value={settings.git.codeHost.github.clientId} onChange={(e) => update({ git: { codeHost: { github: { clientId: e.target.value.trim() } } } })} />
+                </label>
+                <label className="setting-row">
+                  <span>GitLab address</span>
+                  <input className="text-input" value={settings.git.codeHost.gitlab.baseUrl} onChange={(e) => update({ git: { codeHost: { gitlab: { baseUrl: e.target.value.trim() } } } })} />
+                </label>
+                <label className="setting-row">
+                  <span>GitLab OAuth application ID</span>
+                  <input className="text-input" value={settings.git.codeHost.gitlab.clientId} onChange={(e) => update({ git: { codeHost: { gitlab: { clientId: e.target.value.trim() } } } })} />
+                </label>
+              </>
+            )}
             {section === 'privacy' && (
               <>
                 <p className="setting-note">Nothing leaves this computer unless you turn it on. What can leave, and when:</p>

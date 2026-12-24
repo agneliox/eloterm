@@ -14,6 +14,7 @@
   --danger: #b83a3a;
   --mono: "IBM Plex Mono", "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
 
+  color-scheme: light;
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr);
   width: 100%;
@@ -36,6 +37,8 @@
   --accent-soft: #203a35;
   --warning: #dfa061;
   --danger: #e06c6c;
+
+  color-scheme: dark;
 }
 
 /* ---- rail ---- */
@@ -715,6 +718,32 @@
   background: #22282a;
   border-radius: 8px;
 }
+
+/* ---- changes panel (RFC 0007) ---- */
+.git-actions { display: flex; align-items: center; gap: 6px; }
+.panel-error { margin: 8px 16px; padding: 8px 10px; color: var(--danger); font-size: 12px; background: color-mix(in srgb, var(--danger) 12%, var(--surface)); border-radius: 6px; }
+.panel-section .panel-error { margin: 6px 0; }
+.file-row { cursor: pointer; padding: 3px 4px 3px 6px; }
+.file-row.selected { background: var(--accent-soft); }
+.file-status { width: 14px; flex: none; color: var(--muted); font-family: var(--mono); font-size: 11px; font-weight: 700; }
+.file-status.s-M { color: var(--warning); }
+.file-status.s-A, .file-status.s-U { color: var(--accent); }
+.file-status.s-D { color: var(--danger); }
+.link-button { margin-left: 6px; padding: 0; color: var(--accent); font-size: 11px; text-transform: none; letter-spacing: 0; background: transparent; cursor: pointer; }
+.link-button:disabled { opacity: 0.5; cursor: default; }
+.row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.row-actions .text-input { flex: 1; min-width: 100px; }
+.commit-box { width: 100%; resize: vertical; font-family: inherit; }
+.text-button.small svg { vertical-align: -2px; }
+.diff-view { max-height: 320px; margin: 0 0 6px; overflow: auto; padding: 6px 8px; font-family: var(--mono); font-size: 11px; line-height: 1.45; background: var(--terminal); border: 1px solid var(--line); border-radius: 6px; }
+.diff-view .add { color: var(--accent); }
+.diff-view .del { color: var(--danger); }
+.diff-view .hunk { color: var(--muted); }
+.pr-card { display: grid; gap: 4px; font-size: 13px; }
+.pr-card a { color: var(--text); font-weight: 600; text-decoration: none; }
+.pr-meta { display: flex; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: 12px; }
+.pr-form { display: grid; gap: 6px; }
+.device-code { font-size: 13px; }
 
 /* ---- browser-only notice ---- */
 .browser-only { display: grid; place-items: center; }

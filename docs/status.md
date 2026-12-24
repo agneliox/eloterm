@@ -9,7 +9,7 @@ Updated: 25 December 2026
 ## How it is checked
 
 Before each commit: `npm run build` (TypeScript and the Vite build), `npm run lint` (oxlint) and `npm test`:
-`tests/unit.test.cjs` (marks parser, secret filters, history store) and `tests/host.test.cjs` (real Bash sessions on a
+`tests/unit.test.cjs` (marks parser, secret filters, history store), `tests/git.unit.test.cjs` (git and code hosts) and `tests/host.test.cjs` (real Bash sessions on a
 pseudo-terminal in the Orbit host). The smoke check (`npm run smoke`) opens the real Electron window and saves a
 screenshot. All passed on 25 December 2026. See [development/guide.md](development/guide.md#4-checks).
 
@@ -22,14 +22,16 @@ screenshot. All passed on 25 December 2026. See [development/guide.md](developme
 | Themes (follow the system, dark, light), terminal colours, narrow layouts | Built | [0004](rfcs/0004-design-themes-and-layout.md) |
 | Command history: Bash shell integration with consent, recording, search, delete, clear, marks, secret masking, private tabs | Built; host tests pass | [0006](rfcs/0006-command-history.md) |
 | Keychain, secret filters, Privacy page, no statistics collected | Built | [0010](rfcs/0010-security-and-privacy.md) |
+| Version control: status bar, Changes panel, diffs, visible git actions; GitHub and GitLab pull requests and checks with device sign-in | Built; local git tested on real repositories, code hosts against a local fake | [0007](rfcs/0007-version-control.md) |
 
 ## Not yet tested
 
 - Zsh shell integration (written; no Zsh on the development machine).
 - The packaged build (`npm run electron:build`) on a machine other than the development one.
 - The narrow layouts, by automated tests.
+- GitHub and GitLab for real: Orbit has no registered OAuth app yet.
 
 ## Gaps
 
-- Version control, AI, accounts, sync and live sessions (RFCs 0005, 0007, 0008, 0009) are next.
+- AI, accounts, sync and live sessions (RFCs 0005, 0008, 0009) are next.
 - Fish shell integration; importing existing shell history; SSH sessions in the tab model.
