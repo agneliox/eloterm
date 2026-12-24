@@ -1,0 +1,32 @@
+# Roadmap
+
+Each phase ships complete pieces. Struck-through items are built; the rest is open. What runs today:
+[status.md](status.md). Phases are defined in [RFC 0001](rfcs/0001-product-vision-and-scope.md).
+
+1. **Visual prototype (built 24 December 2026)**: ~~workspace with tabs, split pane, command line with mock commands,
+   process panel, status bar ([RFC 0003](rfcs/0003-terminal-workspace.md))~~ built; ~~dark and light themes,
+   narrow-window layouts ([RFC 0004](rfcs/0004-design-themes-and-layout.md))~~ built; ~~Electron shell with context
+   isolation ([RFC 0002](rfcs/0002-architecture-and-technology.md))~~ built; still to do: launch the Electron window on
+   Linux and record the result; settle the product name; remove the starter files nothing uses.
+2. **Real terminal ([RFC 0002](rfcs/0002-architecture-and-technology.md))**: choose the pseudo-terminal library
+   (`node-pty` or `portable-pty`) and the renderer (xterm.js likely); a narrow preload bridge; one real shell per tab,
+   each tab with its own output; the process panel and status bar from the real session.
+3. **Daily use ([RFC 0003](rfcs/0003-terminal-workspace.md))**: keyboard shortcuts; search; saved and restored sessions;
+   profiles; SSH sessions in the tab model; native OS menus; following the system theme; security basics: keychain and
+   secret filters ([RFC 0010](rfcs/0010-security-and-privacy.md)).
+   - **Command history** ([RFC 0006](rfcs/0006-command-history.md)): shell integration, local database, search,
+     private tabs.
+   - **Git** ([RFC 0007](rfcs/0007-version-control.md)): branch and changes in the status bar, the Changes panel.
+4. **AI-first** ([RFC 0008](rfcs/0008-ai-assistant-agents-and-mcp.md)): provider layer with your own key and local
+   models; command from words, explain, fix a failure; agents with approval modes; MCP client; skills; MCP server later.
+   - **VS Code extensions** ([RFC 0011](rfcs/0011-vs-code-extensions.md)): colour themes first (can start before the real
+     terminal), then the extension host for terminal and AI extensions, from Open VSX.
+   - **Orbit for VS Code** ([RFC 0012](rfcs/0012-orbit-for-vs-code.md)): history and `@orbit` in VS Code's terminal, then
+     sign-in, sync and attaching to live sessions; needs the shared packages. Starts after the desktop app (decided
+     25 December 2026).
+5. **Orbit service (proposed)**: account service and sign-in with GitHub, Google and Microsoft
+   ([RFC 0005](rfcs/0005-accounts-and-sign-in.md)); end-to-end encrypted sync ([RFC 0009](rfcs/0009-sync-and-sessions-across-devices.md)
+   part A); GitHub and GitLab pull requests and checks (RFC 0007 phase 2); then live sessions through the Orbit host and
+   relay, and a web client (RFC 0009 part B); hosted AI if offered.
+6. **Quality**: automated tests for interactions and narrow layouts; a packaged Linux release; an outside security
+   review before the service opens to the public.
