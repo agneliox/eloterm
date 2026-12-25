@@ -1,11 +1,12 @@
 // The Changes panel (RFC 0007): changed files and their diffs, stage, commit, switch branch, pull and push.
 // Every action runs as a normal git command in the focused terminal, so the person sees what ran.
 import { useCallback, useEffect, useState } from 'react'
-import { ExternalLink, Minus, Plus, RefreshCw, Sparkles } from 'lucide-react'
-import { orbit } from '../bus'
+import { ExternalLink, Minus, Plus, RefreshCw, Sparkles, X } from 'lucide-react'
+import { errorText, orbit } from '../bus'
 import type { ConflictBlock, GitFile, GitStatus, PullRequestInfo } from '../types'
 
 type Props = {
+  onOpenSettings: () => void
   cwd: string | null
   sessionId: string | null
   git: GitStatus | null
@@ -17,6 +18,26 @@ function statusLetter(file: GitFile) {
   if (file.untracked) return 'U'
   const code = file.staged ? file.index : file.worktree
   return code === '.' ? '' : code
+}
+
+const STATUS_NAMES: Record<string, string> = {
+  U: 'New file, not tracked yet',
+  M: 'Modified',
+  A: 'Added',
+  D: 'Deleted',
+  R: 'Renamed',
+  C: 'Copied',
+  T: 'Type changed',
+}
+
+// An error the person can read and close, next to what caused it
+function ErrorNote({ text, onClose }: { text: string; onClose: () => void }) {
+  return (
+    <div className="panel-error" role="alert">
+      <span>{text}</span>
+      <button className="pane-action" onClick={onClose} aria-label="Dismiss" title="Dismiss"><X size={12} /></button>
+    </div>
+  )
 }
 
 function DiffView({ text }: { text: string }) {
@@ -49,12 +70,12 @@ function ConflictView({ cwd, path, rebasing, busy, onAct, onAsk }: {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    bridge.git.conflicts(cwd, path).then((r) => { setBlocks(r.blocks); setBinary(r.binary) }).catch((e: Error) => setError(e.message))
+    bridge.git.conflicts(cwd, path).then((r) => { setBlocks(r.blocks); setBinary(r.binary) }).catch((e: unknown) => setError(errorText(e)))
   }, [bridge, cwd, path])
 
   const keep = (block: ConflictBlock, choice: 'ours' | 'theirs' | 'both' | 'base') => {
     setError(null)
-    bridge.git.resolveBlock(cwd, path, block.id, choice).then((r) => setBlocks(r.blocks)).catch((e: Error) => setError(e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')))
+    bridge.git.resolveBlock(cwd, path, block.id, choice).then((r) => setBlocks(r.blocks)).catch((e: unknown) => setError(errorText(e)))
   }
 
   // during a rebase, HEAD ("ours") is the branch being rebased onto, so the labels say which is which
@@ -106,7 +127,7 @@ function ConflictView({ cwd, path, rebasing, busy, onAct, onAsk }: {
   )
 }
 
-export function ChangesPanel({ cwd, sessionId, git, onRefresh, onAsk }: Props) {
+export function ChangesPanel({ cwd, sessionId, git, onRefresh, onAsk, onOpenSettings }: Props) {
   const bridge = orbit()!
   const [selected, setSelected] = useState<{ path: string; staged: boolean } | null>(null)
   const [diff, setDiff] = useState('')
@@ -115,6 +136,8 @@ export function ChangesPanel({ cwd, sessionId, git, onRefresh, onAsk }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [pr, setPr] = useState<PullRequestInfo | null>(null)
+  const [prError, setPrError] = useState<string | null>(null)
+  const [connecting, setConnecting] = useState(false)
   const [prForm, setPrForm] = useState({ title: '', body: '', base: 'main' })
   const [deviceCode, setDeviceCode] = useState<{ userCode: string; verificationUri: string } | null>(null)
   const [drafting, setDrafting] = useState(false)
@@ -135,6 +158,15 @@ export function ChangesPanel({ cwd, sessionId, git, onRefresh, onAsk }: Props) {
 
   useEffect(() => bridge.git.onDeviceCode((info) => setDeviceCode(info)), [bridge])
 
+  const connect = (host: 'github' | 'gitlab') => {
+    setPrError(null)
+    setConnecting(true)
+    bridge.git.connectHost(host)
+      .then(loadPr)
+      .catch((e: unknown) => setPrError(errorText(e)))
+      .finally(() => { setDeviceCode(null); setConnecting(false) })
+  }
+
   const act = async (action: string, args?: Record<string, unknown>) => {
     if (!cwd || !sessionId) return
     setError(null)
@@ -144,7 +176,7 @@ export function ChangesPanel({ cwd, sessionId, git, onRefresh, onAsk }: Props) {
       if (result.exitCode !== 0) setError(`git ${action} failed: see the terminal.`)
       else if (action === 'commit') setMessage('')
     } catch (e) {
-      setError((e as Error).message)
+      setError(errorText(e))
     } finally {
       setBusy(false)
       onRefresh()
@@ -155,8 +187,8 @@ export function ChangesPanel({ cwd, sessionId, git, onRefresh, onAsk }: Props) {
     if (!cwd) return
     setDrafting(true)
     setError(null)
-    const { requestId } = await bridge.ai.ask({ mode: 'commit', cwd, sessionId }).catch((e: Error) => {
-      setError(e.message)
+    const { requestId } = await bridge.ai.ask({ mode: 'commit', cwd, sessionId }).catch((e: unknown) => {
+      setError(errorText(e))
       setDrafting(false)
       return { requestId: '' }
     })
@@ -186,6 +218,7 @@ export function ChangesPanel({ cwd, sessionId, git, onRefresh, onAsk }: Props) {
   const staged = git.files?.filter((f) => f.staged && !f.conflict) ?? []
   const changed = git.files?.filter((f) => !f.staged && !f.conflict) ?? []
   const showingConflict = selected && conflicted.some((f) => f.path === selected.path)
+  const hostName = pr?.host === 'gitlab' ? 'GitLab' : 'GitHub'
 
   const fileRow = (file: GitFile, isStaged: boolean) => (
     <div
@@ -193,8 +226,11 @@ export function ChangesPanel({ cwd, sessionId, git, onRefresh, onAsk }: Props) {
       className={selected?.path === file.path && selected.staged === isStaged ? 'file-row selected' : 'file-row'}
       onClick={() => setSelected({ path: file.path, staged: isStaged })}
     >
-      <span className={`file-status s-${statusLetter(file)}`}>{statusLetter(file)}</span>
-      <code title={file.path}>{file.path}</code>
+      <span className={`file-status s-${statusLetter(file)}`} title={STATUS_NAMES[statusLetter(file)]}>{statusLetter(file)}</span>
+      <span className="file-name" title={file.path}>
+        <code>{file.path.split('/').pop()}</code>
+        {file.path.includes('/') && <span className="file-dir">{'\u200e' + file.path.slice(0, file.path.lastIndexOf('/'))}</span>}
+      </span>
       <button
         className="pane-action"
         disabled={busy}
@@ -214,17 +250,26 @@ export function ChangesPanel({ cwd, sessionId, git, onRefresh, onAsk }: Props) {
           <span className="panel-kicker">{git.root?.split('/').pop()}</span>
           <h2>{git.branch ?? 'detached'}</h2>
         </div>
-        <span className="live-label">{git.upstream ? `↑${git.ahead} ↓${git.behind}` : 'no upstream'}</span>
+        <span
+          className="live-label"
+          title={git.upstream ? `${git.ahead ?? 0} to push, ${git.behind ?? 0} to pull (${git.upstream})` : 'This branch is not on the remote yet'}
+        >
+          {!git.upstream ? 'not pushed' : git.ahead || git.behind ? [git.ahead ? `↑${git.ahead}` : '', git.behind ? `↓${git.behind}` : ''].filter(Boolean).join(' ') : 'up to date'}
+        </span>
       </div>
 
       <div className="panel-section git-actions">
-        <button className="text-button small" disabled={busy} onClick={() => act('pull')}>Pull</button>
-        <button className="text-button small" disabled={busy} onClick={() => act('push')}>Push</button>
+        <button className={git.behind ? 'text-button small primary' : 'text-button small'} disabled={busy} onClick={() => act('pull')}>
+          Pull{git.behind ? ` ${git.behind}` : ''}
+        </button>
+        <button className={git.ahead || !git.upstream ? 'text-button small primary' : 'text-button small'} disabled={busy} onClick={() => act('push')}>
+          Push{git.ahead ? ` ${git.ahead}` : ''}
+        </button>
         <button className="text-button small" disabled={busy} onClick={() => act('fetch')}>Fetch</button>
         <button className="pane-action" onClick={onRefresh} aria-label="Refresh" title="Refresh"><RefreshCw size={13} /></button>
       </div>
 
-      {error && <div className="panel-error">{error}</div>}
+      {error && <ErrorNote text={error} onClose={() => setError(null)} />}
 
       {git.operation && (
         <div className="panel-section operation-banner">
@@ -305,15 +350,24 @@ export function ChangesPanel({ cwd, sessionId, git, onRefresh, onAsk }: Props) {
       {pr && (
         <div className="panel-section">
           <h3>{pr.host === 'github' ? 'Pull request' : 'Merge request'}</h3>
-          {!pr.connected && (
+          {!pr.connected && pr.canConnect === false && (
             <>
-              <p className="panel-empty">Connect {pr.host === 'github' ? 'GitHub' : 'GitLab'} to see pull requests and checks for this branch.</p>
-              <button className="text-button small" onClick={() => bridge.git.connectHost(pr.host).then(() => { setDeviceCode(null); loadPr() }).catch((e: Error) => { setDeviceCode(null); setError(e.message) })}>
-                Connect {pr.host === 'github' ? 'GitHub' : 'GitLab'}
+              <p className="panel-empty">
+                To see pull requests and checks here, {hostName} needs an OAuth app. Add its client ID in Settings → Code hosts.
+              </p>
+              <button className="text-button small" onClick={onOpenSettings}>Open Code hosts settings</button>
+            </>
+          )}
+          {!pr.connected && pr.canConnect !== false && (
+            <>
+              <p className="panel-empty">Connect {hostName} to see pull requests and checks for this branch.</p>
+              <button className="text-button small" disabled={connecting} onClick={() => connect(pr.host)}>
+                {connecting ? 'Waiting for sign-in…' : `Connect ${hostName}`}
               </button>
               {deviceCode && <p className="device-code">Enter <strong>{deviceCode.userCode}</strong> at {deviceCode.verificationUri}</p>}
             </>
           )}
+          {prError && <ErrorNote text={prError} onClose={() => setPrError(null)} />}
           {pr.error && <p className="panel-error">{pr.error}</p>}
           {pr.connected && pr.number && (
             <div className="pr-card">
@@ -332,9 +386,9 @@ export function ChangesPanel({ cwd, sessionId, git, onRefresh, onAsk }: Props) {
               <textarea className="commit-box" rows={3} placeholder="Description" value={prForm.body} onChange={(e) => setPrForm({ ...prForm, body: e.target.value })} />
               <div className="row-actions">
                 <input className="text-input" placeholder="Into branch" value={prForm.base} onChange={(e) => setPrForm({ ...prForm, base: e.target.value })} />
-                <button className="text-button small primary" disabled={!prForm.title || busy} onClick={() => cwd && bridge.git.createPullRequest(cwd, prForm).then(setPr).catch((e: Error) => setError(e.message))}>Create</button>
+                <button className="text-button small primary" disabled={!prForm.title || busy} onClick={() => cwd && bridge.git.createPullRequest(cwd, prForm).then(setPr).catch((e: unknown) => setPrError(errorText(e)))}>Create</button>
               </div>
-              <button className="link-button" onClick={() => bridge.git.disconnectHost(pr.host).then(loadPr)}>Disconnect {pr.host === 'github' ? 'GitHub' : 'GitLab'}</button>
+              <button className="link-button" onClick={() => bridge.git.disconnectHost(pr.host).then(loadPr)}>Disconnect {hostName}</button>
             </div>
           )}
         </div>

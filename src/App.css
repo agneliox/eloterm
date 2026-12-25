@@ -800,6 +800,14 @@
 /* ---- changes panel (RFC 0007) ---- */
 .git-actions { display: flex; align-items: center; gap: 6px; }
 .panel-error { margin: 8px 16px; padding: 8px 10px; color: var(--danger); font-size: 12px; background: color-mix(in srgb, var(--danger) 12%, var(--surface)); border-radius: 6px; }
+.panel-error:has(> .pane-action) { display: flex; align-items: flex-start; gap: 8px; }
+.panel-error > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.panel-error > .pane-action { flex: none; width: 20px; height: 20px; color: var(--danger); }
+/* file name first, its folder after it and muted, so the name survives when the row is cut (RFC 0007) */
+.file-name { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 6px; overflow: hidden; white-space: nowrap; }
+.file-row .file-name code { flex: 0 0 auto; max-width: 100%; }
+.file-name .file-dir { flex: 0 1 auto; }
+.file-dir { min-width: 0; overflow: hidden; color: var(--muted); font-size: 11px; text-overflow: ellipsis; direction: rtl; text-align: left; }
 .panel-section .panel-error { margin: 6px 0; }
 .file-row { cursor: pointer; padding: 3px 4px 3px 6px; }
 .file-row.selected { background: var(--accent-soft); }

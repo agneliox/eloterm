@@ -59,7 +59,7 @@ export default function App() {
   const [commands, setCommands] = useState<Record<string, CommandEntry[]>>({})
   const [panel, setPanel] = useState<Panel>('processes')
   const [showHistory, setShowHistory] = useState(false)
-  const [showSettings, setShowSettings] = useState<false | 'general' | 'profiles'>(false)
+  const [showSettings, setShowSettings] = useState<false | 'general' | 'profiles' | 'git'>(false)
   const [newMenu, setNewMenu] = useState<{ x: number; y: number } | null>(null)
   const [dragging, setDragging] = useState<string | null>(null)
   const [showWorkspaces, setShowWorkspaces] = useState(false)
@@ -560,7 +560,7 @@ export default function App() {
           </section>
 
           {panel === 'processes' && <ProcessPanel sessionId={paneId} commands={paneId ? commands[paneId] ?? [] : []} onRun={putOnLine} />}
-          {panel === 'changes' && <ChangesPanel cwd={cwd} sessionId={paneId} git={git} onRefresh={refreshGit} onAsk={askAssistant} />}
+          {panel === 'changes' && <ChangesPanel cwd={cwd} sessionId={paneId} git={git} onRefresh={refreshGit} onAsk={askAssistant} onOpenSettings={() => setShowSettings('git')} />}
           {/* stays mounted so a running agent's steps and approvals are kept while another panel is open */}
           {settings && (
             <div className="panel-slot" hidden={panel !== 'assistant'}>

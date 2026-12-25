@@ -318,7 +318,8 @@ async function pullRequest(cwd, settings, getToken) {
   const repo = await repoInfo(cwd)
   if (!repo || !repo.kind || !repo.branch) return null
   const token = await getToken(repo.kind)
-  if (!token) return { host: repo.kind, connected: false }
+  // canConnect says whether an OAuth app is set up, so the panel offers Settings instead of a button that fails (RFC 0007)
+  if (!token) return { host: repo.kind, connected: false, canConnect: Boolean(clientId(repo.kind, settings)) }
   try {
     if (repo.kind === 'github') {
       const owner = repo.path.split('/')[0]

@@ -20,6 +20,11 @@ export function onHostEvent(listener: Listener) {
 
 export const orbit = () => window.orbit
 
+// Electron wraps errors from the main process in "Error invoking remote method 'x': Error: …"; show only the message.
+export function errorText(error: unknown) {
+  return String((error as Error)?.message ?? error).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
+}
+
 export function formatBytes(bytes: number) {
   if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`
   if (bytes >= 1024 ** 2) return `${Math.round(bytes / 1024 ** 2)} MB`

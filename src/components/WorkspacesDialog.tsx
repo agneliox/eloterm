@@ -2,7 +2,7 @@
 // here or on another signed-in device. Private tabs are never saved (RFC 0010).
 import { useEffect, useState } from 'react'
 import { FolderOpen, Trash2, X } from 'lucide-react'
-import { orbit, formatDate, shortPath } from '../bus'
+import { errorText, orbit, formatDate, shortPath } from '../bus'
 import type { SavedWorkspace } from '../types'
 
 type Layout = { title: string; private: boolean; profile?: string; panes: { cwd: string | null }[] }[]
@@ -32,7 +32,7 @@ export function WorkspacesDialog({ home, current, syncing, onOpen, onClose }: Pr
 
   const save = () => {
     setError(null)
-    orbit()?.workspaces.save(name, current).then(() => setName('')).catch((e: Error) => setError(e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')))
+    orbit()?.workspaces.save(name, current).then(() => setName('')).catch((e: Error) => setError(errorText(e)))
   }
 
   return (

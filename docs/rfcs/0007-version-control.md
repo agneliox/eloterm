@@ -3,7 +3,7 @@
 - **Status**: Accepted; built (25 December 2026)
 - **Module**: Version control (git in the terminal, code hosts)
 - **Needs**: RFC 0002 (a real shell); RFC 0005 for code host features
-- **Updated**: 25 December 2026 (merge conflict help)
+- **Updated**: 25 December 2026 (Changes panel review: clearer push state, file rows, code host set-up)
 
 ## 1. Summary
 
@@ -44,7 +44,13 @@ replace git.
   host's device sign-in (a short code to enter in the browser), with scope `repo` on GitHub (needed for private
   repositories) and `api` on GitLab. The token is kept in the keychain (RFC 0010); **Disconnect** removes it.
 - Device sign-in needs the client ID of an OAuth app; it is set in **Settings → Code hosts** (or
-  `ORBIT_GITHUB_CLIENT_ID`, `ORBIT_GITLAB_CLIENT_ID`).
+  `ORBIT_GITHUB_CLIENT_ID`, `ORBIT_GITLAB_CLIENT_ID`). Without one, the panel says so and offers **Open Code hosts
+  settings** instead of a Connect button that would fail.
+- The panel heading shows what is waiting: **↑** commits to push and **↓** to pull, **up to date**, or **not pushed**
+  for a branch the remote does not have yet; **Push** and **Pull** are highlighted, with the count, when there is
+  something to send or fetch. File rows show the file name first and its folder after it, muted, so the name stays
+  readable when the panel is narrow; the status letter explains itself on hover (U is a new, untracked file). Errors
+  appear next to what caused them, without Electron's wording, and can be dismissed.
 
 **With AI** ([RFC 0008](0008-ai-assistant-agents-and-mcp.md)): draft a commit message from the staged diff, explain a
 merge conflict, summarise a pull request. Always shown for the person to accept or edit.
@@ -58,6 +64,8 @@ merge conflict, summarise a pull request. Always shown for the person to accept 
   messages (RFC 0008). Checked by `tests/git.unit.test.cjs` (a real repository, quoting, GitHub flows against a local
   fake of its API) and the smoke check on this repository. *Not yet:* tried against the real GitHub and GitLab (Orbit
   has no registered OAuth app yet: the owner needs to create one).
+- *Built (25 December 2026):* a review of the Changes panel: the set-up hint instead of a failing Connect button,
+  the push and pull state, file names before folders, dismissable errors next to their cause.
 - *Built (25 December 2026):* merge conflict help. Checked by `tests/git.unit.test.cjs` (a real merge that stops: the
   operation and incoming branch, both blocks, keeping one side and then both, a stale block refused, a path outside the
   repository refused, the commands; a rebase that stops) and in the real window (two conflicts resolved from the panel,
@@ -81,6 +89,7 @@ merge conflict, summarise a pull request. Always shown for the person to accept 
 | Device sign-in for code hosts (25 December 2026) | No client secret in the app and no browser inside it; the same flow works over SSH. |
 | The panel stops at status, diff, stage, commit, branch, push and pull (25 December 2026) | Answers the open question: history graphs and rebases stay with git and other tools. |
 | Conflict help edits the file, but staging and finishing stay visible git commands (25 December 2026) | Choosing a side per conflict is an edit the person asked for, like saving in an editor; staging, continuing and aborting change the repository, so they run in the terminal. Each choice names its conflict by a hash of its text, so a file changed meanwhile is not edited blindly. |
+| No Connect button without an OAuth app (25 December 2026) | A button that can only fail is a dead end; the panel names the missing setting and opens it. Errors from the code host show in the pull request section, not at the top of the panel. |
 | Sides are labelled by role, not by git's ours and theirs (25 December 2026) | "Ours" means the other branch during a rebase; labels say *yours* / *incoming*, or *upstream* / *your commit* when rebasing. |
 
 ## 5. Open questions

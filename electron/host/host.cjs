@@ -235,7 +235,9 @@ class Host {
       case 'stats': {
         const s = requireSession()
         const figures = this.samplers.get(s.id).sample(s.pid)
-        return { ...figures, uptimeMs: Date.now() - s.createdAt, cwd: s.cwd || figures.cwd }
+        // the shell's own report wins (it knows the remote folder over SSH); without shell integration the folder comes
+        // from the system, since the starting folder goes stale after the first cd (RFC 0003)
+        return { ...figures, uptimeMs: Date.now() - s.createdAt, cwd: s.cwdReported ? s.cwd : figures.cwd || s.cwd }
       }
       case 'last-command': {
         const s = requireSession()

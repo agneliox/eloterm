@@ -3,7 +3,7 @@
 - **Status**: Accepted; built with real shells (25 December 2026)
 - **Module**: Terminal workspace (tabs, panes, process panel, status bar, shortcuts)
 - **Needs**: RFC 0002 (the Orbit host and its pseudo-terminals)
-- **Updated**: 25 December 2026 (profiles and SSH hosts, moving tabs)
+- **Updated**: 25 December 2026 (the folder follows cd without shell integration)
 
 ## 1. Summary
 
@@ -114,6 +114,7 @@ All other keys go to the shell.
 | SSH is a profile that runs the person's own ssh in an ordinary tab (25 December 2026) | Answers the open question. The person's ssh already knows their keys, agent, config and known hosts; Orbit holding SSH secrets or speaking the protocol itself would add risk for nothing. The destination goes after `--` and values that start with `-` are refused, so a profile, which can arrive through sync, can never add ssh options. |
 | Imported SSH hosts keep their alias (25 December 2026) | Connecting by alias lets ssh apply everything in `~/.ssh/config`; copying the settings into Orbit would drift from it. |
 | Tabs move by drag and from the keyboard (25 December 2026) | Dragging for the mouse; Ctrl+Shift+PageUp / PageDown, as in other terminals, for the keyboard. |
+| The folder comes from the shell when it reports one, otherwise from the system (25 December 2026) | Shell integration reports the folder with each prompt, which also works over SSH. Without it, the host reads the shell's current folder from the system at each sample; before, the starting folder stuck after the first `cd`, so the status bar and the Changes panel showed the wrong folder. |
 
 ## 5. Open questions
 

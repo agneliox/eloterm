@@ -153,6 +153,8 @@ export type GitStatus = {
 export type PullRequestInfo = {
   host: 'github' | 'gitlab'
   connected: boolean
+  // false when no OAuth app (client ID) is set up for this code host
+  canConnect?: boolean
   number?: number
   title?: string
   state?: string

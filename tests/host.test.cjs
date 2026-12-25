@@ -120,6 +120,21 @@ test('reports processes, memory and the foreground process', { timeout: 15000 },
   await client.request({ t: 'input', id: session.id, data: '\x03' })
 })
 
+test('without shell integration, the folder follows cd (RFC 0003)', { timeout: 15000 }, async () => {
+  const session = await client.request({ t: 'create', options: { cols: 100, rows: 30, cwd: process.env.HOME, integration: false } })
+  await client.request({ t: 'attach', id: session.id })
+  await new Promise((r) => setTimeout(r, 500))
+  await client.request({ t: 'input', id: session.id, data: `cd ${root}\r` })
+  let stats
+  for (let i = 0; i < 40; i++) {
+    stats = await client.request({ t: 'stats', id: session.id })
+    if (stats.cwd === root) break
+    await new Promise((r) => setTimeout(r, 100))
+  }
+  assert.equal(stats.cwd, root)
+  await client.request({ t: 'kill', id: session.id })
+})
+
 test('reattaching returns the scrollback; killing ends the session', { timeout: 15000 }, async () => {
   const session = await newSession()
   await client.request({ t: 'input', id: session.id, data: 'echo keep-me\r' })

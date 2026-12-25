@@ -95,8 +95,12 @@ test('pull request, reviews and checks come from GitHub; creating one posts the 
   assert.equal(pr.number, 7)
   assert.deepEqual(pr.reviews, { approved: 1, changesRequested: 0 })
   assert.deepEqual(pr.checks, { total: 2, passed: 1, failed: 0, pending: 1 })
-  assert.deepEqual(await gitFeature.pullRequest(repo, settings, async () => null), { host: 'github', connected: false })
   server.close()
+  // without a token: canConnect tells the panel whether an OAuth app is set up (RFC 0007)
+  delete process.env.ORBIT_GITHUB_CLIENT_ID
+  assert.deepEqual(await gitFeature.pullRequest(repo, settings, async () => null), { host: 'github', connected: false, canConnect: false })
+  const withApp = { git: { codeHost: { ...settings.git.codeHost, github: { clientId: 'Iv1.test' } } } }
+  assert.deepEqual(await gitFeature.pullRequest(repo, withApp, async () => null), { host: 'github', connected: false, canConnect: true })
 })
 
 test('device sign-in polls until the person approves, then returns the token', async () => {

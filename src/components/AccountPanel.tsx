@@ -3,7 +3,7 @@
 // sessions asks on this machine before another device can attach, after comparing fingerprints.
 import { useCallback, useEffect, useState } from 'react'
 import { Copy, Laptop, LogOut, RefreshCw } from 'lucide-react'
-import { onHostEvent, orbit } from '../bus'
+import { errorText, onHostEvent, orbit } from '../bus'
 import type { AccountStatus, DeviceInfo, MachineState, RemoteStatus, Settings, SyncStatus } from '../types'
 
 type Props = { settings: Settings }
@@ -84,7 +84,7 @@ export function AccountPanel({ settings }: Props) {
     try {
       return await fn()
     } catch (e) {
-      setError((e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))
+      setError(errorText(e))
       return undefined
     } finally {
       setBusy(null)

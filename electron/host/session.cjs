@@ -183,6 +183,8 @@ class Session extends EventEmitter {
       }
       case 'cwd':
         this.oscHost = event.host || this.oscHost
+        // from now on the shell reports its own folder, which also holds for SSH (RFC 0003)
+        this.cwdReported = true
         if (event.cwd && event.cwd !== this.cwd) {
           this.cwd = event.cwd
           this.emit('cwd', this.cwd)
