@@ -125,3 +125,61 @@ test('device sign-in polls until the person approves, then returns the token', a
   await assert.rejects(gitFeature.deviceSignIn('github', { git: { codeHost: { github: { clientId: '' } } } }, () => {}), /client ID/)
   server.close()
 })
+
+test('merge conflicts: the operation, the blocks, keeping a side, and the commands to finish', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-conflict-'))
+  const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' }
+  const g = (...args) => execFileSync('git', ['-C', dir, ...args], { env, stdio: ['ignore', 'pipe', 'ignore'] }).toString()
+  g('init', '-q', '-b', 'main')
+  fs.writeFileSync(path.join(dir, 'app.txt'), 'top\ncolour = blue\n1\n2\n3\n4\n5\nsize = 1\nend\n')
+  g('add', '.')
+  g('commit', '-q', '-m', 'base')
+  g('switch', '-q', '-c', 'feature')
+  fs.writeFileSync(path.join(dir, 'app.txt'), 'top\ncolour = green\n1\n2\n3\n4\n5\nsize = 2\nend\n')
+  g('commit', '-q', '-am', 'feature')
+  g('switch', '-q', 'main')
+  fs.writeFileSync(path.join(dir, 'app.txt'), 'top\ncolour = red\n1\n2\n3\n4\n5\nsize = 3\nend\n')
+  g('commit', '-q', '-am', 'main')
+  assert.throws(() => g('merge', 'feature'))
+
+  const state = await gitFeature.status(dir)
+  assert.equal(state.operation, 'merge')
+  assert.equal(state.incoming, 'feature')
+  const file = state.files.find((f) => f.path === 'app.txt')
+  assert.equal(file.conflict, true)
+  assert.equal(file.staged, false, 'a conflicted file is not listed as staged')
+
+  const found = await gitFeature.conflicts(dir, 'app.txt')
+  assert.equal(found.blocks.length, 2)
+  assert.equal(found.blocks[0].ours, 'colour = red')
+  assert.equal(found.blocks[0].theirs, 'colour = green')
+  assert.equal(found.blocks[0].oursLabel, 'HEAD')
+  assert.equal(found.blocks[0].theirsLabel, 'feature')
+
+  const afterFirst = await gitFeature.resolveBlock(dir, 'app.txt', found.blocks[0].id, 'theirs')
+  assert.equal(afterFirst.blocks.length, 1)
+  await assert.rejects(gitFeature.resolveBlock(dir, 'app.txt', found.blocks[0].id, 'ours'), /changed/, 'a block already resolved cannot be resolved again')
+  const done = await gitFeature.resolveBlock(dir, 'app.txt', afterFirst.blocks[0].id, 'both')
+  assert.equal(done.blocks.length, 0)
+  assert.equal(fs.readFileSync(path.join(dir, 'app.txt'), 'utf8'), 'top\ncolour = green\n1\n2\n3\n4\n5\nsize = 3\nsize = 2\nend\n')
+
+  // a name from the window can never reach outside the repository
+  await assert.rejects(gitFeature.conflicts(dir, '../../etc/passwd'), /outside the repository/)
+
+  assert.equal(gitFeature.actionCommand('resolved', { file: 'app.txt' }, state), "git add -- ':/app.txt'")
+  assert.equal(gitFeature.actionCommand('take', { file: "it's.txt", side: 'theirs' }, state), "git checkout --theirs -- ':/it'\\''s.txt'")
+  assert.equal(gitFeature.actionCommand('continue', {}, state), 'git merge --continue')
+  assert.equal(gitFeature.actionCommand('abort', {}, state), 'git merge --abort')
+  assert.throws(() => gitFeature.actionCommand('take', { file: 'a', side: 'mine; rm -rf /' }, state), /side/)
+  assert.throws(() => gitFeature.actionCommand('continue', {}, { operation: null }), /No merge/)
+
+  // a rebase that stops is seen as a rebase
+  g('merge', '--abort')
+  assert.throws(() => g('rebase', 'feature'))
+  const rebasing = await gitFeature.status(dir)
+  assert.equal(rebasing.operation, 'rebase')
+  assert.equal(rebasing.incoming, 'feature')
+  assert.equal(gitFeature.actionCommand('abort', {}, rebasing), 'git rebase --abort')
+  g('rebase', '--abort')
+  assert.equal((await gitFeature.status(dir)).operation, null)
+})

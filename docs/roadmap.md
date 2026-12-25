@@ -19,7 +19,8 @@ Each phase ships complete pieces. Struck-through items are built; the rest is op
    - **Command history** ([RFC 0006](rfcs/0006-command-history.md)): ~~shell integration, local database, search,
      private tabs~~ built 25 December 2026; Fish, importing shell history.
    - **Git** ([RFC 0007](rfcs/0007-version-control.md)): ~~branch and changes in the status bar, the Changes panel;
-     GitHub and GitLab pull requests and checks~~ built 25 December 2026; an Orbit OAuth app on both.
+     GitHub and GitLab pull requests and checks; merge conflict help~~ built 25 December 2026; an Orbit OAuth app on
+     both.
 4. **AI-first** ([RFC 0008](rfcs/0008-ai-assistant-agents-and-mcp.md)): ~~provider layer with your own key and local
    models; command from words, explain, fix a failure; agents with approval modes; MCP client; skills; MCP server for
    outside agents; a model per task; agents in a sandbox; past agents; Orbit AI~~ built 25 December 2026; Orbit AI

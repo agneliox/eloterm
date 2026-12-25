@@ -36,7 +36,8 @@ function parseStatus(output) {
       const pathStart = line.startsWith('1 ') ? 8 : line.startsWith('2 ') ? 9 : 10
       const path = fields.slice(pathStart).join(' ')
       if (line.startsWith('2 ')) i += 1 // the original path of a rename follows
-      result.files.push({ path, index: xy[0], worktree: xy[1], staged: xy[0] !== '.', untracked: false, conflict: line.startsWith('u ') })
+      const conflict = line.startsWith('u ')
+      result.files.push({ path, index: xy[0], worktree: xy[1], staged: !conflict && xy[0] !== '.', untracked: false, conflict })
     } else if (line.startsWith('? ')) {
       result.files.push({ path: line.slice(2), index: '?', worktree: '?', staged: false, untracked: true, conflict: false })
     }
@@ -49,7 +50,122 @@ async function status(cwd) {
   if (top.code !== 0) return { repo: false }
   const root = top.stdout.trim()
   const out = await git(root, ['status', '--porcelain=v2', '--branch', '-z', '--untracked-files=all'])
-  return { repo: true, root, ...parseStatus(out.stdout) }
+  return { repo: true, root, ...parseStatus(out.stdout), ...(await operation(root)) }
+}
+
+// ---- merge conflicts (RFC 0007) ----
+
+// Which operation stopped for conflicts, if any, and the name of what is coming in.
+async function operation(root) {
+  const marks = { merge: 'MERGE_HEAD', 'cherry-pick': 'CHERRY_PICK_HEAD', revert: 'REVERT_HEAD', rebase: 'rebase-merge', 'rebase-apply': 'rebase-apply' }
+  const fsp = require('node:fs')
+  for (const [name, mark] of Object.entries(marks)) {
+    const where = (await git(root, ['rev-parse', '--git-path', mark], { allowFail: true })).stdout.trim()
+    if (!where || !fsp.existsSync(require('node:path').resolve(root, where))) continue
+    const op = name === 'rebase-apply' ? 'rebase' : name
+    let incoming = null
+    if (op === 'merge' || op === 'cherry-pick' || op === 'revert') {
+      incoming = (await git(root, ['name-rev', '--name-only', '--always', mark], { allowFail: true })).stdout.trim() || null
+    } else {
+      const onto = (await git(root, ['rev-parse', '--git-path', `${mark}/onto`], { allowFail: true })).stdout.trim()
+      const ontoSha = onto ? readText(require('node:path').resolve(root, onto)).trim() : ''
+      if (ontoSha) incoming = (await git(root, ['name-rev', '--name-only', '--always', ontoSha], { allowFail: true })).stdout.trim() || null
+    }
+    return { operation: op, incoming }
+  }
+  return { operation: null, incoming: null }
+}
+
+function readText(file) {
+  try {
+    return require('node:fs').readFileSync(file, 'utf8')
+  } catch {
+    return ''
+  }
+}
+
+// A file inside the repository, never outside it (the name comes from the window).
+function repoFile(root, file) {
+  const path = require('node:path')
+  const full = path.resolve(root, String(file))
+  if (full !== root && !full.startsWith(root + path.sep)) throw new Error('That file is outside the repository.')
+  return full
+}
+
+const blockId = (block) => require('node:crypto').createHash('sha256').update(JSON.stringify([block.ours, block.base, block.theirs])).digest('hex').slice(0, 16)
+
+// Splits a file with conflict markers into runs of plain lines and conflict blocks (each side as its own lines).
+// Handles the diff3 and zdiff3 styles (a "|||||||" base section) as well as the default.
+function parseConflicts(text) {
+  const lines = text.split('\n')
+  const parts = []
+  let plain = []
+  let i = 0
+  while (i < lines.length) {
+    const line = lines[i]
+    if (line.startsWith('<<<<<<<')) {
+      const block = { oursLabel: line.slice(7).trim(), theirsLabel: '', ours: [], base: null, theirs: [] }
+      let section = 'ours'
+      let j = i + 1
+      let closed = false
+      for (; j < lines.length; j += 1) {
+        const l = lines[j]
+        if (section === 'ours' && l.startsWith('|||||||')) { section = 'base'; block.base = []; continue }
+        if ((section === 'ours' || section === 'base') && l.startsWith('=======')) { section = 'theirs'; continue }
+        if (section === 'theirs' && l.startsWith('>>>>>>>')) { block.theirsLabel = l.slice(7).trim(); closed = true; break }
+        block[section].push(l)
+      }
+      if (closed) {
+        parts.push({ lines: plain }, { block })
+        plain = []
+        i = j + 1
+        continue
+      }
+    }
+    // not part of a conflict (or markers that never close): keep the line as it is
+    plain.push(line)
+    i += 1
+  }
+  parts.push({ lines: plain })
+  return parts
+}
+
+const asText = (block) => ({ oursLabel: block.oursLabel, theirsLabel: block.theirsLabel, ours: block.ours.join('\n'), base: block.base && block.base.join('\n'), theirs: block.theirs.join('\n') })
+
+async function conflicts(cwd, file) {
+  const { root } = await status(cwd)
+  if (!root) throw new Error('This folder is not in a git repository.')
+  const text = readText(repoFile(root, file))
+  if (text.includes('\0')) return { path: file, binary: true, blocks: [] }
+  const blocks = parseConflicts(text).filter((p) => p.block).map((p, index) => {
+    const block = asText(p.block)
+    return { index, id: blockId(block), ...block }
+  })
+  return { path: file, binary: false, blocks }
+}
+
+// Keeps one side, both sides or the common base of one conflict block, and writes the file. Nothing is staged:
+// "Mark resolved" runs `git add` in the terminal (RFC 0007).
+async function resolveBlock(cwd, file, id, choice) {
+  const { root } = await status(cwd)
+  if (!root) throw new Error('This folder is not in a git repository.')
+  const full = repoFile(root, file)
+  const parts = parseConflicts(readText(full))
+  const target = parts.find((p) => p.block && blockId(asText(p.block)) === id)
+  if (!target) throw new Error('That conflict has changed in the file. Look at it again.')
+  const b = target.block
+  const kept = { ours: b.ours, theirs: b.theirs, both: [...b.ours, ...b.theirs], base: b.base ?? [] }[choice]
+  if (!kept) throw new Error('Choose which side to keep.')
+  const lines = parts.flatMap((p) => {
+    if (p === target) return kept
+    if (p.block) {
+      const o = p.block
+      return [`<<<<<<< ${o.oursLabel}`, ...o.ours, ...(o.base ? ['||||||| base', ...o.base] : []), '=======', ...o.theirs, `>>>>>>> ${o.theirsLabel}`]
+    }
+    return p.lines
+  })
+  require('node:fs').writeFileSync(full, lines.join('\n'))
+  return conflicts(cwd, file)
 }
 
 async function diff(cwd, file, staged) {
@@ -88,6 +204,19 @@ function actionCommand(action, args = {}, state = {}) {
       return state.upstream ? 'git push' : `git push -u origin ${quote(state.branch || 'HEAD')}`
     case 'fetch':
       return 'git fetch'
+    case 'take': {
+      // the whole file from one side; "ours" is HEAD, which during a rebase is the branch being rebased onto
+      if (!args.file) throw new Error('Choose a file.')
+      if (args.side !== 'ours' && args.side !== 'theirs') throw new Error('Choose a side.')
+      return `git checkout --${args.side} -- ${quote(`:/${args.file}`)}`
+    }
+    case 'resolved':
+      if (!args.file) throw new Error('Choose a file.')
+      return `git add -- ${quote(`:/${args.file}`)}`
+    case 'continue':
+    case 'abort':
+      if (!state.operation) throw new Error('No merge, rebase, cherry-pick or revert is in progress.')
+      return `git ${state.operation} --${action}`
     default:
       throw new Error(`Unknown git action: ${action}`)
   }
@@ -271,6 +400,8 @@ function register({ ipcMain, host, keychain, settings, send }) {
   const getToken = (kind) => keychain.getSecret(`${kind}.token`)
   ipcMain.handle('git:status', (_event, cwd) => status(String(cwd)))
   ipcMain.handle('git:diff', (_event, cwd, file, staged) => diff(String(cwd), String(file), Boolean(staged)))
+  ipcMain.handle('git:conflicts', (_event, cwd, file) => conflicts(String(cwd), String(file)))
+  ipcMain.handle('git:resolve-block', (_event, cwd, file, id, choice) => resolveBlock(String(cwd), String(file), String(id), String(choice)))
   ipcMain.handle('git:action', async (_event, sessionId, cwd, action, args) => {
     const state = await status(String(cwd))
     if (!state.repo) throw new Error('This folder is not in a git repository.')
@@ -298,4 +429,4 @@ function register({ ipcMain, host, keychain, settings, send }) {
   ipcMain.handle('git:host-status', async () => ({ github: await keychain.hasSecret('github.token'), gitlab: await keychain.hasSecret('gitlab.token') }))
 }
 
-module.exports = { register, parseStatus, parseRemote, actionCommand, quote, status, diff, pullRequest, createPullRequest, deviceSignIn }
+module.exports = { register, parseStatus, parseRemote, actionCommand, quote, status, diff, conflicts, resolveBlock, parseConflicts, pullRequest, createPullRequest, deviceSignIn }

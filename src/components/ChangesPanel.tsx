@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ExternalLink, Minus, Plus, RefreshCw, Sparkles } from 'lucide-react'
 import { orbit } from '../bus'
-import type { GitFile, GitStatus, PullRequestInfo } from '../types'
+import type { ConflictBlock, GitFile, GitStatus, PullRequestInfo } from '../types'
 
 type Props = {
   cwd: string | null
@@ -28,6 +28,81 @@ function DiffView({ text }: { text: string }) {
         return <div key={i} className={kind}>{line || ' '}</div>
       })}
     </pre>
+  )
+}
+
+const OPERATION_NAMES = { merge: 'Merging', rebase: 'Rebasing onto', 'cherry-pick': 'Cherry-picking', revert: 'Reverting' } as const
+
+// Each conflict in one file, both sides labelled with what git wrote, and the choices (RFC 0007). Keeping a side
+// edits the file only; "Mark resolved" stages it with `git add`, visibly in the terminal.
+function ConflictView({ cwd, path, rebasing, busy, onAct, onAsk }: {
+  cwd: string
+  path: string
+  rebasing: boolean
+  busy: boolean
+  onAct: (action: string, args?: Record<string, unknown>) => void
+  onAsk: (mode: string, text?: string) => void
+}) {
+  const bridge = orbit()!
+  const [blocks, setBlocks] = useState<ConflictBlock[] | null>(null)
+  const [binary, setBinary] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    bridge.git.conflicts(cwd, path).then((r) => { setBlocks(r.blocks); setBinary(r.binary) }).catch((e: Error) => setError(e.message))
+  }, [bridge, cwd, path])
+
+  const keep = (block: ConflictBlock, choice: 'ours' | 'theirs' | 'both' | 'base') => {
+    setError(null)
+    bridge.git.resolveBlock(cwd, path, block.id, choice).then((r) => setBlocks(r.blocks)).catch((e: Error) => setError(e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')))
+  }
+
+  // during a rebase, HEAD ("ours") is the branch being rebased onto, so the labels say which is which
+  const yours = rebasing ? 'upstream' : 'yours'
+  const theirs = rebasing ? 'your commit' : 'incoming'
+  const ask = (block: ConflictBlock) => onAsk('ask', [
+    `This is a merge conflict in ${path}. Explain what each side changed and propose one combined version.`,
+    `Side A (${block.oursLabel || 'HEAD'}, ${yours}):\n${block.ours}`,
+    ...(block.base !== null ? [`Common base:\n${block.base}`] : []),
+    `Side B (${block.theirsLabel || 'incoming'}, ${theirs}):\n${block.theirs}`,
+  ].join('\n\n'))
+
+  return (
+    <div className="conflict-view">
+      {error && <p className="panel-error">{error}</p>}
+      {binary && <p className="panel-empty">A binary file: keep one side whole.</p>}
+      {blocks && !binary && blocks.length === 0 && <p className="panel-empty">No conflict markers left. Check the file, then mark it resolved.</p>}
+      {blocks?.map((block) => (
+        <div className="conflict-block" key={block.id}>
+          <p className="conflict-label">Conflict {block.index + 1} of {blocks.length}</p>
+          <div className="conflict-side ours">
+            <span>{block.oursLabel || 'HEAD'} <small>({yours})</small></span>
+            <pre>{block.ours || ' '}</pre>
+          </div>
+          {block.base !== null && (
+            <div className="conflict-side base">
+              <span>Common base</span>
+              <pre>{block.base || ' '}</pre>
+            </div>
+          )}
+          <div className="conflict-side theirs">
+            <span>{block.theirsLabel || 'incoming'} <small>({theirs})</small></span>
+            <pre>{block.theirs || ' '}</pre>
+          </div>
+          <div className="row-actions">
+            <button className="text-button small" onClick={() => keep(block, 'ours')}>Keep {yours}</button>
+            <button className="text-button small" onClick={() => keep(block, 'theirs')}>Keep {theirs}</button>
+            <button className="text-button small" onClick={() => keep(block, 'both')}>Keep both</button>
+            <button className="link-button" onClick={() => ask(block)}><Sparkles size={12} /> Ask the assistant</button>
+          </div>
+        </div>
+      ))}
+      <div className="row-actions">
+        <button className="text-button small primary" disabled={busy || Boolean(blocks?.length)} title={blocks?.length ? 'Resolve every conflict first' : undefined} onClick={() => onAct('resolved', { file: path })}>Mark resolved</button>
+        <button className="link-button" disabled={busy} onClick={() => onAct('take', { file: path, side: 'ours' })}>Whole file: {yours}</button>
+        <button className="link-button" disabled={busy} onClick={() => onAct('take', { file: path, side: 'theirs' })}>Whole file: {theirs}</button>
+      </div>
+    </div>
   )
 }
 
@@ -107,8 +182,10 @@ export function ChangesPanel({ cwd, sessionId, git, onRefresh, onAsk }: Props) {
     )
   }
 
-  const staged = git.files?.filter((f) => f.staged) ?? []
-  const changed = git.files?.filter((f) => !f.staged) ?? []
+  const conflicted = git.files?.filter((f) => f.conflict) ?? []
+  const staged = git.files?.filter((f) => f.staged && !f.conflict) ?? []
+  const changed = git.files?.filter((f) => !f.staged && !f.conflict) ?? []
+  const showingConflict = selected && conflicted.some((f) => f.path === selected.path)
 
   const fileRow = (file: GitFile, isStaged: boolean) => (
     <div
@@ -149,6 +226,42 @@ export function ChangesPanel({ cwd, sessionId, git, onRefresh, onAsk }: Props) {
 
       {error && <div className="panel-error">{error}</div>}
 
+      {git.operation && (
+        <div className="panel-section operation-banner">
+          <h3>{OPERATION_NAMES[git.operation]} {git.incoming ?? ''}</h3>
+          <p className="panel-empty">
+            {conflicted.length
+              ? `${conflicted.length} ${conflicted.length === 1 ? 'file has' : 'files have'} conflicts. Open each one, choose what to keep, then mark it resolved.`
+              : 'No conflicts left. Continue to finish.'}
+          </p>
+          <div className="row-actions">
+            <button className="text-button small primary" disabled={busy || conflicted.length > 0} onClick={() => act('continue')}>Continue</button>
+            <button className="text-button small danger" disabled={busy} onClick={() => {
+              if (window.confirm(`Abort the ${git.operation}? Your branch goes back to how it was before it started.`)) act('abort')
+            }}>Abort</button>
+          </div>
+        </div>
+      )}
+
+      {conflicted.length > 0 && (
+        <div className="panel-section">
+          <h3>Conflicts ({conflicted.length})</h3>
+          {conflicted.map((f) => (
+            <div key={`c-${f.path}`} className={selected?.path === f.path ? 'file-row selected' : 'file-row'} onClick={() => setSelected({ path: f.path, staged: false })}>
+              <span className="file-status s-C">!</span>
+              <code title={f.path}>{f.path}</code>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {showingConflict && cwd && (
+        <div className="panel-section">
+          <h3>{selected.path}</h3>
+          <ConflictView key={selected.path} cwd={cwd} path={selected.path} rebasing={git.operation === 'rebase'} busy={busy} onAct={act} onAsk={onAsk} />
+        </div>
+      )}
+
       <div className="panel-section">
         <h3>Staged ({staged.length}) {staged.length > 0 && <button className="link-button" disabled={busy} onClick={() => act('unstage')}>Unstage all</button>}</h3>
         {staged.length === 0 && <p className="panel-empty">Nothing staged.</p>}
@@ -161,7 +274,7 @@ export function ChangesPanel({ cwd, sessionId, git, onRefresh, onAsk }: Props) {
         {changed.map((f) => fileRow(f, false))}
       </div>
 
-      {selected && (
+      {selected && !showingConflict && (
         <div className="panel-section">
           <h3>{selected.path} {selected.staged ? '(staged)' : ''}</h3>
           <DiffView text={diff} />

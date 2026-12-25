@@ -55,6 +55,8 @@ contextBridge.exposeInMainWorld('orbit', {
   git: {
     status: invoke('git:status'),
     diff: invoke('git:diff'),
+    conflicts: invoke('git:conflicts'),
+    resolveBlock: invoke('git:resolve-block'),
     action: invoke('git:action'),
     pullRequest: invoke('git:pull-request'),
     createPullRequest: invoke('git:create-pull-request'),

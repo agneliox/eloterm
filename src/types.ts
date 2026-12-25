@@ -135,7 +135,9 @@ export type Tab = {
 
 export type Workspace = { tabs: Tab[]; activeTab: string | null }
 
-export type GitFile = { path: string; index: string; worktree: string; staged: boolean; untracked: boolean }
+export type GitFile = { path: string; index: string; worktree: string; staged: boolean; untracked: boolean; conflict?: boolean }
+// One conflict in a file: both sides (and the common base with diff3) with the labels git wrote (RFC 0007).
+export type ConflictBlock = { index: number; id: string; oursLabel: string; theirsLabel: string; ours: string; base: string | null; theirs: string }
 export type GitStatus = {
   repo: boolean
   root?: string
@@ -144,6 +146,8 @@ export type GitStatus = {
   ahead?: number
   behind?: number
   files?: GitFile[]
+  operation?: 'merge' | 'rebase' | 'cherry-pick' | 'revert' | null
+  incoming?: string | null
 }
 
 export type PullRequestInfo = {
@@ -261,6 +265,8 @@ export type OrbitBridge = {
   git: {
     status: (cwd: string) => Promise<GitStatus>
     diff: (cwd: string, file: string, staged: boolean) => Promise<string>
+    conflicts: (cwd: string, file: string) => Promise<{ path: string; binary: boolean; blocks: ConflictBlock[] }>
+    resolveBlock: (cwd: string, file: string, id: string, choice: 'ours' | 'theirs' | 'both' | 'base') => Promise<{ path: string; binary: boolean; blocks: ConflictBlock[] }>
     action: (sessionId: string, cwd: string, action: string, args?: Record<string, unknown>) => Promise<{ exitCode: number | null }>
     pullRequest: (cwd: string) => Promise<PullRequestInfo | null>
     createPullRequest: (cwd: string, input: { title: string; body: string; base: string }) => Promise<PullRequestInfo>
