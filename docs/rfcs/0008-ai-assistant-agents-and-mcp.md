@@ -1,9 +1,9 @@
 # RFC 0008: AI Assistant, Agents and MCP
 
-- **Status**: Accepted; built in part (25 December 2026)
+- **Status**: Accepted; built (25 December 2026; no hosted AI yet)
 - **Module**: AI (models and providers, assistant, agents, MCP, skills)
 - **Needs**: RFC 0002 (a real shell), RFC 0010 (what AI may see and do); RFC 0005 for hosted AI
-- **Updated**: 25 December 2026
+- **Updated**: 25 December 2026 (MCP server)
 
 ## 1. Summary
 
@@ -54,7 +54,11 @@ and Orbit Terminal recognises them to give them room (a wider pane, notification
 - **From VS Code extensions**: MCP servers and language-model tools that extensions add are offered the same way
   ([RFC 0011](0011-vs-code-extensions.md)).
 - **As a server**: Orbit Terminal can expose its tabs to outside agents (read a pane, open a tab, propose a command),
-  off by default and approved per agent.
+  off by default and approved per agent. An agent can list terminals, read the last lines one shows (secrets masked),
+  open a terminal and put a one-line command on a terminal's line; it never runs or types, never sees private tabs and
+  never receives the event stream. A proposed command is refused while a command runs in that terminal, or if it holds
+  control characters (nothing it sends can press Enter). The approval is the person's consent for an agent that talks
+  through Orbit's MCP server; it is not a wall against programs already running as the same user.
 
 **Skills**: packaged instructions and scripts in the open Agent Skills format (a folder with a `SKILL.md`), loaded per
 person or per project folder, so the assistant follows a team's way of working.
@@ -89,10 +93,15 @@ folder. Commands the assistant suggests are only ever placed on the line, never 
   the model sees names and descriptions and loads one with `load_skill`.
 - **Conversations** kept on the device (`ai-conversations.json`, last 50), as sent (masked).
 - AI command-line tools in a tab are recognised (status bar, notification when they ring the bell).
+- **MCP server**: Settings → MCP servers → **Outside agents**: the switch, the entry to paste into an agent's MCP
+  servers (Electron as Node running `electron/mcp-server.cjs`, stdio), and allowed agents with **Remove**. An agent's
+  first call shows a banner in the window, *<name> wants to use your terminals*, with **Allow** or **Deny**; unanswered
+  after two minutes it is refused. Tools: `list_terminals`, `read_terminal`, `open_terminal`, `propose_command`.
+  Terminals an agent opens appear as tabs named after it.
 
 *Not yet:* Orbit AI (hosted, RFC 0005); a model per task (one model per provider today); MCP and language-model tools
-from VS Code extensions (RFC 0011); Orbit as an MCP server; replaying an agent from its log (the log can be read);
-agents in a sandbox (open question); syncing conversations (RFC 0009).
+from VS Code extensions (RFC 0011); replaying an agent from its log (the log can be read); agents in a sandbox (open
+question). Conversations sync through RFC 0009.
 
 **Where the code lives**
 
@@ -101,8 +110,11 @@ agents in a sandbox (open question); syncing conversations (RFC 0009).
 - IPC handlers and context building `electron/features/ai.cjs`; recent output for context: the host's `tail` request
   (`electron/host/host.cjs`).
 - Window: `src/components/AssistantPanel.tsx`; provider, MCP and approval settings in `src/components/SettingsDialog.tsx`.
+- MCP server: `electron/mcp-server.cjs` (stdio, the MCP SDK) and the host's rules in `electron/host/agents.cjs`; the
+  approval banner in `src/App.tsx`.
 - Tests: `tests/ai.unit.test.cjs` (fake Anthropic and OpenAI servers, approval rules, agent loop, context, skills;
-  `ORBIT_TEST_OLLAMA=<model>` adds a real local model).
+  `ORBIT_TEST_OLLAMA=<model>` adds a real local model); `tests/agents.test.cjs` (a real MCP client against the MCP
+  server and a real host: off by default, allow and deny, masking, private tabs, propose without running).
 
 ## 4. Decisions
 
@@ -112,6 +124,8 @@ agents in a sandbox (open question); syncing conversations (RFC 0009).
 | Bring your own key works without an account (25 December 2026) | Keeps the terminal useful without sign-in (RFC 0005). |
 | Nothing runs without approval by default (25 December 2026) | The terminal has the person's full permissions; AI mistakes must be caught before they run. |
 | MCP client first; MCP server later, off by default (25 December 2026) | Tools in, then controlled access out. |
+| MCP server limits enforced by the host (25 December 2026) | The host marks the connection as an agent and answers only four requests; the MCP server script cannot widen that. Approval is by the name the MCP client gives, as consent, since any same-user program can reach the socket anyway. |
+| Agents propose, the person runs (25 December 2026) | `propose_command` types the line without Enter and refuses control characters; an outside agent has no approval flow of ours, so it gets no way to run anything. |
 | Skills in the open Agent Skills format (25 December 2026) | Shared with other AI tools rather than a format of our own. |
 | Chips instead of greyed inline suggestions (25 December 2026) | Tab already belongs to the shell's completion, and greyed text drawn over the line confuses the shell's own display; chips are clear and put the command on the line only when clicked. |
 | Anthropic through its official SDK; the others over HTTP (25 December 2026) | The SDK handles streaming, retries and tool input; OpenAI-compatible servers and Gemini need only a small client. |

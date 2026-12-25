@@ -55,8 +55,12 @@ export type HostEvent =
   | { t: 'command'; id: string; entry: CommandEntry }
   | { t: 'sessions'; sessions: SessionInfo[] }
   | { t: 'control'; id: string; controller: string; kind: string }
+  | { t: 'agents'; status: AgentsStatus }
   | { t: 'host-disconnected' }
   | { t: 'host-reconnected' }
+
+// Orbit as an MCP server for outside agents (RFC 0008).
+export type AgentsStatus = { enabled: boolean; approved: string[]; pending: string[]; connected: string[] }
 
 export type AiContextLevel = 'none' | 'line' | 'commands' | 'output'
 export type ApprovalMode = 'ask' | 'safe' | 'folder'
@@ -215,6 +219,8 @@ export type OrbitBridge = {
     approve: (agentId: string, approvalId: string, decision: 'run' | 'skip' | 'always') => Promise<boolean>
     stopAgent: (agentId: string) => Promise<boolean>
     mcpStatus: () => Promise<{ name: string; connected: boolean; tools: string[]; error?: string }[]>
+    agents: (action: 'status' | 'configure' | 'approve' | 'deny' | 'revoke', value?: string | boolean) => Promise<AgentsStatus>
+    mcpServerCommand: () => Promise<{ command: string; args: string[]; env: Record<string, string> }>
     skills: (cwd?: string) => Promise<{ name: string; description: string; path: string }[]>
     deleteConversation: (id: string) => Promise<boolean>
     conversations: () => Promise<{ id: string; title: string; updatedAt: number; messages: { role: string; content: string }[] }[]>

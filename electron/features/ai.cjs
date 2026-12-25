@@ -214,6 +214,17 @@ function register({ ipcMain, settings, host, keychain, send, getHistory }) {
   })
 
   ipcMain.handle('ai:mcp-status', () => mcp.status())
+
+  // Orbit as an MCP server for outside agents (RFC 0008): the host keeps the switch and the approved names.
+  const AGENT_ACTIONS = new Set(['status', 'configure', 'approve', 'deny', 'revoke'])
+  ipcMain.handle('ai:agents', (_event, action, value) => {
+    if (!AGENT_ACTIONS.has(action)) throw new Error('Unknown action.')
+    return host.request({ t: `agents:${action}`, name: typeof value === 'string' ? value : undefined, enabled: typeof value === 'boolean' ? value : undefined })
+  })
+  ipcMain.handle('ai:mcp-server-command', () => {
+    const script = path.join(__dirname, '..', 'mcp-server.cjs')
+    return { command: process.execPath, args: [script], env: { ELECTRON_RUN_AS_NODE: '1' } }
+  })
   ipcMain.handle('ai:skills', (_event, cwd) => skills.listSkills(cwd ? String(cwd) : null))
   ipcMain.handle('ai:conversations', () => loadConversations())
   ipcMain.handle('ai:conversation-delete', (_event, id) => {

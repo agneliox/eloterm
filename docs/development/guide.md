@@ -86,6 +86,9 @@ The app uses `http://127.0.0.1:8787` by default (**Settings → General → Orbi
 12. **Live sessions**: in **Account**, turn on **Share running sessions**. Open `http://127.0.0.1:8787/web/` in a
     browser, sign in with the same name, pick this machine, **Allow** the browser in the Account panel after comparing
     fingerprints, and type in your terminal from the browser.
+13. **Outside agents**: in **Settings → MCP servers**, turn on **Let outside agents use Orbit's terminals** and copy
+    the entry into an agent's MCP servers (for Claude Code, the `mcpServers` part of `.mcp.json`). Ask the agent to list
+    your terminals: Orbit shows a banner; **Allow** it. Ask it to propose a command: it appears on the line, unrun.
 
 ## 4. Checks
 
@@ -103,9 +106,11 @@ npm run lint
 npm test
 ```
 
-`npm test` runs the unit tests (`tests/unit.test.cjs` and every `tests/*.unit.test.cjs`) with Node and
-`tests/host.test.cjs` with Electron's Node (node-pty is built for Electron). The host tests start real Bash sessions in
-a temporary home folder. The AI tests use local fakes of the Anthropic and OpenAI APIs and need no key; to add a round
+`npm test` runs the unit tests (`tests/unit.test.cjs` and every `tests/*.unit.test.cjs`) with Node, then
+`tests/host.test.cjs`, `tests/remote.test.cjs` and `tests/agents.test.cjs` with Electron's Node (node-pty is built for
+Electron). The host tests start real Bash sessions in a temporary home folder. `tests/service.unit.test.cjs` runs an
+Orbit server in the test process (sign-in, devices, sync between simulated devices); `tests/remote.test.cjs` attaches a
+second device through its relay; `tests/agents.test.cjs` drives Orbit's MCP server with a real MCP client. The AI tests use local fakes of the Anthropic and OpenAI APIs and need no key; to add a round
 trip with a real local model, run Ollama and name a model that supports tools:
 
 ```bash

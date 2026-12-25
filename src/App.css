@@ -696,6 +696,12 @@
 .mcp-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
 .mcp-row code { flex: 1; overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .mcp-add .text-input { flex: 1 1 200px; }
+.mcp-row > span { flex: 1; }
+.mcp-row small { color: var(--muted); }
+
+/* Orbit for outside agents (RFC 0008) */
+.setting-heading { margin: 14px 0 0; padding-top: 12px; font-size: 13px; border-top: 1px solid var(--line); }
+.setting-code { flex-shrink: 0; margin: 0; padding: 10px 12px; overflow-x: auto; font-family: var(--mono); font-size: 11.5px; background: var(--terminal); border: 1px solid var(--line); border-radius: 6px; user-select: text; }
 
 .privacy-table { width: 100%; font-size: 13px; border-collapse: collapse; }
 .privacy-table td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }

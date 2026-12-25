@@ -12,6 +12,7 @@ const { ProcSampler } = require('../lib/procstats.cjs')
 const { HistoryStore } = require('../lib/history.cjs')
 const { maskSecrets } = require('../lib/secrets.cjs')
 const { stripAnsi } = require('../lib/osc.cjs')
+const { AgentAccess } = require('./agents.cjs')
 
 const IDLE_EXIT_MS = Number(process.env.ORBIT_HOST_IDLE_MS || 30000)
 
@@ -40,6 +41,7 @@ class Host {
     this.idleTimer = null
     this.waiters = new Map()
     this.remote = null
+    this.agents = new AgentAccess(this)
   }
 
   // A client is the window (local) or a device attached through the relay (remote).
@@ -169,6 +171,8 @@ class Host {
   }
 
   async handle(client, message) {
+    // outside agents through Orbit's MCP server get a short list of their own (RFC 0008)
+    if (client.kind === 'agent') return this.agents.handleAgent(client, message)
     const session = message.id ? this.sessions.get(message.id) : null
     const requireSession = () => {
       if (!session || !this.visibleTo(client, session)) throw new Error('No such session.')
@@ -252,11 +256,18 @@ class Host {
         this.config = { ...this.config, ...(message.config || {}) }
         fs.writeFileSync(paths.hostConfigFile(), JSON.stringify(this.config, null, 2), { mode: 0o600 })
         return this.config
+      case 'agent:hello':
+        requireLocal()
+        return this.agents.hello(client, message)
       case 'shutdown':
         requireLocal()
         setImmediate(() => this.shutdown())
         return true
       default:
+        if (message.t && message.t.startsWith('agents:')) {
+          requireLocal()
+          return this.agents.handleLocal(message)
+        }
         if (this.remote && message.t && message.t.startsWith('remote:')) {
           requireLocal()
           return this.remote.handle(message)
@@ -306,7 +317,11 @@ function serveLocal(host, socketPath) {
     const client = {
       id: `local-${nextId++}`,
       kind: 'local',
-      send: (message) => ndjson.write(socket, message),
+      // an outside agent gets answers to its own requests, never the event stream (RFC 0008)
+      send: (message) => {
+        if (client.kind !== 'agent' || message.t === 'reply') ndjson.write(socket, message)
+      },
+      close: () => socket.end(),
     }
     host.addClient(client)
     ndjson.attachReader(socket, async (message) => {
@@ -317,7 +332,10 @@ function serveLocal(host, socketPath) {
         if (message.rid !== undefined) client.send({ t: 'reply', rid: message.rid, ok: false, error: error.message })
       }
     })
-    socket.on('close', () => host.removeClient(client))
+    socket.on('close', () => {
+      host.removeClient(client)
+      if (client.kind === 'agent') host.agents.notify()
+    })
     socket.on('error', () => socket.destroy())
   })
   server.listen(socketPath, () => fs.chmodSync(socketPath, 0o600))

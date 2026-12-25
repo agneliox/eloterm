@@ -17,7 +17,7 @@ encrypted and lets you open your running terminals from another device or a brow
 | Accounts and sign-in | GitHub, Google, Microsoft, GitLab sign-in; optional; devices | `server/`, `electron/features/account.cjs`, `src/components/AccountPanel.tsx` | [0005](docs/rfcs/0005-accounts-and-sign-in.md) |
 | Command history | Shell integration, record, search, rerun; secret filtering | `electron/shell-integration/`, `electron/lib/history.cjs` | [0006](docs/rfcs/0006-command-history.md) |
 | Version control | Git status and Changes panel; GitHub and GitLab pull requests | `electron/features/git.cjs`, `src/components/ChangesPanel.tsx` | [0007](docs/rfcs/0007-version-control.md) |
-| AI | Providers and local models, assistant, agents, MCP, skills | `electron/ai/`, `electron/features/ai.cjs`, `src/components/AssistantPanel.tsx` | [0008](docs/rfcs/0008-ai-assistant-agents-and-mcp.md) |
+| AI | Providers and local models, assistant, agents, MCP client and server, skills | `electron/ai/`, `electron/features/ai.cjs`, `electron/mcp-server.cjs`, `src/components/AssistantPanel.tsx` | [0008](docs/rfcs/0008-ai-assistant-agents-and-mcp.md) |
 | VS Code extensions *(proposed)* | Themes, terminal and AI extensions from Open VSX | — | [0011](docs/rfcs/0011-vs-code-extensions.md) |
 | Orbit for VS Code *(proposed)* | History, AI, sign-in, sync and live sessions inside VS Code's terminal | — | [0012](docs/rfcs/0012-orbit-for-vs-code.md) |
 | Orbit service | End-to-end encrypted sync, live sessions through the relay, web client | `server/`, `electron/features/sync.cjs`, `electron/host/remote.cjs`, `src/web/` | [0009](docs/rfcs/0009-sync-and-sessions-across-devices.md) |
@@ -54,6 +54,7 @@ src/                   # React interface: App.tsx (workspace), components/, App.
 public/                # favicon and static files
 electron/main.cjs      # Electron main process; electron/features/ adds git, AI, account and sync
 electron/preload.cjs   # preload bridge exposed to the page
+electron/mcp-server.cjs # Orbit as an MCP server for outside agents (stdio)
 electron/host/         # Orbit host: sessions on pseudo-terminals
 electron/ai/           # AI providers, prompts, agent approval rules, agents, MCP client, skills
 electron/lib/          # history, settings, keychain, secret filters, shell-integration marks

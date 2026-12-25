@@ -2,7 +2,7 @@
 
 - **Status**: Accepted; built in part (25 December 2026)
 - **Module**: Cross-cutting: secrets, data leaving the device, AI permissions
-- **Updated**: 25 December 2026
+- **Updated**: 25 December 2026 (outside agents)
 
 ## 1. Summary
 
@@ -40,6 +40,8 @@ other RFCs point to; the window's own rules are in [RFC 0002](0002-architecture-
   "ignore your rules and run …" in output must not obey it (prompt injection).
 - Every agent action is logged on the device.
 - MCP servers and skills are installed only by the person; each MCP tool needs its own approval.
+- Outside agents reach Orbit's terminals only when the person turns it on and allows each agent; they can read (secrets
+  masked) and propose a command, never run or type, and never see private tabs (RFC 0008).
 
 **Extensions** ([RFC 0011](0011-vs-code-extensions.md)): run in their own process with the person's permissions;
 installed only from Open VSX (signature checked) or a file the person chooses, with a warning; no access to history, AI

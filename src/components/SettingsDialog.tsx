@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import { orbit } from '../bus'
-import type { McpServerConfig, ProviderId, Settings } from '../types'
+import type { AgentsStatus, McpServerConfig, ProviderId, Settings } from '../types'
 
 type Props = { settings: Settings; onClose: () => void }
 type Section = 'general' | 'history' | 'ai' | 'mcp' | 'git' | 'privacy'
@@ -92,6 +92,51 @@ function McpSettings({ settings }: { settings: Settings }) {
           }}
         >Add server</button>
       </div>
+    </>
+  )
+}
+
+// Orbit as an MCP server (RFC 0008): off by default; each agent is allowed by name the first time it connects.
+function OutsideAgents() {
+  const bridge = orbit()!
+  const [status, setStatus] = useState<AgentsStatus | null>(null)
+  const [config, setConfig] = useState('')
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    bridge.ai.agents('status').then(setStatus).catch(() => setStatus(null))
+    bridge.ai.mcpServerCommand().then((c) => setConfig(JSON.stringify({ mcpServers: { orbit: c } }, null, 2)))
+    return bridge.host.onEvent((e) => {
+      if (e.t === 'agents') setStatus(e.status)
+    })
+  }, [bridge])
+  if (!status) return null
+  return (
+    <>
+      <h3 className="setting-heading">Outside agents</h3>
+      <Toggle
+        label="Let outside agents use Orbit's terminals"
+        hint="Agents such as Claude Code or Codex can list your terminals, read what they show (secrets masked), open a terminal and put a command on its line. They never run or type anything, and never see private tabs. You allow each agent the first time."
+        checked={status.enabled}
+        onChange={(v) => bridge.ai.agents('configure', v).then(setStatus)}
+      />
+      {status.enabled && (
+        <>
+          <p className="setting-note">Add Orbit to the agent's MCP servers with this entry (the same for Claude Code, Codex and other MCP clients):</p>
+          <pre className="setting-code">{config}</pre>
+          <div>
+            <button className="text-button" onClick={() => navigator.clipboard.writeText(config).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) })}>{copied ? 'Copied' : 'Copy'}</button>
+          </div>
+        </>
+      )}
+      {status.approved.length > 0 && <p className="setting-note">Allowed agents:</p>}
+      {status.approved.map((name) => (
+        <div className="mcp-row" key={name}>
+          <strong>{name}</strong>
+          <small>{status.connected.includes(name) ? 'connected' : 'not connected'}</small>
+          <span />
+          <button className="text-button" onClick={() => bridge.ai.agents('revoke', name).then(setStatus)}>Remove</button>
+        </div>
+      ))}
     </>
   )
 }
@@ -211,7 +256,12 @@ export function SettingsDialog({ settings, onClose }: Props) {
                 <Toggle label="Notify me when an AI tool in a terminal needs input" checked={ai.aiToolsNotify} onChange={(v) => update({ ai: { aiToolsNotify: v } })} />
               </>
             )}
-            {section === 'mcp' && <McpSettings settings={settings} />}
+            {section === 'mcp' && (
+              <>
+                <McpSettings settings={settings} />
+                <OutsideAgents />
+              </>
+            )}
             {section === 'git' && (
               <>
                 <p className="setting-note">

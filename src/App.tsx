@@ -62,6 +62,7 @@ export default function App() {
   const [assistantSeed, setAssistantSeed] = useState<{ mode: string; text?: string; key: number } | null>(null)
   const [ready, setReady] = useState(false)
   const [hostDown, setHostDown] = useState(false)
+  const [agentsWaiting, setAgentsWaiting] = useState<string[]>([])
   const handles = useRef(new Map<string, PaneHandle>())
   // Sessions this window is creating: their tab is added by the code that created them.
   const creating = useRef(new Set<string>())
@@ -174,6 +175,7 @@ export default function App() {
       ])
       if (cancelled) return
       setSettings(values)
+      bridge.ai.agents('status').then((s) => setAgentsWaiting(s.pending)).catch(() => {})
       setSystemDark(info.dark)
       setHome(info.home)
       setSessions(Object.fromEntries(list.map((s) => [s.id, s])))
@@ -244,6 +246,8 @@ export default function App() {
           }
           return tools
         })
+      } else if (event.t === 'agents') {
+        setAgentsWaiting(event.status.pending)
       } else if (event.t === 'host-disconnected') {
         setHostDown(true)
       } else if (event.t === 'host-reconnected') {
@@ -429,6 +433,16 @@ export default function App() {
             <button className="text-button" onClick={async () => { await addTab(tab?.private); if (tab) closeTab(tab.id) }}>Restart it</button>
           </div>
         )}
+        {agentsWaiting.map((name) => (
+          <div className="banner" role="region" aria-label="Outside agent" key={name}>
+            <div>
+              <strong>{name}</strong> wants to use your terminals through Orbit's MCP server: list them, read what they show
+              and put commands on the line for you to run. It cannot run or type anything, nor see private tabs.
+            </div>
+            <button className="text-button primary" onClick={() => bridge?.ai.agents('approve', name)}>Allow</button>
+            <button className="text-button" onClick={() => bridge?.ai.agents('deny', name)}>Deny</button>
+          </div>
+        ))}
         {hostDown && <div className="banner warning">Lost the connection to the Orbit host. Reconnecting…</div>}
 
         <div className={panel ? 'main-grid' : 'main-grid no-panel'}>
