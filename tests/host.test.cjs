@@ -140,3 +140,33 @@ test('a command cannot be run over one that is still running', { timeout: 15000 
   await assert.rejects(client.request({ t: 'run', id: session.id, command: 'git status' }), /still running/)
   await client.request({ t: 'input', id: session.id, data: '\x03' })
 })
+
+test('profiles: an SSH profile runs ssh with the destination after "--"; a shell profile runs its own program', { timeout: 15000 }, async () => {
+  // a stand-in for ssh that prints what it was given and waits
+  const bin = path.join(root, 'bin')
+  fs.mkdirSync(bin, { recursive: true })
+  fs.writeFileSync(path.join(bin, 'ssh'), '#!/bin/sh\necho "fake-ssh $*"\nsleep 30\n', { mode: 0o755 })
+  const savedPath = process.env.PATH
+  process.env.PATH = `${bin}:${savedPath}`
+  try {
+    const profile = { id: 'p-build', name: 'build', kind: 'ssh', host: 'build.example.com', user: 'ada', port: 2222, identityFile: '~/.ssh/id_test' }
+    const ssh = await client.request({ t: 'create', options: { cols: 100, rows: 30, profile } })
+    assert.equal(ssh.ssh, 'ada@build.example.com')
+    assert.equal(ssh.profile, 'build')
+    assert.equal(ssh.integrated, false)
+    await waitFor(() => host.sessions.get(ssh.id)?.scrollback.join('').includes('fake-ssh'))
+    const line = host.sessions.get(ssh.id).scrollback.join('')
+    assert.match(line, new RegExp(`fake-ssh -p 2222 -i ${path.join(process.env.HOME, '.ssh/id_test')} -- ada@build.example.com`))
+    await client.request({ t: 'kill', id: ssh.id })
+
+    // a host that looks like an option is refused before anything starts
+    await assert.rejects(client.request({ t: 'create', options: { profile: { ...profile, host: '-oProxyCommand=id' } } }), /host name/)
+
+    const shell = await client.request({ t: 'create', options: { cols: 100, rows: 30, profile: { id: 'p-sh', name: 'plain sh', kind: 'shell', shell: '/bin/sh', args: ['-c', 'echo profile-$((20+1)); sleep 30'] } } })
+    assert.equal(shell.shell, 'sh')
+    await waitFor(() => host.sessions.get(shell.id)?.scrollback.join('').includes('profile-21'))
+    await client.request({ t: 'kill', id: shell.id })
+  } finally {
+    process.env.PATH = savedPath
+  }
+})

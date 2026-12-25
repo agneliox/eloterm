@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('orbit', {
     onChange: listen('settings:changed'),
   },
   workspace: { save: invoke('workspace:save') },
+  profiles: { sshHosts: invoke('profiles:ssh-hosts') },
   machines: {
     list: invoke('machines:list'),
     status: invoke('machines:status'),

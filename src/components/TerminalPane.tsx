@@ -42,6 +42,8 @@ function appShortcut(event: KeyboardEvent, ctrlR: boolean): string | null {
     if (map[key]) return map[key]
   }
   if (event.ctrlKey && key === 'tab') return event.shiftKey ? 'previous-tab' : 'next-tab'
+  if (event.ctrlKey && event.shiftKey && key === 'pageup') return 'move-tab-left'
+  if (event.ctrlKey && event.shiftKey && key === 'pagedown') return 'move-tab-right'
   if (event.ctrlKey && !event.shiftKey && !event.altKey && key === 'r' && ctrlR) return 'history'
   if (event.ctrlKey && key === ',') return 'settings'
   return null

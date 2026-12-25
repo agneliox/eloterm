@@ -5,7 +5,7 @@ import { FolderOpen, Trash2, X } from 'lucide-react'
 import { orbit, formatDate, shortPath } from '../bus'
 import type { SavedWorkspace } from '../types'
 
-type Layout = { title: string; private: boolean; panes: { cwd: string | null }[] }[]
+type Layout = { title: string; private: boolean; profile?: string; panes: { cwd: string | null }[] }[]
 
 type Props = {
   home: string

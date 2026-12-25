@@ -3,7 +3,7 @@
 - **Status**: Accepted; built with real shells (25 December 2026)
 - **Module**: Terminal workspace (tabs, panes, process panel, status bar, shortcuts)
 - **Needs**: RFC 0002 (the Orbit host and its pseudo-terminals)
-- **Updated**: 25 December 2026 (renaming tabs)
+- **Updated**: 25 December 2026 (profiles and SSH hosts, moving tabs)
 
 ## 1. Summary
 
@@ -18,7 +18,7 @@ come back after the window closes and reopens.
 | Part | What it does |
 | --- | --- |
 | Side rail | Brand mark; **Processes**, **Search history**, **Changes**, **Assistant** switch the side panel or open a dialog; **Account and sync** and **Settings** at the bottom. |
-| Tabs | One tab per terminal. **New terminal** (+) opens a shell in the focused pane's folder. A dot shows a running command; a lock marks a private tab; a robot marks a tab running an AI tool (RFC 0008). Double-click the title (or File → **Rename Terminal…**) to rename it: Enter keeps the name, Esc cancels. × closes the tab and ends its shells. |
+| Tabs | One tab per terminal. **New terminal** (+) opens a shell in the focused pane's folder. A dot shows a running command; a lock marks a private tab; a robot marks a tab running an AI tool (RFC 0008). A server icon marks an SSH tab. Double-click the title (or File → **Rename Terminal…**) to rename it: Enter keeps the name, Esc cancels. Drag a tab, or press Ctrl+Shift+PageUp / PageDown, to move it. × closes the tab and ends its shells. The arrow next to + opens a **private terminal** or a **profile**, with **Manage profiles…**. |
 | Top actions | **Split terminal**, **Toggle theme**, **Toggle side panel**. |
 | Panes | Each pane is its own shell, with a title, **Find** (Ctrl+Shift+F) and, for a second pane, ×. **Split terminal** opens a second shell in the same folder, side by side. |
 | Side panel | **Processes** (below), **Changes** (RFC 0007), **Assistant** (RFC 0008) or **Account and sync** (RFC 0005, RFC 0009). |
@@ -35,6 +35,7 @@ with copy and put-on-the-line buttons.
 | Ctrl+Shift+T / Ctrl+Shift+P | New terminal / new private terminal |
 | Ctrl+Shift+D | Split terminal |
 | Ctrl+Shift+W | Close terminal |
+| Ctrl+Shift+PageUp / Ctrl+Shift+PageDown | Move the tab left / right |
 | Ctrl+Shift+O | Workspaces (save the open tabs, open a saved set) |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |
 | Ctrl+Shift+C / Ctrl+Shift+V | Copy / paste |
@@ -55,6 +56,14 @@ All other keys go to the shell.
   under a name (the same name replaces the earlier one). **Open** adds them next to the open tabs, each terminal started
   in its saved folder; a folder that no longer exists falls back to the home folder. Private tabs are never saved
   (RFC 0010). Saved workspaces sync to the person's other devices when sync is on (RFC 0009).
+- **Profiles** (Settings → **Profiles**): a profile is a named way to start a terminal. A **shell** profile has a
+  program and a start folder. An **SSH host** profile has a host (or an alias from `~/.ssh/config`), and optionally a
+  user, a port and a key file. **Import SSH hosts** adds hosts from `~/.ssh/config` by alias, so ssh keeps applying
+  every option there (jump hosts, keys). The tab takes the profile's name. A split opens the same profile again, and a
+  saved workspace remembers it. SSH runs the person's own `ssh` in the tab: passwords and passphrases are typed there,
+  and Orbit keeps none (RFC 0010). The status bar shows `ssh <destination>`. Orbit's shell integration is not
+  installed on the remote machine, so an SSH tab has no command marks or history. Profiles sync with the settings
+  (RFC 0009).
 - If the connection to the host drops, a banner says so and the window reconnects (restarting the host if needed).
 - Output is announced to screen readers by xterm.js's own accessibility layer.
 
@@ -64,18 +73,26 @@ All other keys go to the shell.
 - *Built (25 December 2026):* everything above with real shells: tabs and splits with their own sessions, private tabs,
   the processes panel from `/proc`, the status bar, find, shortcuts and menus, saved layout and reattach after the window
   closes, command marks (RFC 0006). Checked with `npm run test:host` and the smoke check (screenshots of the real
-  window). *Not yet:* SSH sessions in the tab model; dragging tabs.
+  window).
 - *Built (25 December 2026):* saved workspaces: the Workspaces dialog, saving and opening, and sync (RFC 0009). Checked
   with `tests/unit.test.cjs`, `tests/service.unit.test.cjs` and in the real window (Ctrl+Shift+O, **Open** started each
   terminal in its saved folder).
 - *Built (25 December 2026):* renaming a tab by double-clicking its title; the host session takes the name too, so it
   shows in history, on other devices and to outside agents. Checked in the real window.
+- *Built (25 December 2026):* profiles and SSH hosts in the tab model, and moving tabs by dragging or from the keyboard.
+  Checked with `tests/unit.test.cjs` (validation, the ssh command line, reading `~/.ssh/config`), `tests/host.test.cjs`
+  (an SSH profile runs `ssh -p … -i … -- user@host` against a stand-in ssh; a host that looks like an option is
+  refused; a shell profile runs its own program) and in the real window (import from `~/.ssh/config`, a shell profile,
+  both opened from the menu, moved with Ctrl+Shift+PageUp and by dragging).
 
 **Where the code lives**
 
 - Window and workspace state (`src/App.tsx`): tabs, panes, side panel, shortcuts, saved layout.
 - Saved workspaces: store `electron/features/workspaces.cjs` (`workspaces.json` in the data folder), dialog
   `src/components/WorkspacesDialog.tsx`, opening in `src/App.tsx` (`openWorkspace`).
+- Profiles: `electron/lib/profiles.cjs` (checks, the ssh command line, `~/.ssh/config`), started by
+  `electron/host/session.cjs`; Settings → Profiles in `src/components/SettingsDialog.tsx`; the menu next to + in
+  `src/App.tsx`.
 - Terminal pane (`src/components/TerminalPane.tsx`): xterm.js, find, command marks, which keys go to the window.
 - Processes panel (`src/components/ProcessPanel.tsx`), status bar (`src/components/StatusBar.tsx`).
 - Session figures from `/proc` (`electron/lib/procstats.cjs`); sessions and scrollback (`electron/host/`).
@@ -94,9 +111,10 @@ All other keys go to the shell.
 | Saved workspaces are named layouts, kept apart from the current layout (25 December 2026) | The current layout belongs to this machine and reattaches to running sessions; a saved workspace is a recipe (titles and folders) that starts new shells anywhere, so it can sync. Opening adds tabs rather than replacing the open ones, so nothing running is closed. |
 | Renaming by double-click (25 December 2026) | Answers the open question: double-click the title, or File → Rename Terminal…; names do not follow the running command, so a name the person chose stays. |
 | The status bar shows the folder instead of the cursor position (25 December 2026) | A line and column mean nothing in a shell; the folder does. |
+| SSH is a profile that runs the person's own ssh in an ordinary tab (25 December 2026) | Answers the open question. The person's ssh already knows their keys, agent, config and known hosts; Orbit holding SSH secrets or speaking the protocol itself would add risk for nothing. The destination goes after `--` and values that start with `-` are refused, so a profile, which can arrive through sync, can never add ssh options. |
+| Imported SSH hosts keep their alias (25 December 2026) | Connecting by alias lets ssh apply everything in `~/.ssh/config`; copying the settings into Orbit would drift from it. |
+| Tabs move by drag and from the keyboard (25 December 2026) | Dragging for the mouse; Ctrl+Shift+PageUp / PageDown, as in other terminals, for the keyboard. |
 
 ## 5. Open questions
 
-| Topic | Proposal on the table |
-|---|---|
-| SSH sessions in the tab model | How an SSH session appears among the tabs: not proposed yet. |
+None at the moment.

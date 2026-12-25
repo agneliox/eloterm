@@ -16,6 +16,8 @@ export type SessionInfo = {
   controller: string | null
   running: boolean
   agent: boolean
+  profile?: string | null
+  ssh?: string | null // user@host of an SSH session (RFC 0003)
   remote?: boolean // a session of another machine, opened from this window (RFC 0009)
   machine?: string
 }
@@ -98,17 +100,24 @@ export type Settings = {
   account: { server: string }
   sync: { enabled: boolean; kinds: { settings: boolean; history: boolean; workspaces: boolean; ai: boolean; skills: boolean } }
   telemetry: boolean
+  profiles: Profile[]
   workspace: Workspace | null
 }
 
 // A named layout that can be opened again, on this or another device (RFC 0003, RFC 0009).
-export type SavedWorkspace = { id: string; name: string; updatedAt: number; tabs: { title: string; panes: { cwd: string | null }[] }[] }
+export type SavedWorkspace = { id: string; name: string; updatedAt: number; tabs: { title: string; profile?: string; panes: { cwd: string | null }[] }[] }
+
+// A named way to start a terminal: a shell of its own or an SSH connection (RFC 0003).
+export type Profile =
+  | { id: string; name: string; kind: 'shell'; shell: string | null; args: string[]; cwd: string | null }
+  | { id: string; name: string; kind: 'ssh'; host: string; user: string | null; port: number | null; identityFile: string | null }
 
 export type Tab = {
   id: string
   title: string
   private: boolean
   panes: string[]
+  profile?: string // the profile id the tab was opened with; a split uses it too
   aiContext?: AiContextLevel
   noAi?: boolean
 }
@@ -209,6 +218,7 @@ export type OrbitBridge = {
   host: { request: <T = unknown>(message: Record<string, unknown>) => Promise<T>; onEvent: (cb: (e: HostEvent) => void) => Unsubscribe }
   settings: { get: () => Promise<Settings>; update: (patch: unknown) => Promise<Settings>; onChange: (cb: (s: Settings) => void) => Unsubscribe }
   workspace: { save: (w: Workspace) => Promise<boolean> }
+  profiles: { sshHosts: () => Promise<{ alias: string; host: string; user: string | null; port: number | null; identityFile: string | null }[]> }
   machines: {
     list: () => Promise<{ id: string; name: string }[]>
     status: () => Promise<MachineState[]>

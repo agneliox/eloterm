@@ -76,7 +76,8 @@ test('saved workspaces: same name replaces, private tabs are skipped, newer wins
   assert.throws(() => store.save('  ', [{ title: 'a', private: false, panes: [{ cwd: '/a' }] }]), /name/)
   const first = store.save('Web', [{ title: 'a', private: false, panes: [{ cwd: '/a' }, { cwd: '/b' }, { cwd: '/c' }] }])
   assert.equal(first.tabs[0].panes.length, 2, 'at most two panes per tab')
-  const again = store.save('web', [{ title: 'b', private: false, panes: [{ cwd: null }] }])
+  const again = store.save('web', [{ title: 'b', private: false, profile: 'p-build', panes: [{ cwd: null }] }])
+  assert.equal(again.tabs[0].profile, 'p-build', 'the profile a tab was opened with is kept')
   assert.equal(again.id, first.id)
   assert.equal(store.list().length, 1)
   assert.equal(store.applyRemote({ id: first.id, name: 'old', tabs: [], updatedAt: 1 }), false, 'older remote copy is ignored')
@@ -104,4 +105,33 @@ test('shell history import: bash, zsh and fish formats; retention removes old en
   assert.equal(store.prune(Date.now() - 86400000), 2)
   assert.deepEqual(store.search({}).map((e) => e.command), ['recent'])
   store.close()
+})
+
+test('profiles: validation, the ssh command line and reading ~/.ssh/config', () => {
+  const profiles = require('../electron/lib/profiles.cjs')
+  assert.deepEqual(profiles.sshCommand({ id: 'a', name: 'a', kind: 'ssh', host: 'box' }).args, ['--', 'box'])
+  assert.deepEqual(profiles.sshCommand({ id: 'a', name: 'a', kind: 'ssh', host: 'box', user: 'lin', port: '2200' }).args, ['-p', '2200', '--', 'lin@box'])
+  for (const bad of [{ host: '-oProxyCommand=x' }, { host: 'a b' }, { host: 'box', user: '-x' }, { host: 'box', port: 70000 }, { host: 'box', identityFile: '-F/x' }]) {
+    assert.throws(() => profiles.validate({ id: 'a', name: 'a', kind: 'ssh', ...bad }))
+  }
+  assert.throws(() => profiles.validate({ id: 'a', name: '', kind: 'shell' }), /name/)
+  assert.equal(profiles.validate({ id: 'a', name: 'z', kind: 'shell', shell: 'zsh' }).shell, 'zsh')
+  const hosts = profiles.parseSshConfig(`
+# comment
+Host build staging
+  HostName build.internal
+  User ada
+  Port 2222
+Host *.corp
+  User nobody
+Match host x
+  User skipped
+Host bastion # jump host
+  IdentityFile ~/.ssh/bastion
+`)
+  assert.deepEqual(hosts.map((h) => h.alias), ['build', 'staging', 'bastion'])
+  assert.equal(hosts[0].host, 'build.internal')
+  assert.equal(hosts[1].user, 'ada')
+  assert.equal(hosts[1].port, 2222)
+  assert.equal(hosts[2].identityFile, '~/.ssh/bastion')
 })

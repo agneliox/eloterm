@@ -14,7 +14,8 @@ Each phase ships complete pieces. Struck-through items are built; the rest is op
    the process panel and status bar from the real session; sessions that survive closing the window~~ built.
 3. **Daily use ([RFC 0003](rfcs/0003-terminal-workspace.md))**: ~~keyboard shortcuts; find; saved and restored sessions;
    native OS menus; following the system theme; security basics: keychain and secret filters
-   ([RFC 0010](rfcs/0010-security-and-privacy.md))~~ built 25 December 2026; profiles; SSH sessions in the tab model.
+   ([RFC 0010](rfcs/0010-security-and-privacy.md)); profiles and SSH hosts in the tab model; moving tabs~~ built 25 December
+   2026.
    - **Command history** ([RFC 0006](rfcs/0006-command-history.md)): ~~shell integration, local database, search,
      private tabs~~ built 25 December 2026; Fish, importing shell history.
    - **Git** ([RFC 0007](rfcs/0007-version-control.md)): ~~branch and changes in the status bar, the Changes panel;

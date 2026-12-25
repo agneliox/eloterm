@@ -3,10 +3,10 @@
 import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import { orbit } from '../bus'
-import type { AgentsStatus, AiTask, McpServerConfig, ProviderId, Settings } from '../types'
+import type { AgentsStatus, AiTask, McpServerConfig, Profile, ProviderId, Settings } from '../types'
 
-type Props = { settings: Settings; onClose: () => void }
-type Section = 'general' | 'history' | 'ai' | 'mcp' | 'git' | 'privacy'
+type Section = 'general' | 'profiles' | 'history' | 'ai' | 'mcp' | 'git' | 'privacy'
+type Props = { settings: Settings; initialSection?: Section; onClose: () => void }
 
 const PROVIDERS: { id: ProviderId; name: string; keyed: boolean; hint: string }[] = [
   { id: 'anthropic', name: 'Anthropic (Claude)', keyed: true, hint: 'For example claude-sonnet-5-5 or claude-opus-5-5' },
@@ -184,9 +184,113 @@ function OutsideAgents() {
   )
 }
 
-export function SettingsDialog({ settings, onClose }: Props) {
+type Draft = { kind: 'shell' | 'ssh'; name: string; shell: string; cwd: string; host: string; user: string; port: string; identityFile: string }
+const EMPTY_DRAFT: Draft = { kind: 'ssh', name: '', shell: '', cwd: '', host: '', user: '', port: '', identityFile: '' }
+
+// Terminal profiles (RFC 0003): shells of their own and SSH hosts, opened from the arrow next to New terminal. SSH runs
+// the person's own ssh, which asks for passwords and passphrases in the terminal; Orbit keeps none.
+function Profiles({ settings }: { settings: Settings }) {
   const bridge = orbit()!
-  const [section, setSection] = useState<Section>('general')
+  const [draft, setDraft] = useState<Draft | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [found, setFound] = useState<{ alias: string; host: string; user: string | null }[] | null>(null)
+  const profiles = settings.profiles
+  const save = (list: Profile[]) => bridge.settings.update({ profiles: list })
+
+  const add = () => {
+    if (!draft) return
+    const name = draft.name.trim() || (draft.kind === 'ssh' ? draft.host.trim() : draft.shell.trim())
+    if (!name) return setError('Give the profile a name.')
+    let profile: Profile
+    if (draft.kind === 'ssh') {
+      const host = draft.host.trim()
+      if (!/^[A-Za-z0-9_.:%[\]-]+$/.test(host) || host.startsWith('-')) return setError('Enter a host name, an address or an alias from ~/.ssh/config.')
+      const port = draft.port.trim() ? Number(draft.port) : null
+      if (port !== null && !(Number.isInteger(port) && port > 0 && port < 65536)) return setError('The port must be a number from 1 to 65535.')
+      profile = { id: crypto.randomUUID(), name, kind: 'ssh', host, user: draft.user.trim() || null, port, identityFile: draft.identityFile.trim() || null }
+    } else {
+      profile = { id: crypto.randomUUID(), name, kind: 'shell', shell: draft.shell.trim() || null, args: [], cwd: draft.cwd.trim() || null }
+    }
+    setError(null)
+    setDraft(null)
+    save([...profiles, profile])
+  }
+
+  const importHost = (h: { alias: string }) => {
+    setFound((list) => list?.filter((x) => x.alias !== h.alias) ?? null)
+    // the alias keeps every option in ~/.ssh/config (jump hosts, keys) working, since ssh reads it itself
+    save([...profiles, { id: crypto.randomUUID(), name: h.alias, kind: 'ssh', host: h.alias, user: null, port: null, identityFile: null }])
+  }
+
+  const field = (key: keyof Draft, label: string, placeholder = '') => (
+    <label className="setting-row">
+      <span>{label}</span>
+      <input className="text-input" placeholder={placeholder} value={draft?.[key] ?? ''} onChange={(e) => setDraft((d) => (d ? { ...d, [key]: e.target.value } : d))} />
+    </label>
+  )
+
+  return (
+    <>
+      <p className="setting-note">Open a profile from the arrow next to <strong>New terminal</strong>. SSH uses your own <code>ssh</code> and its settings; passwords and passphrases are typed in the terminal and never kept. Profiles sync with your settings.</p>
+      {profiles.length === 0 && <p className="setting-note">No profiles yet.</p>}
+      {profiles.map((p) => (
+        <div className="setting-row" key={p.id}>
+          <span>{p.name}<small>{p.kind === 'ssh' ? `ssh ${p.user ? `${p.user}@` : ''}${p.host}${p.port ? ` -p ${p.port}` : ''}` : `${p.shell || 'your login shell'}${p.cwd ? ` in ${p.cwd}` : ''}`}</small></span>
+          <button className="text-button" onClick={() => save(profiles.filter((x) => x.id !== p.id))}>Remove</button>
+        </div>
+      ))}
+      {draft ? (
+        <div className="profile-form">
+          <label className="setting-row">
+            <span>Kind</span>
+            <select value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as Draft['kind'] })}>
+              <option value="ssh">SSH host</option>
+              <option value="shell">Shell</option>
+            </select>
+          </label>
+          {field('name', 'Name', draft.kind === 'ssh' ? 'build server' : 'zsh')}
+          {draft.kind === 'ssh' ? (
+            <>
+              {field('host', 'Host', 'build.example.com or an alias')}
+              {field('user', 'User', 'optional')}
+              {field('port', 'Port', '22')}
+              {field('identityFile', 'Key file', 'optional, for example ~/.ssh/id_ed25519')}
+            </>
+          ) : (
+            <>
+              {field('shell', 'Program', '/usr/bin/zsh, fish, …')}
+              {field('cwd', 'Start in', 'optional folder')}
+            </>
+          )}
+          {error && <p className="panel-error">{error}</p>}
+          <div className="row-actions">
+            <button className="text-button primary" onClick={add}>Add profile</button>
+            <button className="text-button" onClick={() => { setDraft(null); setError(null) }}>Cancel</button>
+          </div>
+        </div>
+      ) : (
+        <div className="row-actions">
+          <button className="text-button" onClick={() => setDraft(EMPTY_DRAFT)}>New profile</button>
+          <button className="text-button" onClick={() => bridge.profiles.sshHosts().then((hosts) => setFound(hosts.filter((h) => !profiles.some((p) => p.kind === 'ssh' && p.host === h.alias))))}>Import SSH hosts</button>
+        </div>
+      )}
+      {found && (
+        found.length === 0
+          ? <p className="setting-note">No new hosts in ~/.ssh/config.</p>
+          : found.map((h) => (
+            <div className="setting-row" key={h.alias}>
+              <span>{h.alias}<small>{h.user ? `${h.user}@` : ''}{h.host}</small></span>
+              <button className="text-button" onClick={() => importHost(h)}>Add</button>
+            </div>
+          ))
+      )}
+    </>
+  )
+}
+
+export function SettingsDialog({ settings, initialSection = 'general', onClose }: Props) {
+  const bridge = orbit()!
+  const [section, setSection] = useState<Section>(initialSection)
   const update = (patch: unknown) => bridge.settings.update(patch)
   const ai = settings.ai
 
@@ -199,9 +303,9 @@ export function SettingsDialog({ settings, onClose }: Props) {
         </div>
         <div className="settings-body">
           <nav className="settings-nav">
-            {(['general', 'history', 'ai', 'mcp', 'git', 'privacy'] as Section[]).map((s) => (
+            {(['general', 'profiles', 'history', 'ai', 'mcp', 'git', 'privacy'] as Section[]).map((s) => (
               <button key={s} className={s === section ? 'active' : ''} onClick={() => setSection(s)}>
-                {{ general: 'General', history: 'History', ai: 'AI', mcp: 'MCP servers', git: 'Code hosts', privacy: 'Privacy' }[s]}
+                {{ general: 'General', profiles: 'Profiles', history: 'History', ai: 'AI', mcp: 'MCP servers', git: 'Code hosts', privacy: 'Privacy' }[s]}
               </button>
             ))}
           </nav>
@@ -225,6 +329,7 @@ export function SettingsDialog({ settings, onClose }: Props) {
                 <button className="text-button danger" onClick={() => bridge.app.endAllSessions()}>End all sessions now</button>
               </>
             )}
+            {section === 'profiles' && <Profiles settings={settings} />}
             {section === 'history' && (
               <>
                 <Toggle label="Keep command history" checked={settings.history.enabled} onChange={(v) => update({ history: { enabled: v } })} />

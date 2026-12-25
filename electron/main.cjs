@@ -118,6 +118,8 @@ function registerCore() {
     if (!SECRET_NAMES.test(name)) throw new Error('Unknown secret.')
     return keychain.hasSecret(name)
   })
+  // hosts from ~/.ssh/config for "Import SSH hosts" (RFC 0003); only names and options, never keys
+  ipcMain.handle('profiles:ssh-hosts', () => require('./lib/profiles.cjs').readSshHosts())
   ipcMain.handle('app:info', () => ({
     platform: process.platform,
     version: app.getVersion(),
@@ -189,6 +191,8 @@ function buildMenu() {
         { label: 'New Private Terminal', accelerator: 'Ctrl+Shift+P', click: run('new-private-tab') },
         { label: 'Split Terminal', accelerator: 'Ctrl+Shift+D', click: run('split') },
         { label: 'Close Terminal', accelerator: 'Ctrl+Shift+W', click: run('close-tab') },
+        { label: 'Move Tab Left', accelerator: 'Ctrl+Shift+PageUp', click: run('move-tab-left') },
+        { label: 'Move Tab Right', accelerator: 'Ctrl+Shift+PageDown', click: run('move-tab-right') },
         { label: 'Rename Terminal…', click: run('rename-tab') },
         { type: 'separator' },
         { label: 'Workspaces…', accelerator: 'Ctrl+Shift+O', click: run('workspaces') },

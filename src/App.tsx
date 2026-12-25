@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Bot,
+  ChevronDown,
   Columns2,
   GitBranch,
   History,
@@ -10,6 +11,7 @@ import {
   Moon,
   PanelRightClose,
   Plus,
+  Server,
   Settings as SettingsIcon,
   Sun,
   TerminalSquare,
@@ -28,7 +30,7 @@ import { WorkspacesDialog } from './components/WorkspacesDialog'
 import { ChangesPanel } from './components/ChangesPanel'
 import { AssistantPanel } from './components/AssistantPanel'
 import { AccountPanel } from './components/AccountPanel'
-import type { CommandEntry, GitStatus, SessionInfo, SavedWorkspace, Settings, SessionStats, Tab, Workspace } from './types'
+import type { CommandEntry, GitStatus, Profile, SessionInfo, SavedWorkspace, Settings, SessionStats, Tab, Workspace } from './types'
 
 type Panel = 'processes' | 'changes' | 'assistant' | 'account' | null
 
@@ -54,7 +56,9 @@ export default function App() {
   const [commands, setCommands] = useState<Record<string, CommandEntry[]>>({})
   const [panel, setPanel] = useState<Panel>('processes')
   const [showHistory, setShowHistory] = useState(false)
-  const [showSettings, setShowSettings] = useState(false)
+  const [showSettings, setShowSettings] = useState<false | 'general' | 'profiles'>(false)
+  const [newMenu, setNewMenu] = useState<{ x: number; y: number } | null>(null)
+  const [dragging, setDragging] = useState<string | null>(null)
   const [showWorkspaces, setShowWorkspaces] = useState(false)
   const [markMenu, setMarkMenu] = useState<{ entry: CommandEntry; x: number; y: number } | null>(null)
   const [git, setGit] = useState<GitStatus | null>(null)
@@ -79,14 +83,14 @@ export default function App() {
   const cwd = paneId ? cwds[paneId] ?? session?.cwd ?? null : null
 
   // ---- sessions and tabs ----
-  const createSession = useCallback(async (options: { name: string; private?: boolean; cwd?: string | null }) => {
+  const createSession = useCallback(async (options: { name: string; private?: boolean; cwd?: string | null; profile?: Profile | null }) => {
     if (!bridge) return null
     const id = crypto.randomUUID()
     creating.current.add(id)
     try {
       const info = await bridge.host.request<SessionInfo>({
         t: 'create',
-        options: { id, name: options.name, private: Boolean(options.private), cwd: options.cwd ?? undefined, cols: 100, rows: 30 },
+        options: { id, name: options.name, private: Boolean(options.private), cwd: options.cwd ?? undefined, profile: options.profile ?? undefined, cols: 100, rows: 30 },
       })
       setSessions((s) => ({ ...s, [info.id]: info }))
       return info
@@ -95,36 +99,46 @@ export default function App() {
     }
   }, [bridge])
 
-  const addTab = useCallback(async (privateTab = false) => {
+  // A profile (RFC 0003) names the tab and says how to start it; an SSH profile ignores the local folder.
+  const profileFolder = useCallback((profile: Profile | null | undefined) => {
+    if (profile?.kind === 'ssh') return undefined
+    return profile?.cwd || cwd
+  }, [cwd])
+
+  const addTab = useCallback(async (privateTab = false, profile: Profile | null = null) => {
     const count = tabsRef.current.length + 1
-    const name = privateTab ? `private ${count}` : `shell ${count}`
-    const info = await createSession({ name, private: privateTab, cwd })
+    const name = profile ? profile.name : privateTab ? `private ${count}` : `shell ${count}`
+    const info = await createSession({ name, private: privateTab, cwd: profileFolder(profile), profile })
     if (!info) return
-    const created: Tab = { id: newId(), title: name, private: privateTab, panes: [info.id] }
+    const created: Tab = { id: newId(), title: name, private: privateTab, panes: [info.id], ...(profile ? { profile: profile.id } : {}) }
     setTabs((t) => [...t, created])
     setActiveTab(created.id)
     setFocusedPane(info.id)
-  }, [createSession, cwd])
+  }, [createSession, profileFolder])
+
+  const findProfile = useCallback((id: string | undefined) => (id ? settings?.profiles.find((p) => p.id === id) ?? null : null), [settings])
 
   const splitTab = useCallback(async () => {
     if (!tab || tab.panes.length >= 2) return
-    const info = await createSession({ name: `${tab.title} (split)`, private: tab.private, cwd })
+    const profile = findProfile(tab.profile)
+    const info = await createSession({ name: `${tab.title} (split)`, private: tab.private, cwd: profileFolder(profile), profile })
     if (!info) return
     setTabs((all) => all.map((t) => (t.id === tab.id ? { ...t, panes: [...t.panes, info.id] } : t)))
     setFocusedPane(info.id)
-  }, [tab, createSession, cwd])
+  }, [tab, createSession, findProfile, profileFolder])
 
   // Opens a saved workspace next to the open tabs, each terminal in its saved folder (RFC 0003).
   const openWorkspace = useCallback(async (workspace: SavedWorkspace) => {
     let first: Tab | null = null
     for (const saved of workspace.tabs) {
       const panes: string[] = []
+      const profile = findProfile(saved.profile)
       for (const [index, pane] of saved.panes.entries()) {
-        const info = await createSession({ name: index ? `${saved.title} (split)` : saved.title, cwd: pane.cwd })
+        const info = await createSession({ name: index ? `${saved.title} (split)` : saved.title, cwd: profile?.kind === 'ssh' ? undefined : pane.cwd, profile })
         if (info) panes.push(info.id)
       }
       if (!panes.length) continue
-      const created: Tab = { id: newId(), title: saved.title, private: false, panes }
+      const created: Tab = { id: newId(), title: saved.title, private: false, panes, ...(profile ? { profile: profile.id } : {}) }
       first ??= created
       setTabs((t) => [...t, created])
     }
@@ -132,7 +146,21 @@ export default function App() {
       setActiveTab(first.id)
       setFocusedPane(first.panes[0])
     }
-  }, [createSession])
+  }, [createSession, findProfile])
+
+  // Moves a tab to another place in the row, by dragging or with Ctrl+Shift+PageUp/PageDown (RFC 0003).
+  const moveTab = useCallback((tabId: string, toIndex: number) => {
+    setTabs((all) => {
+      const from = all.findIndex((t) => t.id === tabId)
+      if (from === -1) return all
+      const target = Math.max(0, Math.min(all.length - 1, toIndex))
+      if (target === from) return all
+      const next = [...all]
+      const [moved] = next.splice(from, 1)
+      next.splice(target, 0, moved)
+      return next
+    })
+  }, [])
 
   // Renames a tab and its sessions, so the name also shows on other devices and in history (RFC 0003).
   const renameTab = useCallback((tabId: string, title: string) => {
@@ -307,12 +335,16 @@ export default function App() {
       case 'new-tab': addTab(); break
       case 'new-private-tab': addTab(true); break
       case 'close-tab': if (tab) closeTab(tab.id); break
+      case 'move-tab-left':
+      case 'move-tab-right':
+        if (tab) moveTab(tab.id, tabs.findIndex((t) => t.id === tab.id) + (action === 'move-tab-left' ? -1 : 1))
+        break
       case 'split': splitTab(); break
       case 'copy': handle?.copy(); break
       case 'paste': handle?.paste(); break
       case 'find': handle?.find(); break
       case 'history': setShowHistory(true); break
-      case 'settings': setShowSettings(true); break
+      case 'settings': setShowSettings('general'); break
       case 'workspaces': setShowWorkspaces(true); break
       case 'rename-tab': if (tab) setRenaming(tab.id); break
       case 'toggle-panel': setPanel((p) => (p ? null : 'processes')); break
@@ -331,7 +363,7 @@ export default function App() {
       }
       default: break
     }
-  }, [paneId, tab, tabs, activeTab, addTab, closeTab, splitTab, bridge, dark])
+  }, [paneId, tab, tabs, activeTab, addTab, closeTab, splitTab, moveTab, bridge, dark])
 
   useEffect(() => bridge?.app.onMenu(runShortcut), [bridge, runShortcut])
 
@@ -390,7 +422,7 @@ export default function App() {
         <button className={panel === 'account' ? 'rail-button active' : 'rail-button'} onClick={() => setPanel(panel === 'account' ? null : 'account')} aria-label="Account and sync" title="Account and sync">
           <UserRound size={18} />
         </button>
-        <button className="rail-button" onClick={() => setShowSettings(true)} aria-label="Settings" title="Settings (Ctrl+,)">
+        <button className="rail-button" onClick={() => setShowSettings('general')} aria-label="Settings" title="Settings (Ctrl+,)">
           <SettingsIcon size={18} />
         </button>
       </aside>
@@ -406,9 +438,14 @@ export default function App() {
                 className={t.id === activeTab ? 'tab active' : 'tab'}
                 onClick={() => { setActiveTab(t.id); setFocusedPane(t.panes[0]) }}
                 onDoubleClick={() => setRenaming(t.id)}
-                title="Double-click to rename"
+                title="Double-click to rename; drag to move"
+                draggable={renaming !== t.id}
+                onDragStart={(e) => { setDragging(t.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', t.title) }}
+                onDragOver={(e) => { if (dragging && dragging !== t.id) { e.preventDefault(); e.dataTransfer.dropEffect = 'move' } }}
+                onDrop={(e) => { e.preventDefault(); if (dragging) moveTab(dragging, tabs.findIndex((x) => x.id === t.id)) }}
+                onDragEnd={() => setDragging(null)}
               >
-                {t.private ? <Lock size={12} className="tab-icon" /> : <span className={t.panes.some((p) => sessions[p]?.running) ? 'tab-dot busy' : 'tab-dot'} />}
+                {t.private ? <Lock size={12} className="tab-icon" /> : t.panes.some((p) => sessions[p]?.ssh) ? <Server size={12} className="tab-icon" /> : <span className={t.panes.some((p) => sessions[p]?.running) ? 'tab-dot busy' : 'tab-dot'} />}
                 {renaming === t.id ? (
                   <input
                     className="tab-rename"
@@ -434,6 +471,22 @@ export default function App() {
             <button className="icon-button add-tab" onClick={() => addTab()} aria-label="New terminal" title="New terminal (Ctrl+Shift+T)">
               <Plus size={16} />
             </button>
+            <div className="new-menu-anchor">
+              <button className={newMenu ? 'icon-button active' : 'icon-button'} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setNewMenu((v) => (v ? null : { x: r.left, y: r.bottom + 4 })) }} aria-label="Open a terminal from a profile" aria-expanded={Boolean(newMenu)} title="Profiles and SSH hosts">
+                <ChevronDown size={14} />
+              </button>
+              {newMenu && (
+                <div className="new-menu" role="menu" style={{ left: Math.min(newMenu.x, window.innerWidth - 250), top: newMenu.y }} onMouseLeave={() => setNewMenu(null)} onKeyDown={(e) => e.key === 'Escape' && setNewMenu(null)}>
+                  <button role="menuitem" onClick={() => { setNewMenu(null); addTab(true) }}><Lock size={12} /> Private terminal</button>
+                  {(settings?.profiles ?? []).map((p) => (
+                    <button role="menuitem" key={p.id} onClick={() => { setNewMenu(null); addTab(false, p) }}>
+                      {p.kind === 'ssh' ? <Server size={12} /> : <TerminalSquare size={12} />} {p.name}
+                    </button>
+                  ))}
+                  <button role="menuitem" className="new-menu-manage" onClick={() => { setNewMenu(null); setShowSettings('profiles') }}>Manage profiles…</button>
+                </div>
+              )}
+            </div>
           </div>
           <div className="top-actions">
             <button className={tab && tab.panes.length > 1 ? 'icon-button active' : 'icon-button'} onClick={splitTab} aria-label="Split terminal" title="Split terminal (Ctrl+Shift+D)">
@@ -513,7 +566,7 @@ export default function App() {
               seed={assistantSeed}
               onPutOnLine={putOnLine}
               onTabContext={(patch: Partial<Tab>) => tab && setTabs((all) => all.map((t) => (t.id === tab.id ? { ...t, ...patch } : t)))}
-              onOpenSettings={() => setShowSettings(true)}
+              onOpenSettings={() => setShowSettings('general')}
               onAttention={openAssistant}
             />
             </div>
@@ -536,13 +589,13 @@ export default function App() {
       {showWorkspaces && (
         <WorkspacesDialog
           home={home}
-          current={tabs.map((t) => ({ title: t.title, private: t.private, panes: t.panes.map((p) => ({ cwd: cwds[p] ?? sessions[p]?.cwd ?? null })) }))}
+          current={tabs.map((t) => ({ title: t.title, private: t.private, profile: t.profile, panes: t.panes.map((p) => ({ cwd: cwds[p] ?? sessions[p]?.cwd ?? null })) }))}
           syncing={Boolean(settings?.sync.enabled && settings.sync.kinds.workspaces)}
           onOpen={(w) => { setShowWorkspaces(false); openWorkspace(w) }}
           onClose={() => setShowWorkspaces(false)}
         />
       )}
-      {showSettings && settings && <SettingsDialog settings={settings} onClose={() => setShowSettings(false)} />}
+      {showSettings && settings && <SettingsDialog settings={settings} initialSection={showSettings} onClose={() => setShowSettings(false)} />}
       {markMenu && (
         <div className="overlay transparent" onMouseDown={() => setMarkMenu(null)}>
           <div className="mark-menu" style={{ left: markMenu.x - 160, top: markMenu.y + 8 }} onMouseDown={(e) => e.stopPropagation()}>

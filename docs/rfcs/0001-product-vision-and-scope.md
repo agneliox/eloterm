@@ -39,8 +39,8 @@ offer it as a service people sign in to and continue from any device (RFCs 0005 
 - *Built (25 December 2026):* phase 2, the real terminal (RFC 0002); phase 3, daily use: shortcuts, history, git, the AI
   assistant and agents (RFCs 0003, 0006, 0007, 0008); phase 4, the Orbit service: sign-in, sync, live sessions and the
   web client (RFCs 0005, 0009).
-- *Not yet:* VS Code extensions (RFC 0011) and Orbit for VS Code (RFC 0012); profiles and SSH in the tab model; builds for other
-  systems.
+- *Built (25 December 2026):* profiles and SSH hosts in the tab model (RFC 0003).
+- *Not yet:* VS Code extensions (RFC 0011) and Orbit for VS Code (RFC 0012); builds for other systems.
 
 **Where the code lives**
 

@@ -68,7 +68,8 @@ class WorkspaceStore {
   }
 }
 
-// Keeps only what a workspace needs: titles, and one folder per pane (at most two panes per tab, RFC 0003).
+// Keeps only what a workspace needs: titles, the profile a tab was opened with (an SSH host, say), and one folder per
+// pane (at most two panes per tab, RFC 0003).
 function normalise(tabs) {
   if (!Array.isArray(tabs)) return []
   return tabs
@@ -76,6 +77,7 @@ function normalise(tabs) {
     .slice(0, 50)
     .map((t) => ({
       title: String(t.title || 'shell').slice(0, 80),
+      ...(typeof t.profile === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(t.profile) ? { profile: t.profile } : {}),
       panes: t.panes.slice(0, 2).map((p) => ({ cwd: typeof p?.cwd === 'string' && p.cwd ? p.cwd : null })),
     }))
 }

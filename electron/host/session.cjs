@@ -9,6 +9,7 @@ const crypto = require('node:crypto')
 const pty = require('node-pty')
 const { OscScanner, stripAnsi } = require('../lib/osc.cjs')
 const { currentBranch } = require('../lib/git-head.cjs')
+const profiles = require('../lib/profiles.cjs')
 
 const SCROLLBACK_LIMIT = 2 * 1024 * 1024
 const OUTPUT_TAIL_LIMIT = 16 * 1024
@@ -58,9 +59,15 @@ class Session extends EventEmitter {
     super()
     this.id = options.id || crypto.randomUUID()
     this.name = options.name || 'shell'
-    this.shell = options.shell || defaultShell()
+    // a profile says how to start the terminal: a shell of its own, or an SSH connection (RFC 0003)
+    const profile = options.profile ? profiles.validate(options.profile) : null
+    this.profile = profile ? profile.name : null
+    const ssh = profile?.kind === 'ssh' ? profiles.sshCommand(profile) : null
+    this.ssh = ssh ? ssh.destination : null
+    this.shell = ssh ? ssh.file : profile?.shell || options.shell || defaultShell()
     // a saved folder may be gone, or belong to another machine (RFC 0003): start in the home folder instead
-    this.cwd = isDirectory(options.cwd) ? options.cwd : os.homedir()
+    const folder = options.cwd ?? profile?.cwd
+    this.cwd = isDirectory(folder) ? folder : os.homedir()
     this.cols = options.cols || 80
     this.rows = options.rows || 24
     this.privateSession = Boolean(options.private)
@@ -78,7 +85,13 @@ class Session extends EventEmitter {
     this.agent = Boolean(options.agent)
     this.sandboxed = Boolean(options.sandbox)
 
-    const launch = shellLaunch(this.shell, { integration: options.integration !== false, privateSession: this.privateSession })
+    const launch = shellLaunch(this.shell, {
+      // the remote shell of an SSH session, and a shell started with its own arguments, are not Orbit's to set up
+      integration: options.integration !== false && !ssh && !profile?.args?.length,
+      privateSession: this.privateSession,
+    })
+    if (ssh) launch.args = ssh.args
+    else if (profile?.args?.length) launch.args = [...(launch.args[0] === '--private' ? ['--private'] : []), ...profile.args]
     this.integrated = launch.integrated
     const run = this.sandboxed ? sandboxLaunch(this.shell, launch.args, launch.env, this.cwd) : { file: this.shell, args: launch.args, env: launch.env }
     this.pty = pty.spawn(run.file, run.args, {
@@ -224,6 +237,8 @@ class Session extends EventEmitter {
       running: Boolean(this.current),
       agent: this.agent,
       sandboxed: this.sandboxed,
+      profile: this.profile,
+      ssh: this.ssh,
     }
   }
 }

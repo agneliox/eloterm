@@ -37,6 +37,7 @@ const DEFAULTS = {
     kinds: { settings: true, history: true, workspaces: true, ai: true, skills: true },
   },
   telemetry: false,
+  profiles: [], // terminal profiles: shells and SSH hosts (RFC 0003); they sync with the settings
   workspace: null,
 }
 
