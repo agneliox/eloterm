@@ -30,7 +30,7 @@ built) · **Future** (waits for something outside our control).
 
 | RFC | Module | Needs | Status |
 | --- | --- | --- | --- |
-| [0005](0005-accounts-and-sign-in.md) | Accounts and Sign-in (GitHub, Google, Microsoft, GitLab; later Apple) | RFC 0010 | Accepted; built 25 Dec 2026 (no real provider tried yet) |
+| [0005](0005-accounts-and-sign-in.md) | Accounts and Sign-in (GitHub, Google, Microsoft, GitLab, Apple, company OpenID Connect, passkeys) | RFC 0010 | Accepted; built 25 Dec 2026 (no real provider tried yet) |
 | [0009](0009-sync-and-sessions-across-devices.md) | Sync and Sessions Across Devices | RFC 0005, 0006, 0010 | Accepted; built 25 Dec 2026 |
 | [0012](0012-orbit-for-vs-code.md) | Orbit for VS Code (history, AI, sign-in, sync and live sessions in VS Code's terminal) | RFC 0005, 0006, 0008, 0009 | Proposed 25 Dec 2026 |
 
@@ -39,9 +39,8 @@ built) · **Future** (waits for something outside our control).
 | Topic | Where |
 | --- | --- |
 | The product name: "Orbit Terminal" or "Terminal Studio" | [0001](0001-product-vision-and-scope.md) |
-| SSH sessions in the tab model | [0003](0003-terminal-workspace.md) |
 | Business model: what is free and what is paid | [0001](0001-product-vision-and-scope.md), [0009](0009-sync-and-sessions-across-devices.md) |
-| Email sign-in or passkeys; company sign-in | [0005](0005-accounts-and-sign-in.md) |
+| Teams: shared settings and admin controls | [0005](0005-accounts-and-sign-in.md) |
 | Outside security review before the service opens | [0010](0010-security-and-privacy.md) |
 | Hosted AI; default provider; sandboxing agents | [0008](0008-ai-assistant-agents-and-mcp.md), [0010](0010-security-and-privacy.md) |
 | VS Code extensions: webviews | [0011](0011-vs-code-extensions.md) |

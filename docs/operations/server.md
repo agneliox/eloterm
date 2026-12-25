@@ -36,6 +36,9 @@ All settings come from the environment.
 | `ORBIT_<PROVIDER>_CLIENT_ID`, `ORBIT_<PROVIDER>_CLIENT_SECRET` | none | Turns on GITHUB, GOOGLE, MICROSOFT or GITLAB sign-in. See [sign-in providers](../integrations/sign-in-providers.md). |
 | `ORBIT_MICROSOFT_TENANT` | `common` | Microsoft tenant: `common`, `consumers`, `organizations` or a tenant id. |
 | `ORBIT_GITLAB_URL` | `https://gitlab.com` | A self-hosted GitLab. |
+| `ORBIT_OIDC_ISSUER`, `ORBIT_OIDC_CLIENT_ID`, `ORBIT_OIDC_CLIENT_SECRET`, `ORBIT_OIDC_NAME` | none | Turns on company sign-in through an OpenID Connect provider, shown under `ORBIT_OIDC_NAME`. |
+| `ORBIT_APPLE_CLIENT_ID`, `ORBIT_APPLE_TEAM_ID`, `ORBIT_APPLE_KEY_ID`, `ORBIT_APPLE_PRIVATE_KEY` | none | Turns on Sign in with Apple. |
+| `ORBIT_PASSKEYS` | on | `0` turns passkeys off. They are offered only when `ORBIT_SERVER_URL` is https with a host name, or `localhost`. |
 | `ORBIT_AI_ANTHROPIC_KEY` | none | Turns on Orbit AI: signed-in devices use AI through this server with this Anthropic key (RFC 0008). |
 | `ORBIT_AI_MODELS` | `claude-opus-5-5,claude-sonnet-5-5,claude-haiku-5-5` | Models Orbit AI offers. |
 | `ORBIT_AI_DAILY_REQUESTS` | `300` | Orbit AI requests per account per day (UTC). |
@@ -60,7 +63,7 @@ orbit.example.com {
 
 ## What is stored
 
-Accounts (name, email from the provider), linked providers (provider and its user id), devices (name, times, a SHA-256
+Accounts (name, email from the provider), linked providers (provider and its user id), passkeys (public key and signature counter only), devices (name, times, a SHA-256
 hash of the token), short-lived sign-in and pairing records, sync items as ciphertext with a version number, and with
 Orbit AI on, a count of AI requests per account per day (kept a week). Orbit AI questions and answers pass through and
 are never stored or logged.

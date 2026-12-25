@@ -31,7 +31,7 @@ Each phase ships complete pieces. Struck-through items are built; the rest is op
      sign-in, sync and attaching to live sessions; needs the shared packages. Starts after the desktop app (decided
      25 December 2026).
 5. **Orbit service**: ~~account service and sign-in with GitHub, Google and Microsoft
-   ([RFC 0005](rfcs/0005-accounts-and-sign-in.md)); end-to-end encrypted sync ([RFC 0009](rfcs/0009-sync-and-sessions-across-devices.md)
+   ([RFC 0005](rfcs/0005-accounts-and-sign-in.md)), then Apple, company sign-in, passkeys and the `orbit://` link; end-to-end encrypted sync ([RFC 0009](rfcs/0009-sync-and-sessions-across-devices.md)
    part A); live sessions through the Orbit host and relay, and a web client (RFC 0009 part B); settings merged field by
    field, a phone layout for the web client, opening other machines from the desktop app, a
    [self-hosting guide](operations/self-hosting.md)~~ built 25 December 2026; ~~Orbit AI through the server

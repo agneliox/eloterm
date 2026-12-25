@@ -1,6 +1,7 @@
 # Sign-in providers
 
-The Orbit server signs people in through GitHub, Google, Microsoft and GitLab (RFC 0005). For each one, register an
+The Orbit server signs people in through GitHub, Google, Microsoft, GitLab, Apple and a company's own OpenID Connect
+provider, and with passkeys (RFC 0005). For each one, register an
 OAuth application with the provider and give the server its client ID and secret. A provider without both values is
 simply not offered.
 
@@ -46,6 +47,35 @@ Scopes: `openid email profile User.Read`, with PKCE.
 1. GitLab → **Preferences → Applications** (or an instance-wide application on a self-hosted GitLab).
 2. Redirect URI: `<ORBIT_SERVER_URL>/auth/callback/gitlab`; scope `read_user`; confidential.
 3. Set `ORBIT_GITLAB_CLIENT_ID` and `ORBIT_GITLAB_CLIENT_SECRET`; for a self-hosted GitLab also `ORBIT_GITLAB_URL`.
+
+## Company sign-in (OpenID Connect)
+
+Works with any provider that publishes `/.well-known/openid-configuration`: Okta, Microsoft Entra ID, Keycloak,
+Authentik, Google Workspace and others.
+
+1. In the provider, create a **web** application (confidential client) with redirect URI
+   `<ORBIT_SERVER_URL>/auth/callback/oidc` and the scopes `openid email profile`.
+2. Set `ORBIT_OIDC_ISSUER` (the issuer URL, exactly as the discovery document gives it), `ORBIT_OIDC_CLIENT_ID`,
+   `ORBIT_OIDC_CLIENT_SECRET`, and `ORBIT_OIDC_NAME` (the name on the button, for example `Acme`).
+
+PKCE is used; the ID token's issuer, audience and expiry are checked.
+
+## Apple
+
+1. Apple Developer → **Certificates, Identifiers & Profiles**: create a **Services ID** with Sign in with Apple turned
+   on, domain your server's host name and return URL `<ORBIT_SERVER_URL>/auth/callback/apple`.
+2. **Keys → New key** with Sign in with Apple; download the `.p8` file once.
+3. Set `ORBIT_APPLE_CLIENT_ID` (the Services ID), `ORBIT_APPLE_TEAM_ID`, `ORBIT_APPLE_KEY_ID` and
+   `ORBIT_APPLE_PRIVATE_KEY` (the contents of the `.p8` file; line breaks may be written as `\n`).
+
+Apple needs https and a real domain; it returns with a form post, and sends the person's name only the first time.
+
+## Passkeys
+
+Nothing to register. Passkeys are offered when `ORBIT_SERVER_URL` is https with a host name (or `localhost` while
+developing); an IP address cannot hold passkeys. A passkey is tied to that address: moving the server to a new
+address means people add their passkeys again (they can sign in with another provider, or a device that is still
+signed in can link a new one). `ORBIT_PASSKEYS=0` turns them off.
 
 ## Check it
 

@@ -286,6 +286,31 @@ function createWindow() {
   }
 }
 
+// orbit:// links (RFC 0005): an installed build registers the scheme and keeps one window, so a link opened by the
+// browser (the end of a sign-in) reaches the running app. Development builds use the loopback address instead, and
+// skip the single-window lock so test and scratch windows can run beside a dev window.
+function openLink(link) {
+  if (typeof link === 'string' && link.startsWith('orbit://')) features.account?.handleLink(link)
+}
+if (app.isPackaged || process.env.ORBIT_PROTOCOL === '1') {
+  if (!app.requestSingleInstanceLock()) {
+    app.quit()
+  } else {
+    app.setAsDefaultProtocolClient('orbit')
+    app.on('second-instance', (_event, argv) => {
+      openLink(argv.find((a) => a.startsWith('orbit://')))
+      if (mainWindow) {
+        if (mainWindow.isMinimized()) mainWindow.restore()
+        mainWindow.focus()
+      }
+    })
+    app.on('open-url', (event, link) => {
+      event.preventDefault()
+      openLink(link)
+    })
+  }
+}
+
 app.whenReady().then(async () => {
   nativeTheme.themeSource = settings.get().theme
   history = new HistoryStore(paths.historyDb())

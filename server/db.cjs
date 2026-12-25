@@ -34,6 +34,9 @@ class Store {
       CREATE TABLE IF NOT EXISTS ai_usage (
         account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, day TEXT NOT NULL, requests INTEGER NOT NULL,
         PRIMARY KEY (account_id, day));
+      CREATE TABLE IF NOT EXISTS passkeys (
+        credential_id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+        public_key TEXT NOT NULL, alg INTEGER NOT NULL, sign_count INTEGER NOT NULL, created_at INTEGER NOT NULL);
     `)
   }
 
@@ -82,7 +85,8 @@ class Store {
   account(id) {
     const row = this.db.prepare('SELECT id, name, email, created_at FROM accounts WHERE id = ?').get(id)
     if (!row) return null
-    const providers = this.db.prepare('SELECT provider FROM identities WHERE account_id = ? ORDER BY linked_at').all(id).map((r) => r.provider)
+    // several passkeys show as one "passkey" way to sign in
+    const providers = [...new Set(this.db.prepare('SELECT provider FROM identities WHERE account_id = ? ORDER BY linked_at').all(id).map((r) => r.provider))]
     return { id: row.id, name: row.name, email: row.email, createdAt: row.created_at, providers }
   }
 
@@ -92,6 +96,24 @@ class Store {
     if (!has) throw new Error('That provider is not linked.')
     if (count - has < 1) throw new Error('This is the only way to sign in to the account. Link another provider first.')
     this.db.prepare('DELETE FROM identities WHERE account_id = ? AND provider = ?').run(accountId, provider)
+    if (provider === 'passkey') this.db.prepare('DELETE FROM passkeys WHERE account_id = ?').run(accountId)
+  }
+
+  // ---- passkeys (RFC 0005): public keys only ----
+  addPasskey(accountId, { credentialId, publicKey, alg, signCount }) {
+    this.db.prepare('INSERT INTO passkeys (credential_id, account_id, public_key, alg, sign_count, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(credentialId, accountId, JSON.stringify(publicKey), alg, signCount, now())
+  }
+
+  // A passkey that is still linked to its account as a way to sign in.
+  passkey(credentialId) {
+    const row = this.db.prepare(`SELECT p.credential_id, p.account_id, p.public_key, p.alg, p.sign_count FROM passkeys p
+      JOIN identities i ON i.provider = 'passkey' AND i.subject = p.credential_id AND i.account_id = p.account_id WHERE p.credential_id = ?`).get(credentialId)
+    return row ? { credentialId: row.credential_id, accountId: row.account_id, publicKey: JSON.parse(row.public_key), alg: row.alg, signCount: row.sign_count } : null
+  }
+
+  passkeyUsed(credentialId, signCount) {
+    this.db.prepare('UPDATE passkeys SET sign_count = ? WHERE credential_id = ?').run(signCount, credentialId)
   }
 
   // ---- Orbit AI: a count of requests per account and day, nothing else (RFC 0008) ----

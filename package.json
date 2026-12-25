@@ -25,6 +25,14 @@
   "build": {
     "appId": "com.orbit.terminal",
     "productName": "Orbit Terminal",
+    "protocols": [
+      {
+        "name": "Orbit Terminal",
+        "schemes": [
+          "orbit"
+        ]
+      }
+    ],
     "directories": {
       "output": "release"
     },

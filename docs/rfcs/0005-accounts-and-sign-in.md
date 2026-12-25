@@ -1,14 +1,14 @@
 # RFC 0005: Accounts and Sign-in
 
-- **Status**: Accepted; built (25 December 2026; providers tested with the development sign-in and a fake GitHub)
+- **Status**: Accepted; built (25 December 2026; providers tested with the development sign-in and local fakes of GitHub, an OpenID Connect provider and Apple)
 - **Module**: Accounts (sign-in, linked providers, account service)
 - **Needs**: RFC 0010 (where tokens are kept)
-- **Updated**: 25 December 2026 (built)
+- **Updated**: 25 December 2026 (company sign-in, Apple, passkeys, the orbit:// link)
 
 ## 1. Summary
 
-People can sign in to Orbit Terminal with an account they already have (GitHub, Google, Microsoft, later GitLab and
-Apple). An account is what makes sync across devices ([RFC 0009](0009-sync-and-sessions-across-devices.md)), hosted AI
+People can sign in to Orbit Terminal with an account they already have (GitHub, Google, Microsoft, GitLab, Apple or
+their company's sign-in), or with a passkey. An account is what makes sync across devices ([RFC 0009](0009-sync-and-sessions-across-devices.md)), hosted AI
 ([RFC 0008](0008-ai-assistant-agents-and-mcp.md)) and code hosting features ([RFC 0007](0007-version-control.md))
 possible. The terminal stays fully usable without one.
 
@@ -25,14 +25,23 @@ device, git, AI with their own keys or a local model. Signing in only adds what 
 | Google | Phase 1 | Widest personal account. |
 | Microsoft (personal and work) | Phase 1 | Work accounts; Azure DevOps later. |
 | GitLab | Phase 2 | Second code host (RFC 0007). |
-| Apple | When there is an Apple build | Required by Apple's rules only on its platforms. |
-| Company sign-in (OIDC, SAML) | Later | For teams; see open questions. |
+| Apple | Built 25 December 2026 | Many people have one; required by Apple's rules on its platforms. |
+| Company sign-in (any OpenID Connect provider: Okta, Entra ID, Keycloak, Authentik…) | Built 25 December 2026 | A team signs in with the accounts it already manages. One provider per Orbit server, named by the server (for example "Sign in with Acme"). SAML only if a team asks. |
+| Passkey | Built 25 December 2026 | For people without any of the above, and for anyone who wants no password at all. |
 
 **How sign-in works**
 
 - OAuth 2.0 / OpenID Connect with PKCE, opened in the **system browser**, never in a web view inside the app (a web view
   could read the password). The browser returns to the app through a loopback address (`http://127.0.0.1:<port>`) or a
   registered `orbit://` link.
+- A **passkey** (WebAuthn) works in the browser at the Orbit server's address: *Create an account with a passkey* (with
+  a name) or *Sign in with a passkey*; signed in, *Link Passkey* adds one, and several passkeys count as one way to sign
+  in. The server keeps only the public key and a signature counter, checks a signature over a fresh challenge each time,
+  and refuses an answer made for another address or with a counter that went back. Passkeys need the server to have a
+  name (not an IP address) and https, or `localhost` while developing.
+- An installed app registers the `orbit://` scheme and is sent back to `orbit://auth/callback`; a development build, or
+  a system where the scheme is not registered, uses the loopback address. Either way the one-time code is useless
+  without the app's PKCE verifier.
 - Where no browser is at hand (a server over SSH), a **device code**: the terminal shows a short code and a link to open
   on any other device.
 - One Orbit account can have **several linked providers**; a person can sign in with any of them and unlink all but
@@ -60,14 +69,31 @@ device, git, AI with their own keys or a local model. Signing in only adds what 
   the account, its devices and all synced data from the server.
 - The web client signs in the same way, returning to `<server>/web/` (RFC 0009).
 
-*Not yet:* registered Orbit OAuth apps (nobody has signed in through a real provider yet); Apple; company sign-in;
-passkeys; an `orbit://` link (the loopback address is used).
+*Built (25 December 2026), later the same day:*
+
+- **Company sign-in**: any OpenID Connect provider through its discovery document, with PKCE; the ID token's issuer,
+  audience and expiry are checked, and the subject is stored with the issuer so another provider can never sign in as
+  the same person. Turned on by `ORBIT_OIDC_ISSUER`, `ORBIT_OIDC_CLIENT_ID`, `ORBIT_OIDC_CLIENT_SECRET` and
+  `ORBIT_OIDC_NAME`.
+- **Apple**: a client secret signed for each sign-in with the team's key (ES256), the form-post return Apple uses, and
+  the name Apple sends only the first time.
+- **Passkeys**: the passkey page on the server (its only page with a script, loaded from the server itself), ES256,
+  EdDSA and RS256 keys. The page remembers which passkeys it made in that browser and names them when signing in, for
+  browsers that cannot list passkeys themselves.
+- **`orbit://` link**: registered by installed builds (`protocols` in the packaging settings), which also keep a single
+  window so the link reaches the running app.
+- Checked by `tests/signin.unit.test.cjs`: company sign-in and Apple against local fakes (PKCE, the signed client
+  secret, the form post, ID token checks); passkeys with a software authenticator (create, sign in on another device,
+  add a second, refuse another site, a counter that goes back, a forged signature); the `orbit://` return. The passkey
+  page also ran in real Chromium with its virtual authenticator (create, then sign in).
+
+*Not yet:* registered Orbit OAuth apps (nobody has signed in through a real provider yet); SAML.
 
 **Where the code lives**
 
-- Server: `server/index.cjs` (routes), `server/providers.cjs` (providers), `server/db.cjs` (accounts, identities,
-  devices, pending sign-ins).
-- App: `electron/features/account.cjs`; window: `src/components/AccountPanel.tsx`.
+- Server: `server/index.cjs` (routes, the passkey page), `server/providers.cjs` (providers, company sign-in, Apple),
+  `server/passkeys.cjs` (WebAuthn checks), `server/db.cjs` (accounts, identities, devices, passkeys, pending sign-ins).
+- App: `electron/features/account.cjs` (loopback and `orbit://` returns), the link handling in `electron/main.cjs`; window: `src/components/AccountPanel.tsx`.
 - Tests: `tests/service.unit.test.cjs` (browser flow with PKCE, device code, linking, devices, sign-out, deletion, GitHub
   against a fake).
 
@@ -83,10 +109,13 @@ passkeys; an `orbit://` link (the loopback address is used).
 | Loopback return address, only to this computer (25 December 2026) | The service sends codes back only to `127.0.0.1`/`localhost` or its own web client; the one-time code is useless without the app's verifier. |
 | Device tokens stored as hashes (25 December 2026) | A copy of the server database cannot be used to act as a device. |
 | A development sign-in behind a flag (25 December 2026) | Lets anyone run and test the whole service without registering OAuth apps; never on in production. |
+| Passkeys on the server's own page (25 December 2026) | Answers the open question. A passkey belongs to an address, so it is made at the Orbit server, in the system browser, like the other providers; email sign-in is not needed. Only "none" attestation: Orbit does not need to know the make of authenticator. |
+| Company sign-in through standard OpenID Connect, one provider per server (25 December 2026) | Answers the open question for sign-in. Every common identity product speaks it; teams that need their own provider run their own server ([self-hosting](../operations/self-hosting.md)). Shared settings and admin controls stay open. |
+| ID tokens from the token endpoint are trusted over TLS (25 December 2026) | OpenID Connect allows it when the token comes straight from the provider with the client's own credentials; issuer, audience and expiry are still checked. |
+| `orbit://` only for installed builds (25 December 2026) | Registering the scheme needs a single window, which would stop test and second development windows; the loopback address stays the fallback everywhere. |
 
 ## 5. Open questions
 
 | Topic | Proposal on the table |
 |---|---|
-| Email sign-in or passkeys for people without those providers | Passkeys, after phase 1. |
-| Company sign-in and teams | Only when a team asks; would bring shared settings and admin controls. |
+| Teams | Shared settings and admin controls for a company's accounts, only when a team asks. |

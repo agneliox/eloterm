@@ -15,7 +15,9 @@ const defaultCacheFile = () => path.join(paths.ensure(paths.dataDir()), 'account
 const s256 = (verifier) => crypto.createHash('sha256').update(verifier).digest('base64url')
 
 class AccountClient {
-  constructor({ settings, keychain, openExternal, onEvent = () => {}, cacheFile = defaultCacheFile(), deviceName = os.hostname() }) {
+  constructor({ settings, keychain, openExternal, onEvent = () => {}, cacheFile = defaultCacheFile(), deviceName = os.hostname(), useLink = () => false }) {
+    this.useLink = useLink // true when the system sends orbit:// links to this app (RFC 0005)
+    this.waitingLink = null
     this.cacheFile = cacheFile
     this.deviceName = deviceName
     this.settings = settings
@@ -104,8 +106,26 @@ class AccountClient {
     return this.request('GET', '/auth/providers', undefined, { auth: false })
   }
 
-  // Opens the service in the system browser and waits for it to come back to a one-time loopback address.
+  // An orbit://auth/callback link the system handed to the app: finishes the sign-in that waits for it.
+  handleLink(link) {
+    let url
+    try {
+      url = new URL(String(link))
+    } catch {
+      return false
+    }
+    if (url.protocol !== 'orbit:' || url.host !== 'auth' || url.pathname !== '/callback' || !this.waitingLink) return false
+    const waiting = this.waitingLink
+    if (url.searchParams.get('state') !== waiting.state || !url.searchParams.get('code')) return false
+    this.waitingLink = null
+    waiting.resolve(url.searchParams.get('code'))
+    return true
+  }
+
+  // Opens the service in the system browser and waits for it to come back: to the orbit:// link when the system sends
+  // those to this app, otherwise to a one-time loopback address (RFC 0005).
   browserFlow(params, timeoutMs = 5 * 60 * 1000) {
+    if (this.useLink()) return this.linkFlow(params, timeoutMs)
     return new Promise((resolve, reject) => {
       const verifier = crypto.randomBytes(32).toString('base64url')
       const state = crypto.randomBytes(16).toString('base64url')
@@ -136,6 +156,22 @@ class AccountClient {
         server.close()
         reject(new Error('The sign-in took too long. Try again.'))
       }, timeoutMs)
+    })
+  }
+
+  linkFlow(params, timeoutMs) {
+    const verifier = crypto.randomBytes(32).toString('base64url')
+    const state = crypto.randomBytes(16).toString('base64url')
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        if (this.waitingLink?.state === state) this.waitingLink = null
+        reject(new Error('The sign-in took too long. Try again.'))
+      }, timeoutMs)
+      this.waitingLink = { state, resolve: (code) => { clearTimeout(timer); resolve({ code, verifier }) } }
+      const query = new URLSearchParams({ ...params, redirect_uri: 'orbit://auth/callback', code_challenge: s256(verifier), state })
+      const url = `${this.server()}/auth/start?${query}`
+      this.onEvent({ type: 'browser', url })
+      Promise.resolve(this.openExternal(url)).catch(() => {})
     })
   }
 
@@ -206,6 +242,7 @@ function register({ ipcMain, settings, keychain, send, features }) {
     settings,
     keychain,
     openExternal: (url) => require('electron').shell.openExternal(url),
+    useLink: () => require('electron').app.isDefaultProtocolClient('orbit'),
     onEvent: (event) => {
       send('account:event', event)
       if (event.type === 'signed-in' || event.type === 'signed-out') features.emit('account', event.type)

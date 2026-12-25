@@ -60,7 +60,9 @@ listed and revoked; an account can be deleted with all its data.
   or crash reports are collected at all; the host socket and data folders readable only by the person; a sandboxed page
   with a fixed list of calls.
 - *Built (25 December 2026), the service (RFCs 0005, 0009):* sign-in in the system browser with PKCE and a loopback
-  return address; device tokens in the keychain and only as hashes on the server; devices listed and revocable; account
+  return address (or the `orbit://` link of an installed build, still bound to the PKCE verifier); passkeys stored as
+  public keys only, bound to the server's address, with replayed or copied answers refused; the server's pages carry no
+  script except the passkey page, which loads only its own file; device tokens in the keychain and only as hashes on the server; devices listed and revocable; account
   deletion removes everything; sync end-to-end encrypted with a key the server never has (recovery key, scrypt-stretched
   pairing codes); secrets never sync and command output does not either; live sessions end-to-end encrypted with
   pinned device keys, approval on the machine with fingerprints, replay protection, private tabs never shared, and no

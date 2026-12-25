@@ -13,6 +13,7 @@ const path = require('node:path')
 const { WebSocketServer } = require('ws')
 const { Store, hash } = require('./db.cjs')
 const providers = require('./providers.cjs')
+const passkeys = require('./passkeys.cjs')
 const orbitAi = require('./ai.cjs')
 
 const MINUTE = 60 * 1000
@@ -30,6 +31,50 @@ function userCode() {
 }
 
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+
+// The passkey page's script: asks the browser for a passkey and sends the answer back (RFC 0005).
+const PASSKEY_SCRIPT = `'use strict'
+const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '')
+const bytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0))
+const box = document.getElementById('passkey')
+const post = async (path, body) => {
+  const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+  const out = await r.json()
+  if (!r.ok) throw new Error(out.error || 'Something went wrong.')
+  return out
+}
+async function go(mode) {
+  const message = document.getElementById('message')
+  message.textContent = ''
+  try {
+    if (!window.PublicKeyCredential) throw new Error('This browser does not support passkeys.')
+    const state = box.dataset.state
+    // passkeys made in this browser are named when signing in, for browsers that cannot list them on their own
+    const known = JSON.parse(localStorage.getItem('orbit.passkeys') || '[]')
+    const options = await post('/auth/passkey/options', { state, mode, name: document.getElementById('name').value, known })
+    if (options.allowCredentials) options.allowCredentials = options.allowCredentials.map((c) => ({ ...c, id: bytes(c.id) }))
+    options.challenge = bytes(options.challenge)
+    let credential
+    if (mode === 'create') {
+      options.user.id = bytes(options.user.id)
+      credential = await navigator.credentials.create({ publicKey: options })
+    } else {
+      credential = await navigator.credentials.get({ publicKey: options })
+    }
+    const r = credential.response
+    const answer = { id: credential.id, rawId: b64u(credential.rawId), type: credential.type, response: { clientDataJSON: b64u(r.clientDataJSON) } }
+    if (mode === 'create') answer.response.attestationObject = b64u(r.attestationObject)
+    else Object.assign(answer.response, { authenticatorData: b64u(r.authenticatorData), signature: b64u(r.signature), userHandle: r.userHandle ? b64u(r.userHandle) : null })
+    const done = await post('/auth/passkey/verify', { state, mode, credential: answer })
+    if (mode === 'create') localStorage.setItem('orbit.passkeys', JSON.stringify([...new Set([answer.rawId, ...known])].slice(0, 10)))
+    location.href = done.next
+  } catch (error) {
+    message.textContent = error.name === 'NotAllowedError' ? 'Cancelled or timed out. Try again.' : error.message
+  }
+}
+document.getElementById('create').addEventListener('click', () => go('create'))
+document.getElementById('signin')?.addEventListener('click', () => go('get'))
+`
 
 function page(title, body) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -75,9 +120,23 @@ class OrbitServer {
     res.end(JSON.stringify(body))
   }
 
-  html(res, status, body) {
-    res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'" })
+  html(res, status, body, { script = false } = {}) {
+    // pages carry no script, except the passkey page, which loads only its own file from this server
+    const csp = `default-src 'none'; style-src 'unsafe-inline'; form-action 'self'${script ? "; script-src 'self'; connect-src 'self'" : ''}`
+    res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': csp })
     res.end(body)
+  }
+
+  // Passkeys need a name, not an IP address, and a secure page: https, or localhost while developing (RFC 0005).
+  passkeysOffered() {
+    if (process.env.ORBIT_PASSKEYS === '0' || !this.publicUrl) return false
+    const u = new URL(this.publicUrl)
+    if (/^[\d.]+$/.test(u.hostname) || u.hostname.startsWith('[')) return false
+    return u.protocol === 'https:' || u.hostname === 'localhost'
+  }
+
+  offeredProviders() {
+    return [...providers.configured(), ...(this.passkeysOffered() ? [{ id: 'passkey', name: 'Passkey' }] : [])]
   }
 
   redirect(res, url) {
@@ -126,6 +185,8 @@ class OrbitServer {
       return false
     }
     if (url.protocol === 'http:' && (url.hostname === '127.0.0.1' || url.hostname === '[::1]' || url.hostname === 'localhost')) return true
+    // the installed app's own link (RFC 0005); another program could claim it too, so the code still needs the app's PKCE verifier
+    if (url.href === 'orbit://auth/callback') return true
     return url.origin === new URL(this.publicUrl).origin && url.pathname.startsWith('/web/')
   }
 
@@ -137,12 +198,18 @@ class OrbitServer {
     const method = req.method
 
     if (method === 'GET' && p === '/health') return this.json(res, 200, { ok: true })
-    if (method === 'GET' && p === '/auth/providers') return this.json(res, 200, providers.configured())
+    if (method === 'GET' && p === '/auth/providers') return this.json(res, 200, this.offeredProviders())
+    if (method === 'GET' && p === '/auth/signed-in') return this.html(res, 200, page('Signed in', '<p>You are signed in. Go back to the terminal; it continues on its own.</p>'))
+    if (method === 'GET' && p === '/auth/passkey.js') {
+      res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' })
+      return res.end(PASSKEY_SCRIPT)
+    }
+    if (method === 'POST' && (p === '/auth/passkey/options' || p === '/auth/passkey/verify')) return this.passkeyStep(req, res, p.endsWith('options'))
 
     // sign-in, started by the app in the system browser
     if (method === 'GET' && p === '/auth/start') {
       const provider = q.get('provider')
-      if (!providers.isConfigured(provider)) throw new Error('This sign-in provider is not available on this server.')
+      if (!this.offeredProviders().some((x) => x.id === provider)) throw new Error('This sign-in provider is not available on this server.')
       const data = { provider, appState: q.get('state') || '', challenge: q.get('code_challenge'), redirectUri: q.get('redirect_uri') }
       const deviceCode = q.get('device_code')
       if (deviceCode) {
@@ -161,11 +228,19 @@ class OrbitServer {
       const state = random()
       data.verifier = random()
       this.store.putPending(state, 'signin', data, 15 * MINUTE)
+      if (provider === 'passkey') {
+        const linking = Boolean(data.linkTo)
+        return this.html(res, 200, page(linking ? 'Add a passkey' : 'Sign in with a passkey', `<div data-state="${escapeHtml(state)}" id="passkey">
+${linking ? '' : '<p><button id="signin">Sign in with a passkey</button></p><p class="note">New to Orbit? Make an account that signs in with a passkey: no password.</p>'}
+<p><input id="name" placeholder="${linking ? 'A name for this passkey (optional)' : 'Your name'}" style="text-transform:none;letter-spacing:0"></p>
+<p><button id="create">${linking ? 'Add a passkey' : 'Create an account with a passkey'}</button></p>
+<p id="message" role="alert"></p></div><script src="/auth/passkey.js"></script>`), { script: true })
+      }
       if (provider === 'dev') {
         return this.html(res, 200, page('Development sign-in', `<p class="note">For development only. Anyone can sign in as any name.</p>
 <form method="post" action="/auth/dev"><input type="hidden" name="state" value="${escapeHtml(state)}"><p><input name="name" placeholder="Your name" required style="text-transform:none;letter-spacing:0"></p><button>Sign in</button></form>`))
       }
-      return this.redirect(res, providers.authorizeUrl(provider, { state, redirectUri: `${this.publicUrl}/auth/callback/${provider}`, challenge: s256(data.verifier) }))
+      return this.redirect(res, await providers.authorizeUrl(provider, { state, redirectUri: `${this.publicUrl}/auth/callback/${provider}`, challenge: s256(data.verifier) }))
     }
 
     if (method === 'POST' && p === '/auth/dev') {
@@ -179,11 +254,13 @@ class OrbitServer {
     }
 
     const callback = /^\/auth\/callback\/([a-z]+)$/.exec(p)
-    if (method === 'GET' && callback) {
-      const pending = this.store.takePending(q.get('state') || '', 'signin')
+    // most providers come back with a GET; Apple posts a form (response_mode=form_post)
+    if ((method === 'GET' || (method === 'POST' && providers.DEFINITIONS[callback?.[1]]?.formPost)) && callback) {
+      const back = method === 'POST' ? await this.body(req) : Object.fromEntries(q)
+      const pending = this.store.takePending(String(back.state || ''), 'signin')
       if (!pending || pending.provider !== callback[1]) throw new Error('The sign-in has expired. Start again.')
-      if (q.get('error')) return this.html(res, 400, page('Sign-in cancelled', '<p>You can close this page and try again from the terminal.</p>'))
-      const identity = await providers.finish(callback[1], { code: q.get('code'), redirectUri: `${this.publicUrl}/auth/callback/${callback[1]}`, verifier: pending.verifier })
+      if (back.error) return this.html(res, 400, page('Sign-in cancelled', '<p>You can close this page and try again from the terminal.</p>'))
+      const identity = await providers.finish(callback[1], { code: String(back.code || ''), redirectUri: `${this.publicUrl}/auth/callback/${callback[1]}`, verifier: pending.verifier, extra: { user: back.user } })
       return this.complete(res, pending, identity)
     }
 
@@ -323,19 +400,76 @@ ${list.map((x) => `<button name="provider" value="${escapeHtml(x.id)}">${escapeH
   }
 
   complete(res, pending, identity) {
-    const accountId = this.store.signInIdentity(identity, pending.linkTo || null)
+    return this.redirect(res, this.finishSignIn(pending, identity))
+  }
+
+  // Records who signed in and returns where the browser goes next: back to the app with a one-time code, or a page
+  // that says the terminal using a device code can go on.
+  finishSignIn(pending, identity, accountId = this.store.signInIdentity(identity, pending.linkTo || null)) {
     if (pending.deviceCode) {
       const device = this.store.getPending(pending.deviceCode, 'devicecode')
       if (!device) throw new Error('This code has expired. Start again in the terminal.')
       this.store.updatePending(pending.deviceCode, 'devicecode', { ...device, accountId })
-      return this.html(res, 200, page('Signed in', '<p>You are signed in. Go back to the terminal; it continues on its own.</p>'))
+      return `${this.publicUrl}/auth/signed-in`
     }
     const code = random()
     this.store.putPending(code, 'code', { accountId, challenge: pending.challenge, link: Boolean(pending.linkTo) }, 5 * MINUTE)
     const back = new URL(pending.redirectUri)
     back.searchParams.set('code', code)
     back.searchParams.set('state', pending.appState)
-    return this.redirect(res, back.toString())
+    return back.toString()
+  }
+
+  // The two steps of a passkey sign-in, called by the passkey page (RFC 0005): options (a fresh challenge) and verify.
+  async passkeyStep(req, res, options) {
+    const input = await this.body(req)
+    const state = String(input.state || '')
+    const pending = this.store.getPending(state, 'signin')
+    if (!pending || pending.provider !== 'passkey') throw new Error('The sign-in has expired. Start again from the app.')
+    const mode = input.mode === 'create' ? 'create' : 'get'
+    if (mode === 'get' && pending.linkTo) throw new Error('Add a passkey to link one.')
+    const site = new URL(this.publicUrl)
+    if (options) {
+      const challenge = random()
+      const name = String(input.name || '').trim().slice(0, 60)
+      if (mode === 'create' && !pending.linkTo && !name) throw new Error('Enter your name.')
+      const userId = pending.linkTo ? Buffer.from(pending.linkTo).toString('base64url') : crypto.randomBytes(16).toString('base64url')
+      this.store.updatePending(state, 'signin', { ...pending, passkey: { challenge, mode, name, userId } })
+      if (mode === 'get') {
+        // credential ids are not secret; the page sends the ones it made so browsers without a passkey list still work
+        const known = Array.isArray(input.known) ? input.known.filter((id) => typeof id === 'string' && /^[A-Za-z0-9_-]{16,1400}$/.test(id)).slice(0, 10) : []
+        return this.json(res, 200, { challenge, rpId: site.hostname, userVerification: 'preferred', timeout: 120000, ...(known.length ? { allowCredentials: known.map((id) => ({ type: 'public-key', id })) } : {}) })
+      }
+      return this.json(res, 200, {
+        challenge,
+        rp: { id: site.hostname, name: 'Orbit' },
+        user: { id: userId, name: name || 'Orbit account', displayName: name || 'Orbit account' },
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -8 }, { type: 'public-key', alg: -257 }],
+        authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
+        attestation: 'none',
+        timeout: 120000,
+      })
+    }
+    const step = pending.passkey
+    if (!step || step.mode !== mode) throw new Error('Start the passkey step again.')
+    this.store.takePending(state, 'signin') // one try per challenge
+    const expect = { challenge: step.challenge, origin: site.origin, rpId: site.hostname }
+    let identity
+    let accountId
+    if (mode === 'create') {
+      const created = passkeys.verifyRegistration(input.credential, expect)
+      if (this.store.passkey(created.credentialId)) throw new Error('This passkey is already in use.')
+      identity = { provider: 'passkey', subject: created.credentialId, name: step.name || null, email: null }
+      accountId = this.store.signInIdentity(identity, pending.linkTo || null)
+      this.store.addPasskey(accountId, created)
+    } else {
+      const stored = this.store.passkey(String(input.credential?.rawId || input.credential?.id || ''))
+      if (!stored) throw new Error('This passkey is not known here. Create an account with it, or sign in another way.')
+      this.store.passkeyUsed(stored.credentialId, passkeys.verifyAssertion(input.credential, stored, expect))
+      identity = { provider: 'passkey', subject: stored.credentialId }
+      accountId = stored.accountId
+    }
+    return this.json(res, 200, { next: this.finishSignIn(pending, identity, accountId) })
   }
 
   static(res, file) {
