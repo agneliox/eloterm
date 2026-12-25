@@ -39,7 +39,7 @@ screenshot. All passed on 25 December 2026. See [development/guide.md](developme
 - Anthropic, OpenAI and Gemini with real keys (no keys on the development machine; tested against local fakes of their
   APIs). MCP servers over HTTP.
 - Sign-in through a real GitHub, Google, Microsoft or GitLab: no Orbit OAuth apps are registered yet.
-- The Orbit server in production behind HTTPS ([running it](operations/server.md)); the web client on a real phone (checked at phone size in Chromium only).
+- The Orbit server in production; a test server runs at `https://orbit.nkuvu.com` behind HTTPS with passkey sign-in, and the relay accepts WebSocket connections there, but no live session between two real devices has been tried through it yet ([running it](operations/server.md)); the web client on a real phone (checked at phone size in Chromium only).
 
 ## Gaps
 

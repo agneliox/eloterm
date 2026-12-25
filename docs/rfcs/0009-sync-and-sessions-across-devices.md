@@ -79,7 +79,10 @@ A running shell lives on one machine. "Continue on another device" means reachin
   named `<machine>: <tab>`; typing takes control by itself, and closing the tab only stops viewing (the session keeps
   running there). **Disconnect** closes them all. The other machine's key is pinned after the first welcome; a changed
   key stops the connection.
-- **Self-hosting**: [Self-hosting the Orbit service](../operations/self-hosting.md) for teams that run their own server.
+- **Self-hosting**: [Self-hosting the Orbit service](../operations/self-hosting.md) for teams that run their own server,
+  also as a container (`deploy/server/`).
+- *Built (25 December 2026):* a test server at `https://orbit.nkuvu.com` with passkey sign-in; the relay accepts
+  WebSocket connections through its HTTPS proxy ([running it](../operations/server.md)).
 
 *Not yet:* cloud workspaces (only if wanted, see open questions); phone apps.
 

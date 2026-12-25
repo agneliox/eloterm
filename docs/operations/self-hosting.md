@@ -2,18 +2,19 @@
 
 A team or company can run its own Orbit server instead of using a shared one. The desktop app, the web client, sync and
 live sessions work the same way. The server only ever holds ciphertext for synced data and live sessions
-([RFC 0009](../rfcs/0009-sync-and-sessions.md), [RFC 0010](../rfcs/0010-security-and-privacy.md)). Even so, run it like
+([RFC 0009](../rfcs/0009-sync-and-sessions-across-devices.md), [RFC 0010](../rfcs/0010-security-and-privacy.md)). Even so, run it like
 any service that holds accounts.
 
 This guide covers setting it up end to end. [Running the Orbit server](server.md) lists every setting.
 
 ## What you need
 
-- A Linux server with Node.js 24 or newer.
+- A Linux server with Node.js 24 or newer, or Docker (see [Run it in a container](#run-it-in-a-container)).
 - A domain name, for example `orbit.example.com`, pointing at the server.
 - An HTTPS reverse proxy. The examples use Caddy, which gets certificates by itself.
-- At least one sign-in provider registered for your domain: GitHub, Google, Microsoft or GitLab. See
-  [sign-in providers](../integrations/sign-in-providers.md).
+- A way to sign in. Passkeys work with nothing registered, as soon as the server has an HTTPS address with a host name.
+  For GitHub, Google, Microsoft, GitLab, Apple or a company OpenID Connect provider, register an app for your domain:
+  see [sign-in providers](../integrations/sign-in-providers.md).
 
 ## 1. Install
 
@@ -106,6 +107,33 @@ in a launcher script you hand out). People reach the web client at `https://orbi
 
 Sync keys never reach the server: each person turns sync on and keeps their own recovery key. If a person loses every
 device and the recovery key, the server cannot get their data back.
+
+## Run it in a container
+
+`deploy/server/` holds a Dockerfile (Node.js 24, the server, its one dependency `ws`, and the web client) and a Compose
+file that listens on `127.0.0.1:8787` only, with the database in a volume. Build the web client first, because the image
+copies `dist/`:
+
+```bash
+npm run build
+```
+
+Write the settings next to the Compose file:
+
+```bash
+cp deploy/server/env.example deploy/server/.env
+```
+
+Set at least `ORBIT_SERVER_URL` in it, then start the server:
+
+```bash
+docker compose -f deploy/server/compose.yml up -d --build
+```
+
+Put the HTTPS proxy from step 4 in front. If your proxy runs in Docker too, join the server to the proxy's network
+instead of publishing a port (a `compose.override.yml` next to `compose.yml` is loaded by itself), and point the proxy at
+`orbit:8787`. The health check (`/health`) is built into the image. To upgrade, run the same `up -d --build` again with
+the new code; the database stays in the `orbitdata` volume.
 
 ## Backups and upgrades
 

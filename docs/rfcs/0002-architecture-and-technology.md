@@ -84,7 +84,8 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
 - Interface entry (`index.html`, `src/main.tsx`); bridge types (`src/types.ts`).
 - Tests: `tests/unit.test.cjs` (plain Node) and `tests/host.test.cjs` (real bash on a pseudo-terminal, run with
   Electron's Node: `npm run test:host`).
-- Orbit server (`server/index.cjs`, `server/db.cjs`, `server/providers.cjs`); web client (`web.html`, `src/web/`).
+- Orbit server (`server/index.cjs`, `server/db.cjs`, `server/providers.cjs`); web client (`web.html`, `src/web/`);
+  its container (`deploy/server/`).
 - Build settings (`vite.config.ts`, `tsconfig*.json`, `.oxlintrc.json`, `package.json` `build` section).
 
 ## 4. Decisions

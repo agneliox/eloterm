@@ -61,6 +61,19 @@ orbit.example.com {
 }
 ```
 
+## Orbit's test server
+
+A test server runs at `https://orbit.nkuvu.com` (since 25 December 2026), for trying the relay and sync between real
+devices. Sign-in is by passkey only; no OAuth app is registered and the development sign-in is off.
+
+- It runs in the container from `deploy/server/` (Compose project `orbit`, folder `~/orbit-server`) on a VM shared
+  with another service, whose Caddy also serves this address.
+- That Caddy runs a small wrapper config, `orbit/Caddyfile` in the other service's deploy folder: it imports the
+  service's own Caddyfile and adds the Orbit site. `docker-compose.override.yml` there mounts it. Deleting both and
+  recreating that Caddy container removes Orbit's site; the other service's own files are untouched.
+- To update: build the web client, copy `server/`, `dist/` and `deploy/server/` into `~/orbit-server`, then run
+  `sudo docker compose -p orbit up -d --build` in `~/orbit-server/deploy/server`.
+
 ## What is stored
 
 Accounts (name, email from the provider), linked providers (provider and its user id), passkeys (public key and signature counter only), devices (name, times, a SHA-256
