@@ -58,7 +58,8 @@ Linux packages (AppImage and deb) in `release/`:
 npm run electron:build:linux
 ```
 
-The AppImage needs FUSE; without it, use the deb or the unpacked folder. A macOS dmg is built on a Mac and a Windows
+The app icon is `build/icon.svg`; after changing it, render `build/icon.png` (1024 px) from it again, for example with
+`rsvg-convert -w 1024 -h 1024 build/icon.svg -o build/icon.png`. The AppImage needs FUSE; without it, use the deb or the unpacked folder. A macOS dmg is built on a Mac and a Windows
 installer on Windows, because node-pty is compiled for the system it runs on:
 
 ```bash

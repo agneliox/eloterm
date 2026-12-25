@@ -95,7 +95,7 @@ All other keys go to the shell.
   `src/App.tsx`.
 - Terminal pane (`src/components/TerminalPane.tsx`): xterm.js, find, command marks, which keys go to the window.
 - Processes panel (`src/components/ProcessPanel.tsx`), status bar (`src/components/StatusBar.tsx`).
-- Session figures from `/proc` (`electron/lib/procstats.cjs`); sessions and scrollback (`electron/host/`).
+- Session figures from `/proc`, from `ps` on macOS and PowerShell on Windows (`electron/lib/procstats.cjs`, RFC 0002); sessions and scrollback (`electron/host/`).
 - Styles (`src/App.css`).
 
 ## 4. Decisions

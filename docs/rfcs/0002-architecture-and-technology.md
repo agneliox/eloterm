@@ -35,7 +35,8 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
   `~/Library/Application Support/Orbit Terminal` on macOS, and under `%APPDATA%` (settings) and `%LOCALAPPDATA%` (data)
   on Windows. `ORBIT_CONFIG_DIR`, `ORBIT_DATA_DIR` and `ORBIT_RUNTIME_DIR` override them. The default shell is `$SHELL`
   on Linux and macOS and PowerShell on Windows (`ORBIT_WINDOWS_SHELL` overrides it). The process panel reads `/proc` on
-  Linux and `ps` on macOS; on Windows it stays empty for now.
+  Linux, `ps` on macOS and PowerShell's process list on Windows; Windows has no process groups, so there the shell's
+  most recently started program, with everything under it, counts as the foreground.
 - **Terminal renderer**: xterm.js with the fit, search and web-links add-ons.
 - **Local database**: SQLite through Node's built-in `node:sqlite` (no second native module).
 - **Security rules for the window** (must hold in every phase):
@@ -49,7 +50,8 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
 - **Packaging**: `electron-builder`, app ID `com.orbit.terminal`, output in `release/`. Linux: AppImage and deb
   (`npm run electron:build:linux`), or an unpacked folder for quick checks (`npm run electron:build`). macOS: dmg
   (`npm run electron:build:mac`, built on a Mac). Windows: an NSIS installer for the current user
-  (`npm run electron:build:win`, built on Windows). Each package registers the `orbit://` link (RFC 0005). A build is
+  (`npm run electron:build:win`, built on Windows). Each package registers the `orbit://` link (RFC 0005) and carries the app icon
+  (`build/icon.svg`, the rail's brand mark; `build/icon.png` is rendered from it at 1024 px). A build is
   made on the system it is for, because node-pty is compiled for it.
 - **Checks**: TypeScript (`tsc -b`) and oxlint must pass before a change is done.
 
@@ -64,8 +66,9 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
   PowerShell as the Windows default shell, the keychain on macOS (`security`) and Windows (DPAPI, RFC 0010), process
   stats from `ps` on macOS, and electron-builder targets (AppImage, deb, dmg, NSIS). The Linux AppImage and deb are built
   and the unpacked package was run here: the host starts from inside the package and a shell runs.
-  *Not yet:* the macOS and Windows builds tried on those systems; the process panel on Windows; code signing and
-  notarisation; an application icon.
+  Also the process panel on Windows (PowerShell's process list, refreshed in the background) and the app icon.
+  *Not yet:* the macOS and Windows builds tried on those systems; code signing and notarisation (they need the
+  owner's Apple and Windows signing certificates).
 - *Built (25 December 2026):* the Orbit server (`server/`): account service, sync store and relay in one Node.js process
   with `node:http`, `ws` and `node:sqlite`; the web client as a second Vite entry (`web.html`) served by it
   ([running it](../operations/server.md)).
@@ -102,6 +105,7 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
 | An Orbit service on servers (25 December 2026) | Account service, end-to-end encrypted sync store and session relay (RFCs 0005, 0009). The first parts of the product not on the person's machine. |
 | Server stack: one Node.js process with `node:http`, `ws` and `node:sqlite` (25 December 2026) | Same language and database as the app, two dependencies, easy to self-host; answers the open question. Split into services only if load asks for it. |
 | Builds for macOS and Windows from the same code (25 December 2026) | System differences stay in a few small modules (folders, host socket or pipe, keychain, process stats, default shell), each with tests that run on Linux. Windows uses a named pipe because it has no Unix sockets with file permissions. |
+| Windows process list in the background (25 December 2026) | Starting PowerShell takes a moment, so the host keeps the latest list and refreshes it between samples instead of waiting. The foreground is the shell's newest program, since Windows has no process groups. |
 | Keep the interface runnable in a browser (25 December 2026) | The web client shares the theme, terminal colours and styles; system access stays behind the preload bridge or the relay. |
 
 *Proposed (25 December 2026):*

@@ -187,3 +187,29 @@ test('keychain backends: secrets go through input, never the command line (RFC 0
   await win.remove('ai.anthropic')
   assert.equal(await win.get('ai.anthropic'), null)
 })
+
+test('Windows process list: parsing, the tree under the shell and its foreground program (RFC 0002)', () => {
+  const { parseWindowsProcesses, ProcSampler } = require('../electron/lib/procstats.cjs')
+  const list = [
+    { ProcessId: 10, ParentProcessId: 1, Name: 'powershell.exe', CommandLine: 'powershell.exe', WorkingSetSize: 50e6, KernelModeTime: 1e7, UserModeTime: 1e7, Started: 100 },
+    { ProcessId: 20, ParentProcessId: 10, Name: 'node.exe', CommandLine: 'node old.js', WorkingSetSize: 30e6, KernelModeTime: 0, UserModeTime: 5e6, Started: 200 },
+    { ProcessId: 30, ParentProcessId: 10, Name: 'claude.exe', CommandLine: 'claude', WorkingSetSize: 80e6, KernelModeTime: 0, UserModeTime: 1e6, Started: 300 },
+    { ProcessId: 31, ParentProcessId: 30, Name: 'git.exe', CommandLine: null, WorkingSetSize: 1e6, Started: 310 },
+    { ProcessId: 99, ParentProcessId: 1, Name: 'other.exe', Started: 50 },
+  ]
+  const stats = parseWindowsProcesses(JSON.stringify(list))
+  assert.equal(stats.size, 5)
+  assert.equal(stats.get(10).comm, 'powershell')
+  assert.equal(stats.get(10).ticks, 200)
+  assert.equal(stats.get(31).command, 'git.exe')
+  assert.equal(parseWindowsProcesses(JSON.stringify(list[0])).size, 1)
+  assert.equal(parseWindowsProcesses('not json').size, 0)
+
+  const sampler = new ProcSampler()
+  for (let i = 0; i < 2; i++) {
+    const result = sampler.sample(10, stats)
+    assert.deepEqual(result.processes.map((p) => p.pid).sort(), [10, 20, 30, 31])
+    assert.deepEqual(result.processes.filter((p) => p.foreground).map((p) => p.pid).sort(), [30, 31])
+    assert.equal(result.foreground.name, 'claude')
+  }
+})
