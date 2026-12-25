@@ -63,6 +63,7 @@ export default function App() {
   const [ready, setReady] = useState(false)
   const [hostDown, setHostDown] = useState(false)
   const [agentsWaiting, setAgentsWaiting] = useState<string[]>([])
+  const [renaming, setRenaming] = useState<string | null>(null)
   const handles = useRef(new Map<string, PaneHandle>())
   // Sessions this window is creating: their tab is added by the code that created them.
   const creating = useRef(new Set<string>())
@@ -132,6 +133,16 @@ export default function App() {
       setFocusedPane(first.panes[0])
     }
   }, [createSession])
+
+  // Renames a tab and its sessions, so the name also shows on other devices and in history (RFC 0003).
+  const renameTab = useCallback((tabId: string, title: string) => {
+    setRenaming(null)
+    const target = tabsRef.current.find((t) => t.id === tabId)
+    const clean = title.trim().slice(0, 80)
+    if (!target || !clean || clean === target.title) return
+    setTabs((all) => all.map((t) => (t.id === tabId ? { ...t, title: clean } : t)))
+    target.panes.forEach((id, index) => bridge?.host.request({ t: 'rename', id, name: index ? `${clean} (split)` : clean }).catch(() => {}))
+  }, [bridge])
 
   const closePane = useCallback((sessionId: string) => {
     bridge?.host.request({ t: 'kill', id: sessionId }).catch(() => {})
@@ -303,6 +314,7 @@ export default function App() {
       case 'history': setShowHistory(true); break
       case 'settings': setShowSettings(true); break
       case 'workspaces': setShowWorkspaces(true); break
+      case 'rename-tab': if (tab) setRenaming(tab.id); break
       case 'toggle-panel': setPanel((p) => (p ? null : 'processes')); break
       case 'assistant': setPanel('assistant'); break
       case 'changes': setPanel('changes'); break
@@ -393,9 +405,28 @@ export default function App() {
                 aria-selected={t.id === activeTab}
                 className={t.id === activeTab ? 'tab active' : 'tab'}
                 onClick={() => { setActiveTab(t.id); setFocusedPane(t.panes[0]) }}
+                onDoubleClick={() => setRenaming(t.id)}
+                title="Double-click to rename"
               >
                 {t.private ? <Lock size={12} className="tab-icon" /> : <span className={t.panes.some((p) => sessions[p]?.running) ? 'tab-dot busy' : 'tab-dot'} />}
-                <span className="tab-title">{t.title}</span>
+                {renaming === t.id ? (
+                  <input
+                    className="tab-rename"
+                    autoFocus
+                    defaultValue={t.title}
+                    aria-label="Tab name"
+                    onFocus={(e) => e.target.select()}
+                    onClick={(e) => e.stopPropagation()}
+                    onKeyDown={(e) => {
+                      e.stopPropagation()
+                      if (e.key === 'Enter') renameTab(t.id, e.currentTarget.value)
+                      if (e.key === 'Escape') setRenaming(null)
+                    }}
+                    onBlur={(e) => renameTab(t.id, e.target.value)}
+                  />
+                ) : (
+                  <span className="tab-title">{t.title}</span>
+                )}
                 {t.panes.some((p) => aiTools[p]) && <Bot size={12} className="tab-icon" />}
                 <X size={13} className="tab-close" aria-label={`Close ${t.title}`} onClick={(event) => { event.stopPropagation(); closeTab(t.id) }} />
               </button>

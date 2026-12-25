@@ -3,7 +3,7 @@
 - **Status**: Accepted; built with real shells (25 December 2026)
 - **Module**: Terminal workspace (tabs, panes, process panel, status bar, shortcuts)
 - **Needs**: RFC 0002 (the Orbit host and its pseudo-terminals)
-- **Updated**: 25 December 2026 (saved workspaces)
+- **Updated**: 25 December 2026 (renaming tabs)
 
 ## 1. Summary
 
@@ -18,7 +18,7 @@ come back after the window closes and reopens.
 | Part | What it does |
 | --- | --- |
 | Side rail | Brand mark; **Processes**, **Search history**, **Changes**, **Assistant** switch the side panel or open a dialog; **Account and sync** and **Settings** at the bottom. |
-| Tabs | One tab per terminal. **New terminal** (+) opens a shell in the focused pane's folder. A dot shows a running command; a lock marks a private tab; a robot marks a tab running an AI tool (RFC 0008). × closes the tab and ends its shells. |
+| Tabs | One tab per terminal. **New terminal** (+) opens a shell in the focused pane's folder. A dot shows a running command; a lock marks a private tab; a robot marks a tab running an AI tool (RFC 0008). Double-click the title (or File → **Rename Terminal…**) to rename it: Enter keeps the name, Esc cancels. × closes the tab and ends its shells. |
 | Top actions | **Split terminal**, **Toggle theme**, **Toggle side panel**. |
 | Panes | Each pane is its own shell, with a title, **Find** (Ctrl+Shift+F) and, for a second pane, ×. **Split terminal** opens a second shell in the same folder, side by side. |
 | Side panel | **Processes** (below), **Changes** (RFC 0007), **Assistant** (RFC 0008) or **Account and sync** (RFC 0005, RFC 0009). |
@@ -64,10 +64,12 @@ All other keys go to the shell.
 - *Built (25 December 2026):* everything above with real shells: tabs and splits with their own sessions, private tabs,
   the processes panel from `/proc`, the status bar, find, shortcuts and menus, saved layout and reattach after the window
   closes, command marks (RFC 0006). Checked with `npm run test:host` and the smoke check (screenshots of the real
-  window). *Not yet:* SSH sessions in the tab model; renaming a tab; dragging tabs.
+  window). *Not yet:* SSH sessions in the tab model; dragging tabs.
 - *Built (25 December 2026):* saved workspaces: the Workspaces dialog, saving and opening, and sync (RFC 0009). Checked
   with `tests/unit.test.cjs`, `tests/service.unit.test.cjs` and in the real window (Ctrl+Shift+O, **Open** started each
   terminal in its saved folder).
+- *Built (25 December 2026):* renaming a tab by double-clicking its title; the host session takes the name too, so it
+  shows in history, on other devices and to outside agents. Checked in the real window.
 
 **Where the code lives**
 
@@ -90,6 +92,7 @@ All other keys go to the shell.
 | Session restoration through the host (25 December 2026) | Answers the open question: sessions keep running in the host (RFC 0002) and the layout is saved in settings, so reopening reattaches. |
 | One side panel switched from the rail (25 December 2026) | Answers the open question: Processes, Changes, Assistant and Account share the right panel. |
 | Saved workspaces are named layouts, kept apart from the current layout (25 December 2026) | The current layout belongs to this machine and reattaches to running sessions; a saved workspace is a recipe (titles and folders) that starts new shells anywhere, so it can sync. Opening adds tabs rather than replacing the open ones, so nothing running is closed. |
+| Renaming by double-click (25 December 2026) | Answers the open question: double-click the title, or File → Rename Terminal…; names do not follow the running command, so a name the person chose stays. |
 | The status bar shows the folder instead of the cursor position (25 December 2026) | A line and column mean nothing in a shell; the folder does. |
 
 ## 5. Open questions
@@ -97,4 +100,3 @@ All other keys go to the shell.
 | Topic | Proposal on the table |
 |---|---|
 | SSH sessions in the tab model | How an SSH session appears among the tabs: not proposed yet. |
-| Renaming tabs | Double-click the title; or follow the running command's name automatically. |

@@ -143,6 +143,18 @@
   text-overflow: ellipsis;
 }
 
+.tab-rename {
+  min-width: 0;
+  flex: 1;
+  padding: 2px 4px;
+  color: var(--text);
+  font: inherit;
+  background: var(--surface-2);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  outline: none;
+}
+
 .tab-dot {
   width: 7px;
   height: 7px;

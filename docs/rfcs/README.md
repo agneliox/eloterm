@@ -39,7 +39,7 @@ built) · **Future** (waits for something outside our control).
 | Topic | Where |
 | --- | --- |
 | The product name: "Orbit Terminal" or "Terminal Studio" | [0001](0001-product-vision-and-scope.md) |
-| SSH sessions in the tab model; renaming tabs | [0003](0003-terminal-workspace.md) |
+| SSH sessions in the tab model | [0003](0003-terminal-workspace.md) |
 | Business model: what is free and what is paid | [0001](0001-product-vision-and-scope.md), [0009](0009-sync-and-sessions-across-devices.md) |
 | Email sign-in or passkeys; company sign-in | [0005](0005-accounts-and-sign-in.md) |
 | Outside security review before the service opens | [0010](0010-security-and-privacy.md) |

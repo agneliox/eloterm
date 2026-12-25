@@ -140,6 +140,7 @@ function buildMenu() {
         { label: 'New Private Terminal', accelerator: 'Ctrl+Shift+P', click: run('new-private-tab') },
         { label: 'Split Terminal', accelerator: 'Ctrl+Shift+D', click: run('split') },
         { label: 'Close Terminal', accelerator: 'Ctrl+Shift+W', click: run('close-tab') },
+        { label: 'Rename Terminal…', click: run('rename-tab') },
         { type: 'separator' },
         { label: 'Workspaces…', accelerator: 'Ctrl+Shift+O', click: run('workspaces') },
         { type: 'separator' },
