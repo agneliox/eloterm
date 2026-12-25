@@ -62,9 +62,11 @@ export type HostEvent =
 // Orbit as an MCP server for outside agents (RFC 0008).
 export type AgentsStatus = { enabled: boolean; approved: string[]; pending: string[]; connected: string[] }
 
+export type AiTask = 'command' | 'suggest' | 'explain' | 'fix' | 'ask' | 'commit' | 'agent'
+
 export type AiContextLevel = 'none' | 'line' | 'commands' | 'output'
 export type ApprovalMode = 'ask' | 'safe' | 'folder'
-export type ProviderId = 'anthropic' | 'openai' | 'google' | 'ollama'
+export type ProviderId = 'anthropic' | 'openai' | 'google' | 'ollama' | 'orbit'
 
 export type McpServerConfig = { name: string; command?: string; args?: string[]; url?: string; enabled: boolean; envKeys?: string[] }
 
@@ -86,6 +88,7 @@ export type Settings = {
     mcpServers: McpServerConfig[]
     allowedTools: string[]
     agentSandbox: boolean
+    taskModels: Partial<Record<AiTask, string>>
     aiToolsNotify: boolean
   }
   git: { codeHost: { github: { clientId: string }; gitlab: { clientId: string; baseUrl: string } } }
@@ -142,6 +145,20 @@ export type AiEvent =
   | { type: 'agent-error'; agentId: string; message: string }
 
 export type AgentStep = { kind: 'thought' | 'command' | 'result' | 'tool' | 'skipped'; text: string; exitCode?: number | null }
+
+// One past agent from the log, for replaying (RFC 0008).
+export type AgentRun = {
+  id: string
+  goal: string
+  cwd: string | null
+  startedAt: number
+  endedAt: number | null
+  status: 'done' | 'error' | 'unfinished'
+  mode: string | null
+  sandbox: boolean
+  summary?: string
+  steps: { at: number; kind: AgentStep['kind'] | 'asked' | 'decision'; text: string; exitCode?: number | null; reason?: string; decision?: string }[]
+}
 
 export type AccountStatus = {
   signedIn: boolean
@@ -221,6 +238,7 @@ export type OrbitBridge = {
     approve: (agentId: string, approvalId: string, decision: 'run' | 'skip' | 'always') => Promise<boolean>
     stopAgent: (agentId: string) => Promise<boolean>
     mcpStatus: () => Promise<{ name: string; connected: boolean; tools: string[]; error?: string }[]>
+    agentHistory: () => Promise<AgentRun[]>
     agents: (action: 'status' | 'configure' | 'approve' | 'deny' | 'revoke', value?: string | boolean) => Promise<AgentsStatus>
     mcpServerCommand: () => Promise<{ command: string; args: string[]; env: Record<string, string> }>
     skills: (cwd?: string) => Promise<{ name: string; description: string; path: string }[]>

@@ -67,6 +67,7 @@ contextBridge.exposeInMainWorld('orbit', {
     stopAgent: invoke('ai:agent-stop'),
     mcpStatus: invoke('ai:mcp-status'),
     agents: invoke('ai:agents'),
+    agentHistory: invoke('ai:agent-history'),
     mcpServerCommand: invoke('ai:mcp-server-command'),
     skills: invoke('ai:skills'),
     conversations: invoke('ai:conversations'),

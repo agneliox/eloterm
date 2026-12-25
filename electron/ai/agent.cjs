@@ -81,9 +81,10 @@ class Agent {
   async start() {
     await this.host.request({
       t: 'create',
-      options: { id: this.sessionId, cwd: this.cwd, name: `Agent: ${this.goal.slice(0, 32)}`, agent: true, integration: true },
+      // with the sandbox on, the agent's shell can write only in its folder and has no network (RFC 0008)
+      options: { id: this.sessionId, cwd: this.cwd, name: `Agent: ${this.goal.slice(0, 32)}`, agent: true, integration: true, sandbox: Boolean(this.settings.get().ai.agentSandbox) },
     })
-    log({ agentId: this.id, type: 'start', goal: this.goal, cwd: this.cwd, sessionId: this.sessionId, mode: this.settings.get().ai.approvalMode })
+    log({ agentId: this.id, type: 'start', goal: this.goal, cwd: this.cwd, sessionId: this.sessionId, mode: this.settings.get().ai.approvalMode, sandbox: Boolean(this.settings.get().ai.agentSandbox) })
     this.run().catch((error) => {
       const message = friendlyError(error)
       log({ agentId: this.id, type: 'error', message })
@@ -254,4 +255,37 @@ class Agent {
   }
 }
 
-module.exports = { Agent, BUILT_IN_TOOLS }
+// Past agents from the log, newest first, each with its steps and decisions in order, for replaying (RFC 0008).
+function readAgentLog(file = paths.agentLog(), limit = 30) {
+  let text = ''
+  try {
+    text = fs.readFileSync(file, 'utf8')
+  } catch {
+    return []
+  }
+  const runs = new Map()
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue
+    let entry
+    try {
+      entry = JSON.parse(line)
+    } catch {
+      continue // a line cut short by a crash
+    }
+    if (!entry.agentId) continue
+    let run = runs.get(entry.agentId)
+    if (!run) {
+      run = { id: entry.agentId, goal: '', cwd: null, startedAt: entry.at, endedAt: null, status: 'unfinished', mode: null, sandbox: false, steps: [] }
+      runs.set(entry.agentId, run)
+    }
+    if (entry.type === 'start') Object.assign(run, { goal: entry.goal, cwd: entry.cwd, startedAt: entry.at, mode: entry.mode, sandbox: Boolean(entry.sandbox) })
+    else if (entry.type === 'step') run.steps.push({ at: entry.at, kind: entry.kind, text: entry.text, exitCode: entry.exitCode })
+    else if (entry.type === 'approval-asked') run.steps.push({ at: entry.at, kind: 'asked', text: entry.detail, reason: entry.reason })
+    else if (entry.type === 'approval') run.steps.push({ at: entry.at, kind: 'decision', text: entry.detail, decision: entry.decision })
+    else if (entry.type === 'done') Object.assign(run, { status: 'done', endedAt: entry.at, summary: entry.summary })
+    else if (entry.type === 'error') Object.assign(run, { status: 'error', endedAt: entry.at, summary: entry.message })
+  }
+  return [...runs.values()].filter((r) => r.goal).sort((a, b) => b.startedAt - a.startedAt).slice(0, limit)
+}
+
+module.exports = { Agent, BUILT_IN_TOOLS, readAgentLog }

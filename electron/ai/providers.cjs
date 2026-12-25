@@ -11,6 +11,7 @@ const PROVIDERS = [
   { id: 'openai', name: 'OpenAI or compatible', needsKey: true },
   { id: 'google', name: 'Google (Gemini)', needsKey: true },
   { id: 'ollama', name: 'Ollama (local)', needsKey: false },
+  { id: 'orbit', name: 'Orbit AI (your Orbit account)', needsKey: false },
 ]
 
 // Claude models that accept server-side refusal fallbacks (the API re-runs a declined request on a fallback model).
@@ -80,8 +81,8 @@ async function httpError(response, provider) {
 // ---- Anthropic (Claude), official SDK ----
 
 class AnthropicConversation {
-  constructor({ key, model, system, tools }) {
-    this.client = new Anthropic({ apiKey: key, baseURL: anthropicUrl(), maxRetries: 2 })
+  constructor({ key, model, system, tools, baseURL = anthropicUrl() }) {
+    this.client = new Anthropic({ apiKey: key, baseURL, maxRetries: 2 })
     this.model = model
     this.system = system
     this.tools = (tools || []).map((t) => ({ name: t.name, description: t.description, input_schema: t.input_schema, eager_input_streaming: true }))
@@ -276,6 +277,10 @@ function createConversation({ provider, key, model, baseUrl, system, tools }) {
     case 'anthropic':
       if (!key) throw new Error('Add an Anthropic key in Settings, AI.')
       return new AnthropicConversation({ key, model, system, tools })
+    case 'orbit':
+      // Orbit AI speaks the Anthropic API through the Orbit server, with this device's token (RFC 0008)
+      if (!key) throw new Error('Sign in to your Orbit account (the Account panel) to use Orbit AI.')
+      return new AnthropicConversation({ key, model, system, tools, baseURL: `${baseUrl}/ai` })
     case 'openai':
       if (!key) throw new Error('Add an OpenAI key in Settings, AI.')
       return new OpenAiConversation({ key, model, system, tools, baseUrl, providerName: 'OpenAI' })
@@ -298,6 +303,13 @@ async function testProvider({ provider, key, baseUrl }) {
       const models = []
       for await (const model of client.models.list({ limit: 50 })) models.push(model.id)
       return { ok: true, message: `Connected. ${models.length} models available.`, models }
+    }
+    if (provider === 'orbit') {
+      if (!key) return { ok: false, message: 'Sign in to your Orbit account first.' }
+      const response = await fetch(`${baseUrl}/ai`, { headers: { authorization: `Bearer ${key}` } })
+      const body = await response.json().catch(() => ({}))
+      if (!response.ok) return { ok: false, message: body.error?.message || body.error || `The Orbit server answered ${response.status}.` }
+      return { ok: true, message: `Connected. ${Math.max(0, body.dailyRequests - body.usedToday)} of ${body.dailyRequests} requests left today.`, models: body.models }
     }
     if (provider === 'openai' || provider === 'ollama') {
       const response = await fetch(`${baseUrl.replace(/\/$/, '')}/models`, { headers: key ? { authorization: `Bearer ${key}` } : {} })

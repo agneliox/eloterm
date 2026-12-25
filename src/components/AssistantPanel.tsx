@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Bot, CornerDownLeft, Eye, Plus, Sparkles, Square, Wrench } from 'lucide-react'
 import { orbit } from '../bus'
+import { AgentHistory } from './AgentHistory'
 import type { AgentStep, AiContextLevel, AiEvent, CommandEntry, Settings, Tab } from '../types'
 
 type Props = {
@@ -154,10 +155,10 @@ export function AssistantPanel({ settings, tab, sessionId, cwd, lastFailure, see
     prepare({ mode: mode === 'command' ? 'command' : 'ask', text })
   }
 
-  const startAgent = async (goal: string) => {
+  const startAgent = async (goal: string, folder: string | null = cwd) => {
     setError(null)
     try {
-      const started = await bridge.ai.startAgent({ goal, cwd, sessionId, noAi })
+      const started = await bridge.ai.startAgent({ goal, cwd: folder, sessionId, noAi })
       setAgent({ id: started.agentId, goal, steps: [], approval: null, done: null, error: null })
     } catch (e) {
       setError((e as Error).message)
@@ -257,9 +258,10 @@ export function AssistantPanel({ settings, tab, sessionId, cwd, lastFailure, see
             ))}
             {mode === 'agent' && !agent && (
               <p className="panel-empty">
-                Describe a task. The agent works in a new tab; {ai.approvalMode === 'ask' ? 'every command waits for your approval' : ai.approvalMode === 'safe' ? 'read-only commands run, everything else asks' : 'commands inside the allowed folder run, destructive ones ask'}.
+                Describe a task. The agent works in a new tab; {ai.approvalMode === 'ask' ? 'every command waits for your approval' : ai.approvalMode === 'safe' ? 'read-only commands run, everything else asks' : 'commands inside the allowed folder run, destructive ones ask'}{ai.agentSandbox ? ', inside a sandbox' : ''}.
               </p>
             )}
+            {mode === 'agent' && !agent && <AgentHistory onRunAgain={(goal, folder) => startAgent(goal, folder)} />}
             {mode === 'agent' && agent && (
               <div className="agent-log">
                 <p className="agent-goal"><Bot size={14} /> {agent.goal}</p>
@@ -286,6 +288,7 @@ export function AssistantPanel({ settings, tab, sessionId, cwd, lastFailure, see
                 )}
                 {agent.done && <p className="agent-done">{agent.done}</p>}
                 {agent.error && <p className="panel-error">{agent.error}</p>}
+                {(agent.done || agent.error) && <button className="text-button" onClick={() => setAgent(null)}>Past agents</button>}
                 {!agent.done && !agent.error && (
                   <button className="text-button" onClick={() => bridge.ai.stopAgent(agent.id)}><Square size={12} /> Stop the agent</button>
                 )}

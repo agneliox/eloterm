@@ -835,6 +835,12 @@ textarea:focus-visible {
 .agent-step pre.failed { border-color: var(--danger); }
 .agent-step p { margin: 0; }
 .agent-tool { color: var(--muted); }
+.agent-thought { margin: 0; white-space: pre-wrap; }
+.agent-log { overflow-wrap: anywhere; }
+.agent-history { display: grid; gap: 4px; }
+.agent-run { display: grid; gap: 2px; padding: 7px 8px; color: var(--text); text-align: left; background: transparent; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; font: inherit; }
+.agent-run:hover { background: var(--accent-soft); }
+.agent-run-goal { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .agent-approval { display: grid; gap: 6px; padding: 10px; background: var(--surface-2); border: 1px solid var(--warning); border-radius: 8px; }
 .agent-approval code { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
 .agent-done { margin: 0; padding: 8px; background: var(--accent-soft); border-radius: 6px; white-space: pre-wrap; }

@@ -36,6 +36,10 @@ All settings come from the environment.
 | `ORBIT_<PROVIDER>_CLIENT_ID`, `ORBIT_<PROVIDER>_CLIENT_SECRET` | none | Turns on GITHUB, GOOGLE, MICROSOFT or GITLAB sign-in. See [sign-in providers](../integrations/sign-in-providers.md). |
 | `ORBIT_MICROSOFT_TENANT` | `common` | Microsoft tenant: `common`, `consumers`, `organizations` or a tenant id. |
 | `ORBIT_GITLAB_URL` | `https://gitlab.com` | A self-hosted GitLab. |
+| `ORBIT_AI_ANTHROPIC_KEY` | none | Turns on Orbit AI: signed-in devices use AI through this server with this Anthropic key (RFC 0008). |
+| `ORBIT_AI_MODELS` | `claude-opus-5-5,claude-sonnet-5-5,claude-haiku-5-5` | Models Orbit AI offers. |
+| `ORBIT_AI_DAILY_REQUESTS` | `300` | Orbit AI requests per account per day (UTC). |
+| `ORBIT_AI_UPSTREAM` | `https://api.anthropic.com` | Where Orbit AI requests go (a proxy or a test fake). |
 
 ## Production
 
@@ -57,5 +61,7 @@ orbit.example.com {
 ## What is stored
 
 Accounts (name, email from the provider), linked providers (provider and its user id), devices (name, times, a SHA-256
-hash of the token), short-lived sign-in and pairing records, and sync items as ciphertext with a version number.
+hash of the token), short-lived sign-in and pairing records, sync items as ciphertext with a version number, and with
+Orbit AI on, a count of AI requests per account per day (kept a week). Orbit AI questions and answers pass through and
+are never stored or logged.
 Deleting an account deletes all of it.

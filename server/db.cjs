@@ -31,6 +31,9 @@ class Store {
         device_id TEXT, PRIMARY KEY (account_id, kind, id));
       CREATE INDEX IF NOT EXISTS sync_version ON sync_items (account_id, version);
       CREATE TABLE IF NOT EXISTS sync_meta (account_id TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, version INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS ai_usage (
+        account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, day TEXT NOT NULL, requests INTEGER NOT NULL,
+        PRIMARY KEY (account_id, day));
     `)
   }
 
@@ -89,6 +92,16 @@ class Store {
     if (!has) throw new Error('That provider is not linked.')
     if (count - has < 1) throw new Error('This is the only way to sign in to the account. Link another provider first.')
     this.db.prepare('DELETE FROM identities WHERE account_id = ? AND provider = ?').run(accountId, provider)
+  }
+
+  // ---- Orbit AI: a count of requests per account and day, nothing else (RFC 0008) ----
+  aiUsage(accountId, day) {
+    return this.db.prepare('SELECT requests FROM ai_usage WHERE account_id = ? AND day = ?').get(accountId, day)?.requests ?? 0
+  }
+
+  countAiRequest(accountId, day) {
+    this.db.prepare('DELETE FROM ai_usage WHERE day < ?').run(new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10))
+    this.db.prepare('INSERT INTO ai_usage (account_id, day, requests) VALUES (?, ?, 1) ON CONFLICT (account_id, day) DO UPDATE SET requests = requests + 1').run(accountId, day)
   }
 
   deleteAccount(accountId) {

@@ -16,7 +16,7 @@ const DEFAULTS = {
   },
   ai: {
     provider: null, // chosen on first use (RFC 0008)
-    models: { anthropic: 'claude-opus-5-5', openai: '', google: '', ollama: '' },
+    models: { anthropic: 'claude-opus-5-5', openai: '', google: '', ollama: '', orbit: 'claude-opus-5-5' },
     baseUrls: { openai: 'https://api.openai.com/v1', ollama: 'http://localhost:11434/v1' },
     context: 'commands', // 'none' | 'line' | 'commands' | 'output' (per tab overrides live in the workspace)
     includeGit: false,
@@ -26,7 +26,8 @@ const DEFAULTS = {
     networkAllow: [],
     mcpServers: [], // { name, command, args, env, url, enabled } — secrets in env are kept in the keychain
     allowedTools: [], // MCP tools the person chose to always allow
-    agentSandbox: false,
+    agentSandbox: false, // run agents' shells under bubblewrap (RFC 0008)
+    taskModels: {}, // task -> 'provider:model', overriding the provider's model for that task (RFC 0008)
     aiToolsNotify: true,
   },
   git: { codeHost: { github: { clientId: '' }, gitlab: { clientId: '', baseUrl: 'https://gitlab.com' } } },

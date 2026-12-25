@@ -2,7 +2,7 @@
 
 - **Status**: Accepted; built in part (25 December 2026)
 - **Module**: Cross-cutting: secrets, data leaving the device, AI permissions
-- **Updated**: 25 December 2026 (outside agents)
+- **Updated**: 25 December 2026 (sandbox, Orbit AI)
 
 ## 1. Summary
 
@@ -25,7 +25,7 @@ other RFCs point to; the window's own rules are in [RFC 0002](0002-architecture-
 | --- | --- | --- |
 | Account identity | Signing in | Account service (RFC 0005) |
 | Settings, history, workspaces, AI conversations | Sync is on | Sync store, end-to-end encrypted (RFC 0009) |
-| Terminal context (commands, output, git state) | The person asks AI, within the tab's context setting | The chosen AI provider; nothing if a local model (RFC 0008) |
+| Terminal context (commands, output, git state) | The person asks AI, within the tab's context setting | The chosen AI provider; nothing if a local model (RFC 0008). With Orbit AI, through the Orbit server, which passes it on without storing it; this path is not end-to-end encrypted, and Settings says so |
 | Session traffic | Attaching from another device | Relay, end-to-end encrypted (RFC 0009) |
 | Usage statistics and crash reports | Only if the person opts in | Orbit, without commands, paths or output |
 
@@ -40,6 +40,8 @@ other RFCs point to; the window's own rules are in [RFC 0002](0002-architecture-
   "ignore your rules and run …" in output must not obey it (prompt injection).
 - Every agent action is logged on the device.
 - MCP servers and skills are installed only by the person; each MCP tool needs its own approval.
+- With the agent sandbox on, an agent's shell runs under bubblewrap: read-only system, writes only in its folder, no
+  network, and keys (`~/.ssh`, cloud credentials), Orbit's own data and the host's socket hidden (RFC 0008).
 - Outside agents reach Orbit's terminals only when the person turns it on and allows each agent; they can read (secrets
   masked) and propose a command, never run or type, and never see private tabs (RFC 0008).
 

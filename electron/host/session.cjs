@@ -76,15 +76,17 @@ class Session extends EventEmitter {
     this.lastCommand = null
     this.oscHost = os.hostname()
     this.agent = Boolean(options.agent)
+    this.sandboxed = Boolean(options.sandbox)
 
     const launch = shellLaunch(this.shell, { integration: options.integration !== false, privateSession: this.privateSession })
     this.integrated = launch.integrated
-    this.pty = pty.spawn(this.shell, launch.args, {
+    const run = this.sandboxed ? sandboxLaunch(this.shell, launch.args, launch.env, this.cwd) : { file: this.shell, args: launch.args, env: launch.env }
+    this.pty = pty.spawn(run.file, run.args, {
       name: 'xterm-256color',
       cols: this.cols,
       rows: this.rows,
       cwd: this.cwd,
-      env: launch.env,
+      env: run.env,
     })
     this.pid = this.pty.pid
     this.pty.onData((data) => this.handleData(data))
@@ -221,8 +223,46 @@ class Session extends EventEmitter {
       controller: this.controller,
       running: Boolean(this.current),
       agent: this.agent,
+      sandboxed: this.sandboxed,
     }
   }
+}
+
+function onPath(program) {
+  for (const dir of (process.env.PATH || '/usr/bin:/bin').split(':')) {
+    const candidate = path.join(dir, program)
+    try {
+      fs.accessSync(candidate, fs.constants.X_OK)
+      return candidate
+    } catch {
+      // keep looking
+    }
+  }
+  return null
+}
+
+// Agents in a sandbox (RFC 0008, RFC 0010): the agent's shell runs under bubblewrap. The whole system is read-only;
+// only the agent's folder and a private /tmp can be written; there is no network; folders that hold keys and Orbit's
+// own data are hidden, and so are the host's socket and the session's runtime sockets (ssh-agent, D-Bus, keyring),
+// so the agent cannot reach outside through them.
+function sandboxLaunch(shell, args, env, folder) {
+  const bwrap = onPath('bwrap')
+  if (!bwrap) throw new Error('The agent sandbox needs bubblewrap (the bwrap program). Install it, or turn the sandbox off in Settings → AI.')
+  const home = os.homedir()
+  const paths = require('../lib/paths.cjs')
+  const hide = [
+    ...['.ssh', '.aws', '.gnupg', '.kube', '.docker', '.azure', '.config/gcloud', '.config/gh', '.local/share/keyrings', '.password-store', '.netrc', '.git-credentials', '.npmrc', '.pypirc'].map((p) => path.join(home, p)),
+    paths.configDir(),
+    paths.dataDir(),
+    paths.runtimeDir(),
+    process.env.XDG_RUNTIME_DIR,
+  ].filter((p, i, all) => p && all.indexOf(p) === i && fs.existsSync(p) && !folder.startsWith(p + path.sep) && folder !== p)
+  // the folder first, then the hiding mounts, so a folder that contains ~/.ssh (the home folder) still hides it
+  const mounts = ['--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '--tmpfs', '/tmp', '--bind', folder, folder]
+  for (const p of hide) mounts.push(...(isDirectory(p) ? ['--tmpfs', p] : ['--ro-bind', '/dev/null', p]))
+  const clean = { ...env, HISTFILE: '/dev/null', ORBIT_SANDBOX: '1' }
+  for (const name of ['SSH_AUTH_SOCK', 'DBUS_SESSION_BUS_ADDRESS', 'GNOME_KEYRING_CONTROL', 'GPG_AGENT_INFO']) delete clean[name]
+  return { file: bwrap, args: [...mounts, '--unshare-net', '--unshare-ipc', '--die-with-parent', '--chdir', folder, '--', shell, ...args], env: clean }
 }
 
 function isDirectory(folder) {

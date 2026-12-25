@@ -13,6 +13,7 @@ const path = require('node:path')
 const { WebSocketServer } = require('ws')
 const { Store, hash } = require('./db.cjs')
 const providers = require('./providers.cjs')
+const orbitAi = require('./ai.cjs')
 
 const MINUTE = 60 * 1000
 const MAX_BODY = 8 * 1024 * 1024
@@ -310,6 +311,9 @@ ${list.map((x) => `<button name="provider" value="${escapeHtml(x.id)}">${escapeH
       if (!data) return this.json(res, 404, { error: 'That pairing code is not valid or has expired.' })
       return this.json(res, 200, data)
     }
+
+    // Orbit AI (RFC 0008): a pass-through to the model provider for signed-in devices
+    if (p === '/ai' || p.startsWith('/ai/')) return orbitAi.handle(this, req, res, p, url.search)
 
     // the web client
     if (method === 'GET' && (p === '/' || p === '/web')) return this.redirect(res, '/web/')

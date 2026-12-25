@@ -11,7 +11,7 @@ const { createConversation, testProvider, friendlyError, PROVIDERS } = require('
 const { MODES, wrapData, agentSystem, extractCommands } = require('../ai/prompts.cjs')
 const { McpManager } = require('../ai/mcp.cjs')
 const skills = require('../ai/skills.cjs')
-const { Agent } = require('../ai/agent.cjs')
+const { Agent, readAgentLog } = require('../ai/agent.cjs')
 const git = require('./git.cjs')
 
 const MAX_CONVERSATIONS = 50
@@ -106,25 +106,43 @@ async function buildRequest(input, { settings, host, getHistory }) {
   return { system: MODES[mode](session?.shell), user: `${parts.join('\n\n')}${parts.length ? '\n\n' : ''}${questionMasked.text}`, masked, mode }
 }
 
+// A model per task (RFC 0008): `provider:model` in Settings overrides the chosen provider's model for one task.
+function resolveModel(ai, task) {
+  const override = String((ai.taskModels || {})[task] || '').trim()
+  const colon = override.indexOf(':')
+  if (colon > 0 && PROVIDERS.some((p) => p.id === override.slice(0, colon)) && override.slice(colon + 1)) {
+    return { provider: override.slice(0, colon), model: override.slice(colon + 1) }
+  }
+  return { provider: ai.provider, model: ai.provider ? ai.models[ai.provider] : '' }
+}
+
+// Orbit AI uses the account's server and this device's token instead of a key of its own (RFC 0008).
+function orbitServer(settings) {
+  return (process.env.ORBIT_SERVER_URL || settings.get().account.server).replace(/\/$/, '')
+}
+const keyFor = (keychain, id) => keychain.getSecret(id === 'orbit' ? 'account.token' : `ai.${id}`)
+
 function register({ ipcMain, settings, host, keychain, send, getHistory }) {
   const requests = new Map() // requestId -> AbortController
   const agents = new Map()
   const mcp = new McpManager({ getServers: () => settings.get().ai.mcpServers, getSecret: (name) => keychain.getSecret(name) })
   const emit = (event) => send('ai:event', event)
 
-  async function newConversation({ system, tools, provider }) {
+  async function newConversation({ system, tools, provider, task }) {
     const ai = settings.get().ai
-    const id = provider || ai.provider
+    const choice = resolveModel(ai, task)
+    const id = provider || choice.provider
     if (!id) throw new Error('Choose an AI provider in Settings, AI.')
-    const key = id === 'ollama' ? await keychain.getSecret('ai.ollama') : await keychain.getSecret(`ai.${id}`)
-    return createConversation({ provider: id, key, model: ai.models[id], baseUrl: ai.baseUrls[id] || '', system, tools })
+    const key = await keyFor(keychain, id)
+    const baseUrl = id === 'orbit' ? orbitServer(settings) : ai.baseUrls[id] || ''
+    return createConversation({ provider: id, key, model: provider ? ai.models[id] : choice.model, baseUrl, system, tools })
   }
 
   ipcMain.handle('ai:providers', () => PROVIDERS)
 
   ipcMain.handle('ai:preview', async (_event, input) => {
     const request = await buildRequest(input || {}, { settings, host, getHistory })
-    return { text: request.user, masked: request.masked, provider: settings.get().ai.provider }
+    return { text: request.user, masked: request.masked, provider: resolveModel(settings.get().ai, request.mode).provider }
   })
 
   ipcMain.handle('ai:ask', async (_event, input = {}) => {
@@ -133,7 +151,7 @@ function register({ ipcMain, settings, host, keychain, send, getHistory }) {
     const controller = new AbortController()
     requests.set(requestId, controller)
     const run = async () => {
-      const conversation = await newConversation({ system: request.system })
+      const conversation = await newConversation({ system: request.system, task: request.mode })
       let stored = null
       const list = loadConversations()
       if (request.mode === 'ask' && input.conversationId) {
@@ -172,8 +190,8 @@ function register({ ipcMain, settings, host, keychain, send, getHistory }) {
 
   ipcMain.handle('ai:test-provider', async (_event, provider) => {
     const ai = settings.get().ai
-    const key = await keychain.getSecret(`ai.${provider}`)
-    return testProvider({ provider, key, baseUrl: ai.baseUrls[provider] || '' })
+    const key = await keyFor(keychain, provider)
+    return testProvider({ provider, key, baseUrl: provider === 'orbit' ? orbitServer(settings) : ai.baseUrls[provider] || '' })
   })
 
   ipcMain.handle('ai:agent-start', async (_event, input = {}) => {
@@ -181,7 +199,7 @@ function register({ ipcMain, settings, host, keychain, send, getHistory }) {
     if (!goal) throw new Error('Describe the task for the agent.')
     if (input.noAi) throw new Error('AI is turned off for this tab.')
     const ai = settings.get().ai
-    if (!ai.provider) throw new Error('Choose an AI provider in Settings, AI.')
+    if (!resolveModel(ai, 'agent').provider) throw new Error('Choose an AI provider in Settings, AI.')
     const cwd = input.cwd || require('node:os').homedir()
     const sessions = await host.request({ t: 'list' }).catch(() => [])
     const shell = sessions.find((s) => s.id === input.sessionId)?.shell || 'bash'
@@ -193,7 +211,7 @@ function register({ ipcMain, settings, host, keychain, send, getHistory }) {
       mcp,
       skills: { load: skills.loadSkill },
       send: emit,
-      newConversation,
+      newConversation: (options) => newConversation({ ...options, task: 'agent' }),
       system: agentSystem({ shell, cwd, mode: ai.approvalMode, skills: skills.listSkills(cwd) }),
     })
     agents.set(agent.id, agent)
@@ -214,6 +232,7 @@ function register({ ipcMain, settings, host, keychain, send, getHistory }) {
   })
 
   ipcMain.handle('ai:mcp-status', () => mcp.status())
+  ipcMain.handle('ai:agent-history', () => readAgentLog())
 
   // Orbit as an MCP server for outside agents (RFC 0008): the host keeps the switch and the approved names.
   const AGENT_ACTIONS = new Set(['status', 'configure', 'approve', 'deny', 'revoke'])
@@ -239,4 +258,4 @@ function register({ ipcMain, settings, host, keychain, send, getHistory }) {
   })
 }
 
-module.exports = { register, buildRequest }
+module.exports = { register, buildRequest, resolveModel }

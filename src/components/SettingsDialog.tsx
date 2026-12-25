@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import { orbit } from '../bus'
-import type { AgentsStatus, McpServerConfig, ProviderId, Settings } from '../types'
+import type { AgentsStatus, AiTask, McpServerConfig, ProviderId, Settings } from '../types'
 
 type Props = { settings: Settings; onClose: () => void }
 type Section = 'general' | 'history' | 'ai' | 'mcp' | 'git' | 'privacy'
@@ -13,6 +13,17 @@ const PROVIDERS: { id: ProviderId; name: string; keyed: boolean; hint: string }[
   { id: 'openai', name: 'OpenAI, or any OpenAI-compatible server', keyed: true, hint: 'The model name your account offers' },
   { id: 'google', name: 'Google (Gemini)', keyed: true, hint: 'The Gemini model name your account offers' },
   { id: 'ollama', name: 'Local model (Ollama)', keyed: false, hint: 'A model you pulled, for example qwen3.5:9b' },
+  { id: 'orbit', name: 'Orbit AI (with your Orbit account, no key needed)', keyed: false, hint: 'Questions go through the Orbit server to Anthropic; they are not stored, but they are not end-to-end encrypted.' },
+]
+
+const TASKS: [AiTask, string][] = [
+  ['command', 'Command from words'],
+  ['suggest', 'Next-command suggestions'],
+  ['explain', 'Explain'],
+  ['fix', 'Why did it fail?'],
+  ['ask', 'Questions'],
+  ['commit', 'Commit messages'],
+  ['agent', 'Agents'],
 ]
 
 function Toggle({ label, checked, onChange, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
@@ -295,7 +306,27 @@ export function SettingsDialog({ settings, onClose }: Props) {
                   <span>Network addresses agents may reach without asking<small>Comma-separated host names, for example registry.npmjs.org</small></span>
                   <input className="text-input" value={ai.networkAllow.join(', ')} onChange={(e) => update({ ai: { networkAllow: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) } })} />
                 </label>
+                <Toggle
+                  label="Run agents in a sandbox"
+                  hint="The agent's terminal can write only in its folder, has no network, and cannot see ~/.ssh, cloud keys or Orbit's own data. Needs bubblewrap (bwrap). Approvals still apply."
+                  checked={ai.agentSandbox}
+                  onChange={(v) => update({ ai: { agentSandbox: v } })}
+                />
                 <Toggle label="Notify me when an AI tool in a terminal needs input" checked={ai.aiToolsNotify} onChange={(v) => update({ ai: { aiToolsNotify: v } })} />
+                <h3 className="setting-heading">A model per task</h3>
+                <p className="setting-note">Leave empty to use the provider above. Write provider:model to use another one for a task, for example ollama:qwen3.5:2b for quick suggestions or anthropic:claude-opus-5-5 for agents.</p>
+                {TASKS.map(([task, label]) => (
+                  <label className="setting-row" key={task}>
+                    <span>{label}</span>
+                    <input
+                      className="text-input"
+                      value={ai.taskModels?.[task] ?? ''}
+                      placeholder={ai.provider ? `${ai.provider}:${ai.models[ai.provider]}` : 'provider:model'}
+                      aria-label={`Model for ${label}`}
+                      onChange={(e) => update({ ai: { taskModels: { [task]: e.target.value.trim() } } })}
+                    />
+                  </label>
+                ))}
               </>
             )}
             {section === 'mcp' && (

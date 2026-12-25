@@ -16,7 +16,7 @@ const { classify, splitCommands } = require('../electron/ai/policy.cjs')
 const { Agent, BUILT_IN_TOOLS } = require('../electron/ai/agent.cjs')
 const { wrapData, extractCommands } = require('../electron/ai/prompts.cjs')
 const skills = require('../electron/ai/skills.cjs')
-const { buildRequest } = require('../electron/features/ai.cjs')
+const { buildRequest, resolveModel } = require('../electron/features/ai.cjs')
 
 function serve(handler) {
   return new Promise((resolve) => {
@@ -268,4 +268,87 @@ test('real local model through Ollama (set ORBIT_TEST_OLLAMA=<model>)', { skip: 
   assert.equal(reply.stop, 'tool_use')
   assert.equal(reply.toolCalls[0].name, 'run_command')
   assert.equal(typeof reply.toolCalls[0].input.command, 'string')
+})
+
+test('a model per task: provider:model overrides one task; anything else falls back to the chosen provider', () => {
+  const ai = { provider: 'anthropic', models: { anthropic: 'claude-opus-5-5', ollama: 'qwen3.5:9b' }, taskModels: { suggest: 'ollama:qwen3.5:2b', agent: 'nonsense:x', commit: 'ollama:' } }
+  assert.deepEqual(resolveModel(ai, 'suggest'), { provider: 'ollama', model: 'qwen3.5:2b' }, 'the model name may hold colons')
+  assert.deepEqual(resolveModel(ai, 'ask'), { provider: 'anthropic', model: 'claude-opus-5-5' })
+  assert.deepEqual(resolveModel(ai, 'agent'), { provider: 'anthropic', model: 'claude-opus-5-5' }, 'an unknown provider is ignored')
+  assert.deepEqual(resolveModel(ai, 'commit'), { provider: 'anthropic', model: 'claude-opus-5-5' }, 'an empty model is ignored')
+  assert.deepEqual(resolveModel({ provider: null, models: {}, taskModels: { agent: 'ollama:qwen3.5:9b' } }, 'agent'), { provider: 'ollama', model: 'qwen3.5:9b' })
+})
+
+test('agent log replay: runs grouped from the log, newest first, with steps and decisions in order', () => {
+  const { readAgentLog } = require('../electron/ai/agent.cjs')
+  const file = path.join(require('../electron/lib/paths.cjs').ensure(process.env.ORBIT_DATA_DIR), 'replay-log.jsonl')
+  const lines = [
+    { at: 1, agentId: 'a', type: 'start', goal: 'list files', cwd: '/w', mode: 'ask', sandbox: true },
+    { at: 2, agentId: 'a', type: 'approval-asked', kind: 'command', detail: 'ls', reason: 'asks every time' },
+    { at: 3, agentId: 'a', type: 'approval', kind: 'command', detail: 'ls', decision: 'run' },
+    { at: 4, agentId: 'a', type: 'step', kind: 'command', text: 'ls' },
+    { at: 5, agentId: 'a', type: 'step', kind: 'result', text: 'x', exitCode: 0 },
+    { at: 6, agentId: 'a', type: 'done', summary: 'Listed.' },
+    { at: 7, agentId: 'b', type: 'start', goal: 'second', cwd: '/w' },
+  ]
+  fs.writeFileSync(file, `${lines.map((l) => JSON.stringify(l)).join('\n')}\n{"broken`)
+  const runs = readAgentLog(file)
+  assert.deepEqual(runs.map((r) => [r.goal, r.status]), [['second', 'unfinished'], ['list files', 'done']])
+  assert.deepEqual(runs[1].steps.map((s) => s.kind), ['asked', 'decision', 'command', 'result'])
+  assert.equal(runs[1].steps[1].decision, 'run')
+  assert.equal(runs[1].sandbox, true)
+  assert.equal(runs[1].summary, 'Listed.')
+})
+
+test('Orbit AI: signed-in devices only, the operator key upstream, allowed models, a daily limit, nothing stored', async () => {
+  const seen = []
+  const { server: upstream, url: upstreamUrl } = await serve(async (req, res) => {
+    const body = await readBody(req)
+    seen.push({ headers: req.headers, url: req.url, body })
+    sse(res, [
+      ['message_start', { type: 'message_start', message: { id: 'msg_o', type: 'message', role: 'assistant', model: body.model, content: [], stop_reason: null, usage: { input_tokens: 3, output_tokens: 0 } } }],
+      ['content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }],
+      ['content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'From Orbit.' } }],
+      ['content_block_stop', { type: 'content_block_stop', index: 0 }],
+      ['message_delta', { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 2 } }],
+      ['message_stop', { type: 'message_stop' }],
+    ])
+  })
+  Object.assign(process.env, { ORBIT_AI_ANTHROPIC_KEY: 'operator-key', ORBIT_AI_UPSTREAM: upstreamUrl, ORBIT_AI_DAILY_REQUESTS: '2' })
+  const { OrbitServer } = require('../server/index.cjs')
+  const orbit = new OrbitServer({ dbFile: path.join(require('../electron/lib/paths.cjs').ensure(process.env.ORBIT_DATA_DIR), 'orbit-ai.sqlite') })
+  const base = `http://127.0.0.1:${await orbit.listen(0)}`
+  try {
+    const accountId = orbit.store.signInIdentity({ provider: 'dev', subject: 'kim', name: 'Kim' })
+    const { token } = orbit.store.createDevice(accountId, 'laptop')
+    const ask = async (key, model = 'claude-opus-5-5') => {
+      const c = createConversation({ provider: 'orbit', key, model, baseUrl: base, system: 'sys' })
+      c.addUser('quokka question')
+      return c.turn({})
+    }
+    assert.equal((await ask(token)).text, 'From Orbit.')
+    assert.equal(seen[0].headers['x-api-key'], 'operator-key', "the operator's key goes upstream")
+    assert.ok(!JSON.stringify(seen[0].headers).includes(token), "the device's token never leaves the Orbit server")
+    assert.match(seen[0].headers['anthropic-beta'], /server-side-fallback/)
+    assert.equal(seen[0].body.fallbacks, 'default')
+
+    const tested = await testProvider({ provider: 'orbit', key: token, baseUrl: base })
+    assert.equal(tested.ok, true)
+    assert.match(tested.message, /1 of 2 requests left/)
+
+    await assert.rejects(ask(token, 'claude-made-up'), /Orbit AI offers/)
+    await assert.rejects(ask('orb_not-a-device'), /Sign in/)
+    assert.equal((await ask(token)).text, 'From Orbit.')
+    await assert.rejects(ask(token), /used today's 2 Orbit AI requests/)
+    assert.equal(seen.length, 2, 'refused requests never reach the provider')
+    assert.throws(() => createConversation({ provider: 'orbit', key: null, model: 'claude-opus-5-5', baseUrl: base }), /Sign in/)
+
+    // the server keeps a count, never the question
+    const dump = JSON.stringify(orbit.store.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().flatMap(({ name }) => orbit.store.db.prepare(`SELECT * FROM ${name}`).all()))
+    assert.ok(!dump.includes('quokka'))
+  } finally {
+    for (const k of ['ORBIT_AI_ANTHROPIC_KEY', 'ORBIT_AI_UPSTREAM', 'ORBIT_AI_DAILY_REQUESTS']) delete process.env[k]
+    orbit.close()
+    upstream.close()
+  }
 })
