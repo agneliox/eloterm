@@ -1,6 +1,7 @@
 // The Orbit Terminal window (RFC 0003): tabs, one or two panes per tab, the side panel, the status
 // bar and the dialogs. Real shells come from the Orbit host through the Electron bridge (RFC 0002).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
 import {
   Bot,
   ChevronDown,
@@ -19,6 +20,7 @@ import {
   X,
 } from 'lucide-react'
 import './App.css'
+import { terminalTheme } from './theme'
 import { onHostEvent, orbit } from './bus'
 import { TerminalPane } from './components/TerminalPane'
 import type { PaneHandle } from './components/TerminalPane'
@@ -30,13 +32,14 @@ import { WorkspacesDialog } from './components/WorkspacesDialog'
 import { ChangesPanel } from './components/ChangesPanel'
 import { AssistantPanel } from './components/AssistantPanel'
 import { AccountPanel } from './components/AccountPanel'
-import type { CommandEntry, GitStatus, Profile, SessionInfo, SavedWorkspace, Settings, SessionStats, Tab, Workspace } from './types'
+import type { CommandEntry, GitStatus, Profile, TerminalAppearance, SessionInfo, SavedWorkspace, Settings, SessionStats, Tab, Workspace } from './types'
 
 type Panel = 'processes' | 'changes' | 'assistant' | 'account' | null
 
 const AI_TOOLS = ['claude', 'codex', 'gemini', 'aider', 'opencode', 'goose', 'cursor-agent', 'amp', 'qwen']
 
 const newId = () => Math.random().toString(36).slice(2, 10)
+const DEFAULT_APPEARANCE: TerminalAppearance = { scheme: 'orbit', fontFamily: '', fontSize: 13, lineHeight: 1.25, cursorStyle: 'block', cursorBlink: true }
 
 function stripOsc(data: string) {
   // eslint-disable-next-line no-control-regex -- removes escape sequences
@@ -77,6 +80,9 @@ export default function App() {
   }, [tabs])
 
   const dark = settings ? settings.theme === 'dark' || (settings.theme === 'system' && systemDark) : true
+  // the chosen colour scheme also colours the pane around the terminal text (RFC 0004)
+  const appearance = settings?.terminal ?? DEFAULT_APPEARANCE
+  const terminalBackground = useMemo(() => ({ '--terminal': terminalTheme(appearance.scheme, dark).background }) as CSSProperties, [appearance.scheme, dark])
   const tab = tabs.find((t) => t.id === activeTab) ?? null
   const paneId = focusedPane && tab?.panes.includes(focusedPane) ? focusedPane : tab?.panes[0] ?? null
   const session = paneId ? sessions[paneId] ?? null : null
@@ -402,7 +408,7 @@ export default function App() {
   const consentNeeded = settings?.shellIntegration === null
 
   return (
-    <main className={dark ? 'app dark' : 'app'}>
+    <main className={dark ? 'app dark' : 'app'} style={terminalBackground}>
       <aside className="rail" aria-label="Workspace navigation">
         <span className="brand-mark" aria-label="Orbit Terminal"><TerminalSquare size={18} strokeWidth={2.2} /></span>
         <div className="rail-spacer" />
@@ -539,6 +545,7 @@ export default function App() {
                     sessionId={id}
                     title={`${sessions[id]?.shell ?? 'shell'}${index > 0 ? ' (split)' : ''}`}
                     dark={dark}
+                    appearance={appearance}
                     focused={t.id === activeTab && id === paneId}
                     ctrlR={settings?.history.ctrlR ?? true}
                     onFocus={() => setFocusedPane(id)}

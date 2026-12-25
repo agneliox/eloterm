@@ -107,17 +107,22 @@ npm test
 ```
 
 `npm test` runs the unit tests (`tests/unit.test.cjs` and every `tests/*.unit.test.cjs`) with Node, then
-`tests/host.test.cjs`, `tests/remote.test.cjs` and `tests/agents.test.cjs` with Electron's Node (node-pty is built for
-Electron). The host tests start real Bash sessions in a temporary home folder. `tests/service.unit.test.cjs` runs an
-Orbit server in the test process (sign-in, devices, sync between simulated devices); `tests/remote.test.cjs` attaches a
-second device through its relay; `tests/agents.test.cjs` drives Orbit's MCP server with a real MCP client;
+the host tests with Electron's Node (node-pty is built for Electron), then the layout check. The host tests start real
+Bash sessions in a temporary home folder. `tests/service.unit.test.cjs` runs an Orbit server in the test process
+(sign-in, devices, sync between simulated devices); `tests/remote.test.cjs` attaches a second device through its relay;
+`tests/viewer.test.cjs` opens that machine from the desktop app's side; `tests/agents.test.cjs` drives Orbit's MCP
+server with a real MCP client; `tests/sandbox.test.cjs` checks the agent sandbox and is skipped without `bwrap`;
+`tests/layout.test.cjs` opens the real window (from `dist/`, so run `npm run build` first) at four widths and checks the
+narrow-layout rules, and is skipped without a display;
 `tests/zsh.test.cjs` and `tests/fish.test.cjs` check the Zsh and Fish integrations and are skipped when the shell is
 not installed (`ORBIT_TEST_FISH` names an unpacked Fish; it may also need `LD_LIBRARY_PATH` for its libraries). Without installing Zsh, an
 unpacked Debian package works (`apt-get download zsh`, then `dpkg -x zsh_*.deb <folder>`):
 
 ```bash
 ORBIT_TEST_ZSH=<folder>/usr/bin/zsh ORBIT_TEST_ZSH_MODULES=<folder>/usr/lib/x86_64-linux-gnu/zsh/5.9 FPATH=<folder>/usr/share/zsh/functions/Misc ELECTRON_RUN_AS_NODE=1 npx electron tests/zsh.test.cjs
-``` The AI tests use local fakes of the Anthropic and OpenAI APIs and need no key; to add a round
+```
+
+The AI tests use local fakes of the Anthropic and OpenAI APIs and need no key; to add a round
 trip with a real local model, run Ollama and name a model that supports tools:
 
 ```bash

@@ -5,6 +5,8 @@ const paths = require('./paths.cjs')
 
 const DEFAULTS = {
   theme: 'system', // 'system' | 'dark' | 'light' (RFC 0004)
+  // terminal text: colour scheme (src/theme.ts), font, cursor (RFC 0004)
+  terminal: { scheme: 'orbit', fontFamily: '', fontSize: 13, lineHeight: 1.25, cursorStyle: 'block', cursorBlink: true },
   shellIntegration: null, // null = not asked yet; true / false after the person answers (RFC 0006)
   keepSessionsRunning: true, // sessions survive closing the window (RFC 0009 part B)
   history: {

@@ -22,7 +22,7 @@ screenshot. All passed on 25 December 2026. See [development/guide.md](developme
 | --- | --- | --- |
 | Real terminal: node-pty shells in the Orbit host, xterm.js in the window, sessions that survive closing the window | Built; host tests and smoke check pass | [0002](rfcs/0002-architecture-and-technology.md) |
 | Workspace: tabs and split panes with their own shells, private tabs, processes panel from `/proc`, status bar, find, shortcuts, menus, renaming and moving tabs, profiles and SSH hosts, saved layout, saved workspaces that sync | Built; checked in the real window | [0003](rfcs/0003-terminal-workspace.md) |
-| Themes (follow the system, dark, light), terminal colours, narrow layouts | Built | [0004](rfcs/0004-design-themes-and-layout.md) |
+| Themes (follow the system, dark, light), terminal colour schemes and fonts, narrow layouts | Built; narrow layouts checked by `tests/layout.test.cjs` in the real window | [0004](rfcs/0004-design-themes-and-layout.md) |
 | Command history: Bash, Zsh and Fish shell integration with consent, import from the shell, a retention limit, recording, search, delete, clear, marks, secret masking, private tabs | Built; host tests pass (Zsh 5.9 from an unpacked package) | [0006](rfcs/0006-command-history.md) |
 | Keychain, secret filters, Privacy page, no statistics collected | Built | [0010](rfcs/0010-security-and-privacy.md) |
 | AI: Anthropic, OpenAI-compatible, Ollama and Gemini providers; assistant panel (ask, command from words, fix, explain, next-command chips, preview before sending); commit messages; agents in their own tab with approval modes and a log; MCP client; Orbit as an MCP server for outside agents; skills; saved conversations; a model per task; agents in a bubblewrap sandbox; past agents with replay; Orbit AI through the account | Built; tested against fake providers and a real local model (Ollama, qwen3.5) | [0008](rfcs/0008-ai-assistant-agents-and-mcp.md) |
@@ -33,7 +33,6 @@ screenshot. All passed on 25 December 2026. See [development/guide.md](developme
 ## Not yet tested
 
 - The packaged build (`npm run electron:build`) on a machine other than the development one.
-- The narrow layouts, by automated tests.
 - GitHub and GitLab for real: Orbit has no registered OAuth app yet.
 - Anthropic, OpenAI and Gemini with real keys (no keys on the development machine; tested against local fakes of their
   APIs). MCP servers over HTTP.

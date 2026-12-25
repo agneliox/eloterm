@@ -75,6 +75,16 @@ export type ProviderId = 'anthropic' | 'openai' | 'google' | 'ollama' | 'orbit'
 
 export type McpServerConfig = { name: string; command?: string; args?: string[]; url?: string; enabled: boolean; envKeys?: string[] }
 
+// How terminal text looks: colour scheme, font and cursor (RFC 0004).
+export type TerminalAppearance = {
+  scheme: string
+  fontFamily: string
+  fontSize: number
+  lineHeight: number
+  cursorStyle: 'block' | 'bar' | 'underline'
+  cursorBlink: boolean
+}
+
 export type Settings = {
   theme: 'system' | 'dark' | 'light'
   shellIntegration: boolean | null
@@ -101,6 +111,7 @@ export type Settings = {
   sync: { enabled: boolean; kinds: { settings: boolean; history: boolean; workspaces: boolean; ai: boolean; skills: boolean } }
   telemetry: boolean
   profiles: Profile[]
+  terminal: TerminalAppearance
   workspace: Workspace | null
 }
 

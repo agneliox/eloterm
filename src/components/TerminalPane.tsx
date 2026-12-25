@@ -9,7 +9,8 @@ import { WebLinksAddon } from '@xterm/addon-web-links'
 import '@xterm/xterm/css/xterm.css'
 import { ChevronDown, ChevronUp, X } from 'lucide-react'
 import { onHostEvent, orbit, formatDuration } from '../bus'
-import { darkTerminal, lightTerminal, terminalFont } from '../theme'
+import { fontStack, terminalTheme } from '../theme'
+import type { TerminalAppearance } from '../types'
 import type { CommandEntry } from '../types'
 
 export type PaneHandle = {
@@ -24,6 +25,7 @@ type Props = {
   sessionId: string
   title: string
   dark: boolean
+  appearance: TerminalAppearance
   focused: boolean
   ctrlR: boolean
   onFocus: () => void
@@ -49,10 +51,11 @@ function appShortcut(event: KeyboardEvent, ctrlR: boolean): string | null {
   return null
 }
 
-export function TerminalPane({ sessionId, title, dark, focused, ctrlR, onFocus, onShortcut, onMarkClick, onClose, registerHandle }: Props) {
+export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrlR, onFocus, onShortcut, onMarkClick, onClose, registerHandle }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
   const searchRef = useRef<SearchAddon | null>(null)
+  const refitRef = useRef<() => void>(() => {})
   const ctrlRRef = useRef(ctrlR)
   const shortcutRef = useRef(onShortcut)
   const markRef = useRef(onMarkClick)
@@ -72,13 +75,14 @@ export function TerminalPane({ sessionId, title, dark, focused, ctrlR, onFocus, 
     const container = containerRef.current
     if (!bridge || !container) return
     const term = new Terminal({
-      fontFamily: terminalFont,
-      fontSize: 13,
-      lineHeight: 1.25,
-      cursorBlink: true,
+      fontFamily: fontStack(appearance.fontFamily),
+      fontSize: appearance.fontSize,
+      lineHeight: appearance.lineHeight,
+      cursorStyle: appearance.cursorStyle,
+      cursorBlink: appearance.cursorBlink,
       allowProposedApi: true,
       scrollback: 10000,
-      theme: dark ? darkTerminal : lightTerminal,
+      theme: terminalTheme(appearance.scheme, dark),
       overviewRuler: { width: 8 },
     })
     const fit = new FitAddon()
@@ -115,6 +119,7 @@ export function TerminalPane({ sessionId, title, dark, focused, ctrlR, onFocus, 
         // not laid out yet
       }
     }
+    refitRef.current = doFit
     const observer = new ResizeObserver(() => doFit())
     observer.observe(container)
 
@@ -189,8 +194,20 @@ export function TerminalPane({ sessionId, title, dark, focused, ctrlR, onFocus, 
   }, [sessionId])
 
   useEffect(() => {
-    if (termRef.current) termRef.current.options.theme = dark ? darkTerminal : lightTerminal
-  }, [dark])
+    if (termRef.current) termRef.current.options.theme = terminalTheme(appearance.scheme, dark)
+  }, [dark, appearance.scheme])
+
+  // a new font or size changes how many columns fit, so the shell is told the new size (RFC 0004)
+  useEffect(() => {
+    const term = termRef.current
+    if (!term) return
+    term.options.fontFamily = fontStack(appearance.fontFamily)
+    term.options.fontSize = appearance.fontSize
+    term.options.lineHeight = appearance.lineHeight
+    term.options.cursorStyle = appearance.cursorStyle
+    term.options.cursorBlink = appearance.cursorBlink
+    refitRef.current()
+  }, [appearance.fontFamily, appearance.fontSize, appearance.lineHeight, appearance.cursorStyle, appearance.cursorBlink])
 
   useEffect(() => {
     if (focused) termRef.current?.focus()

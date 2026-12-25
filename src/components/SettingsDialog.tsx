@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import { orbit } from '../bus'
+import { SCHEMES, fontStack, terminalTheme } from '../theme'
 import type { AgentsStatus, AiTask, McpServerConfig, Profile, ProviderId, Settings } from '../types'
 
 type Section = 'general' | 'profiles' | 'history' | 'ai' | 'mcp' | 'git' | 'privacy'
@@ -184,6 +185,28 @@ function OutsideAgents() {
   )
 }
 
+// A line of sample text in the chosen scheme, for both themes, with its 16 colours (RFC 0004).
+function SchemePreview({ scheme, fontFamily }: { scheme: string; fontFamily: string }) {
+  const names = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white'] as const
+  return (
+    <div className="scheme-preview">
+      {[true, false].map((dark) => {
+        const theme = terminalTheme(scheme, dark)
+        const swatch = (name: string) => (theme as Record<string, string>)[name]
+        return (
+          <div key={String(dark)} className="scheme-sample" style={{ background: theme.background, color: theme.foreground, fontFamily: fontStack(fontFamily) }} aria-label={`${dark ? 'Dark' : 'Light'} version`}>
+            <span><span style={{ color: theme.green }}>~/project</span> <span style={{ color: theme.blue }}>main</span> $ ls</span>
+            <span className="scheme-swatches">
+              {names.map((n) => <i key={n} style={{ background: swatch(n) }} />)}
+              {names.map((n) => <i key={`b-${n}`} style={{ background: swatch(`bright${n[0].toUpperCase()}${n.slice(1)}`) }} />)}
+            </span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 type Draft = { kind: 'shell' | 'ssh'; name: string; shell: string; cwd: string; host: string; user: string; port: string; identityFile: string }
 const EMPTY_DRAFT: Draft = { kind: 'ssh', name: '', shell: '', cwd: '', host: '', user: '', port: '', identityFile: '' }
 
@@ -320,6 +343,43 @@ export function SettingsDialog({ settings, initialSection = 'general', onClose }
                     <option value="light">Light</option>
                   </select>
                 </label>
+                <h3 className="setting-heading">Terminal text</h3>
+                <label className="setting-row">
+                  <span>Colours<small>Each scheme has a dark and a light version that follow the theme.</small></span>
+                  <select value={settings.terminal.scheme} onChange={(e) => update({ terminal: { scheme: e.target.value } })}>
+                    {SCHEMES.map((scheme) => <option key={scheme.id} value={scheme.id}>{scheme.name}</option>)}
+                  </select>
+                </label>
+                <SchemePreview scheme={settings.terminal.scheme} fontFamily={settings.terminal.fontFamily} />
+                <label className="setting-row">
+                  <span>Font<small>Any installed monospace font; empty uses IBM Plex Mono or the nearest one installed.</small></span>
+                  <input className="text-input" placeholder="IBM Plex Mono" value={settings.terminal.fontFamily} onChange={(e) => update({ terminal: { fontFamily: e.target.value } })} />
+                </label>
+                <label className="setting-row">
+                  <span>Font size</span>
+                  <select value={settings.terminal.fontSize} onChange={(e) => update({ terminal: { fontSize: Number(e.target.value) } })}>
+                    {[10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24].map((size) => <option key={size} value={size}>{size}</option>)}
+                  </select>
+                </label>
+                <label className="setting-row">
+                  <span>Line spacing</span>
+                  <select value={settings.terminal.lineHeight} onChange={(e) => update({ terminal: { lineHeight: Number(e.target.value) } })}>
+                    <option value={1}>Tight</option>
+                    <option value={1.15}>Compact</option>
+                    <option value={1.25}>Normal</option>
+                    <option value={1.4}>Relaxed</option>
+                  </select>
+                </label>
+                <label className="setting-row">
+                  <span>Cursor</span>
+                  <select value={settings.terminal.cursorStyle} onChange={(e) => update({ terminal: { cursorStyle: e.target.value } })}>
+                    <option value="block">Block</option>
+                    <option value="bar">Bar</option>
+                    <option value="underline">Underline</option>
+                  </select>
+                </label>
+                <Toggle label="Blinking cursor" checked={settings.terminal.cursorBlink} onChange={(v) => update({ terminal: { cursorBlink: v } })} />
+                <h3 className="setting-heading">Sessions</h3>
                 <Toggle label="Shell integration" hint="Needed for history, command marks and AI. Applies to new terminals." checked={settings.shellIntegration === true} onChange={(v) => update({ shellIntegration: v })} />
                 <Toggle label="Keep sessions running when the window closes" hint="Reopening the window brings back the same tabs and output." checked={settings.keepSessionsRunning} onChange={(v) => update({ keepSessionsRunning: v })} />
                 <label className="setting-row">

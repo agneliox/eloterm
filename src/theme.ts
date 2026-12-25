@@ -1,5 +1,7 @@
 // Terminal colours for both themes (RFC 0004). The interface colours are the CSS names in App.css;
-// these are the matching xterm.js themes with the 16 terminal colours.
+// these are the matching xterm.js themes with the 16 terminal colours, and the colour schemes a person can choose
+// instead. Every scheme has a dark and a light variant, so the theme still switches the interface and the terminal
+// together.
 import type { ITheme } from '@xterm/xterm'
 
 export const darkTerminal: ITheme = {
@@ -53,3 +55,55 @@ export const lightTerminal: ITheme = {
 }
 
 export const terminalFont = '"IBM Plex Mono", "Cascadia Mono", "SFMono-Regular", Consolas, monospace'
+
+// The person's font first, then the usual stack, so a font that is not installed falls back quietly.
+export function fontStack(family: string | null | undefined): string {
+  const name = String(family ?? '').replace(/["\\;{}]/g, '').trim()
+  return name ? `"${name}", ${terminalFont}` : terminalFont
+}
+
+type Palette = { bg: string; fg: string; cursor: string; selection: string; ansi: string[] }
+
+function fromPalette({ bg, fg, cursor, selection, ansi }: Palette): ITheme {
+  const [black, red, green, yellow, blue, magenta, cyan, white, brightBlack, brightRed, brightGreen, brightYellow, brightBlue, brightMagenta, brightCyan, brightWhite] = ansi
+  return {
+    background: bg, foreground: fg, cursor, cursorAccent: bg, selectionBackground: selection, overviewRulerBorder: bg,
+    black, red, green, yellow, blue, magenta, cyan, white,
+    brightBlack, brightRed, brightGreen, brightYellow, brightBlue, brightMagenta, brightCyan, brightWhite,
+  }
+}
+
+// Solarized by Ethan Schoonover, Gruvbox by Pavel Pertsev and Tomorrow by Chris Kempson are published under the MIT
+// licence; the high-contrast pair is Orbit's own.
+export const SCHEMES: { id: string; name: string; dark: ITheme; light: ITheme }[] = [
+  { id: 'orbit', name: 'Orbit', dark: darkTerminal, light: lightTerminal },
+  {
+    id: 'solarized',
+    name: 'Solarized',
+    dark: fromPalette({ bg: '#002b36', fg: '#839496', cursor: '#93a1a1', selection: '#073642', ansi: ['#073642', '#dc322f', '#859900', '#b58900', '#268bd2', '#d33682', '#2aa198', '#eee8d5', '#002b36', '#cb4b16', '#586e75', '#657b83', '#839496', '#6c71c4', '#93a1a1', '#fdf6e3'] }),
+    light: fromPalette({ bg: '#fdf6e3', fg: '#657b83', cursor: '#586e75', selection: '#eee8d5', ansi: ['#073642', '#dc322f', '#859900', '#b58900', '#268bd2', '#d33682', '#2aa198', '#eee8d5', '#002b36', '#cb4b16', '#586e75', '#657b83', '#839496', '#6c71c4', '#93a1a1', '#fdf6e3'] }),
+  },
+  {
+    id: 'gruvbox',
+    name: 'Gruvbox',
+    dark: fromPalette({ bg: '#282828', fg: '#ebdbb2', cursor: '#ebdbb2', selection: '#504945', ansi: ['#282828', '#cc241d', '#98971a', '#d79921', '#458588', '#b16286', '#689d6a', '#a89984', '#928374', '#fb4934', '#b8bb26', '#fabd2f', '#83a598', '#d3869b', '#8ec07c', '#ebdbb2'] }),
+    light: fromPalette({ bg: '#fbf1c7', fg: '#3c3836', cursor: '#3c3836', selection: '#d5c4a1', ansi: ['#fbf1c7', '#cc241d', '#98971a', '#d79921', '#458588', '#b16286', '#689d6a', '#7c6f64', '#928374', '#9d0006', '#79740e', '#b57614', '#076678', '#8f3f71', '#427b58', '#3c3836'] }),
+  },
+  {
+    id: 'tomorrow',
+    name: 'Tomorrow',
+    dark: fromPalette({ bg: '#1d1f21', fg: '#c5c8c6', cursor: '#c5c8c6', selection: '#373b41', ansi: ['#1d1f21', '#cc6666', '#b5bd68', '#f0c674', '#81a2be', '#b294bb', '#8abeb7', '#c5c8c6', '#969896', '#d54e53', '#b9ca4a', '#e7c547', '#7aa6da', '#c397d8', '#70c0b1', '#eaeaea'] }),
+    light: fromPalette({ bg: '#ffffff', fg: '#4d4d4c', cursor: '#4d4d4c', selection: '#d6d6d6', ansi: ['#1d1f21', '#c82829', '#718c00', '#eab700', '#4271ae', '#8959a8', '#3e999f', '#d6d6d6', '#8e908c', '#c82829', '#718c00', '#eab700', '#4271ae', '#8959a8', '#3e999f', '#ffffff'] }),
+  },
+  {
+    id: 'contrast',
+    name: 'High contrast',
+    dark: fromPalette({ bg: '#000000', fg: '#ffffff', cursor: '#ffff00', selection: '#264f78', ansi: ['#000000', '#ff5f5f', '#5fff5f', '#ffff5f', '#5fafff', '#ff87ff', '#5fffff', '#e4e4e4', '#808080', '#ff8787', '#87ff87', '#ffff87', '#87d7ff', '#ffafff', '#87ffff', '#ffffff'] }),
+    light: fromPalette({ bg: '#ffffff', fg: '#000000', cursor: '#000000', selection: '#add6ff', ansi: ['#000000', '#a00000', '#006b00', '#6b5200', '#0037a6', '#7a0080', '#005f66', '#4d4d4d', '#404040', '#c00000', '#007f00', '#7f6100', '#0047d6', '#9400a0', '#00737a', '#1a1a1a'] }),
+  },
+]
+
+export function terminalTheme(scheme: string | null | undefined, dark: boolean): ITheme {
+  const found = SCHEMES.find((s) => s.id === scheme) ?? SCHEMES[0]
+  return dark ? found.dark : found.light
+}
