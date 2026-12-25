@@ -27,8 +27,15 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
   `dist/index.html` otherwise (Vite builds with relative paths, `base: './'`, so the page loads from disk).
 - **Orbit host**: started by the window if it is not running (`process.execPath` with `ELECTRON_RUN_AS_NODE=1`, so the
   native node-pty build matches); it owns every session and its scrollback (2 MB per session), listens on
-  `$XDG_RUNTIME_DIR/orbit-terminal/host.sock` (mode 0600 in a 0700 folder), stops after 30 seconds with no sessions and
-  no window, and keeps running while sessions exist. **End All Sessions and Quit** stops it.
+  `$XDG_RUNTIME_DIR/orbit-terminal/host.sock` (mode 0600 in a 0700 folder; on macOS the same socket in the runtime
+  folder; on Windows a named pipe `\\.\pipe\orbit-terminal-<id>`, which is only open to the same account), stops after
+  30 seconds with no sessions and no window, and keeps running while sessions exist. **End All Sessions and Quit**
+  stops it.
+- **Each system's folders**: settings and data under `~/.config` and `~/.local/share` on Linux (XDG), under
+  `~/Library/Application Support/Orbit Terminal` on macOS, and under `%APPDATA%` (settings) and `%LOCALAPPDATA%` (data)
+  on Windows. `ORBIT_CONFIG_DIR`, `ORBIT_DATA_DIR` and `ORBIT_RUNTIME_DIR` override them. The default shell is `$SHELL`
+  on Linux and macOS and PowerShell on Windows (`ORBIT_WINDOWS_SHELL` overrides it). The process panel reads `/proc` on
+  Linux and `ps` on macOS; on Windows it stays empty for now.
 - **Terminal renderer**: xterm.js with the fit, search and web-links add-ons.
 - **Local database**: SQLite through Node's built-in `node:sqlite` (no second native module).
 - **Security rules for the window** (must hold in every phase):
@@ -39,7 +46,11 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
   - Links open in the system browser; the window never navigates away from the app.
 - **Window**: 1180 × 760 by default, 720 × 480 minimum, hidden-inset title bar, background `#171b1d` (the dark canvas,
   so no white flash on start).
-- **Packaging**: `electron-builder`, Linux directory build (`--linux dir`), app ID `com.orbit.terminal`.
+- **Packaging**: `electron-builder`, app ID `com.orbit.terminal`, output in `release/`. Linux: AppImage and deb
+  (`npm run electron:build:linux`), or an unpacked folder for quick checks (`npm run electron:build`). macOS: dmg
+  (`npm run electron:build:mac`, built on a Mac). Windows: an NSIS installer for the current user
+  (`npm run electron:build:win`, built on Windows). Each package registers the `orbit://` link (RFC 0005). A build is
+  made on the system it is for, because node-pty is compiled for it.
 - **Checks**: TypeScript (`tsc -b`) and oxlint must pass before a change is done.
 
 ## 3. Implementation
@@ -48,7 +59,13 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
 - *Built (25 December 2026):* node-pty and xterm.js; the Orbit host with sessions that survive closing the window; the
   narrow bridge; native menus (File, Edit, View, Help) with shortcuts; electron-builder output moved to `release/`; the
   smoke check (`npm run smoke`), which opens the real window, can type into the first session and saves a screenshot.
-  *Not yet:* packaged build tried on another machine; builds for other systems.
+  *Not yet:* packaged build tried on another machine.
+- *Built (25 December 2026):* builds for other systems: each system's folders, a named pipe for the host on Windows,
+  PowerShell as the Windows default shell, the keychain on macOS (`security`) and Windows (DPAPI, RFC 0010), process
+  stats from `ps` on macOS, and electron-builder targets (AppImage, deb, dmg, NSIS). The Linux AppImage and deb are built
+  and the unpacked package was run here: the host starts from inside the package and a shell runs.
+  *Not yet:* the macOS and Windows builds tried on those systems; the process panel on Windows; code signing and
+  notarisation; an application icon.
 - *Built (25 December 2026):* the Orbit server (`server/`): account service, sync store and relay in one Node.js process
   with `node:http`, `ws` and `node:sqlite`; the web client as a second Vite entry (`web.html`) served by it
   ([running it](../operations/server.md)).
@@ -59,7 +76,8 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
   modules in `electron/features/`.
 - Preload (`electron/preload.cjs`): the bridge, one named call per action.
 - Orbit host (`electron/host/host.cjs`, `electron/host/session.cjs`) and its client (`electron/lib/host-client.cjs`);
-  message framing (`electron/lib/ndjson.cjs`); folders (`electron/lib/paths.cjs`).
+  message framing (`electron/lib/ndjson.cjs`); each system's folders and the host socket or pipe
+  (`electron/lib/paths.cjs`); process stats (`electron/lib/procstats.cjs`).
 - Interface entry (`index.html`, `src/main.tsx`); bridge types (`src/types.ts`).
 - Tests: `tests/unit.test.cjs` (plain Node) and `tests/host.test.cjs` (real bash on a pseudo-terminal, run with
   Electron's Node: `npm run test:host`).
@@ -83,6 +101,7 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
 
 | An Orbit service on servers (25 December 2026) | Account service, end-to-end encrypted sync store and session relay (RFCs 0005, 0009). The first parts of the product not on the person's machine. |
 | Server stack: one Node.js process with `node:http`, `ws` and `node:sqlite` (25 December 2026) | Same language and database as the app, two dependencies, easy to self-host; answers the open question. Split into services only if load asks for it. |
+| Builds for macOS and Windows from the same code (25 December 2026) | System differences stay in a few small modules (folders, host socket or pipe, keychain, process stats, default shell), each with tests that run on Linux. Windows uses a named pipe because it has no Unix sockets with file permissions. |
 | Keep the interface runnable in a browser (25 December 2026) | The web client shares the theme, terminal colours and styles; system access stays behind the preload bridge or the relay. |
 
 *Proposed (25 December 2026):*

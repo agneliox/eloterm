@@ -15,7 +15,9 @@ const SCROLLBACK_LIMIT = 2 * 1024 * 1024
 const OUTPUT_TAIL_LIMIT = 16 * 1024
 const integrationDir = path.join(__dirname, '..', 'shell-integration')
 
-function defaultShell() {
+// The person's own shell (RFC 0001); on Windows, PowerShell.
+function defaultShell(platform = process.platform) {
+  if (platform === 'win32') return process.env.ORBIT_WINDOWS_SHELL || 'powershell.exe'
   return process.env.SHELL || os.userInfo().shell || '/bin/bash'
 }
 
@@ -244,7 +246,7 @@ class Session extends EventEmitter {
 }
 
 function onPath(program) {
-  for (const dir of (process.env.PATH || '/usr/bin:/bin').split(':')) {
+  for (const dir of (process.env.PATH || '/usr/bin:/bin').split(path.delimiter)) {
     const candidate = path.join(dir, program)
     try {
       fs.accessSync(candidate, fs.constants.X_OK)

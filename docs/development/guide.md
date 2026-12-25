@@ -40,10 +40,33 @@ The desktop app from a production build:
 npm run electron:start
 ```
 
-Packaged Linux build, written to `release/`:
+Unpacked Linux build for a quick check, written to `release/linux-unpacked/`:
 
 ```bash
 npm run electron:build
+```
+
+Run it:
+
+```bash
+release/linux-unpacked/orbit-terminal
+```
+
+Linux packages (AppImage and deb) in `release/`:
+
+```bash
+npm run electron:build:linux
+```
+
+The AppImage needs FUSE; without it, use the deb or the unpacked folder. A macOS dmg is built on a Mac and a Windows
+installer on Windows, because node-pty is compiled for the system it runs on:
+
+```bash
+npm run electron:build:mac
+```
+
+```bash
+npm run electron:build:win
 ```
 
 `npm run dev` serves the page alone in a browser; it says the terminal needs the desktop app, because only the desktop
@@ -113,7 +136,8 @@ Bash sessions in a temporary home folder. `tests/service.unit.test.cjs` runs an 
 `tests/viewer.test.cjs` opens that machine from the desktop app's side; `tests/agents.test.cjs` drives Orbit's MCP
 server with a real MCP client; `tests/sandbox.test.cjs` checks the agent sandbox and is skipped without `bwrap`;
 `tests/layout.test.cjs` opens the real window (from `dist/`, so run `npm run build` first) at four widths and checks the
-narrow-layout rules, and is skipped without a display;
+narrow-layout rules, and is skipped without a display (it uses XWayland when `DISPLAY` is set, so it also works
+while the screen is locked);
 `tests/zsh.test.cjs` and `tests/fish.test.cjs` check the Zsh and Fish integrations and are skipped when the shell is
 not installed (`ORBIT_TEST_FISH` names an unpacked Fish; it may also need `LD_LIBRARY_PATH` for its libraries). Without installing Zsh, an
 unpacked Debian package works (`apt-get download zsh`, then `dpkg -x zsh_*.deb <folder>`):
@@ -145,6 +169,8 @@ ORBIT_CONFIG_DIR=/tmp/orbit-smoke/config ORBIT_DATA_DIR=/tmp/orbit-smoke/data OR
 
 - **`Cannot find module ... pty.node` or "was compiled against a different Node.js version"**: run
   `npm run rebuild-native`.
+- **The smoke screenshot is blank on a locked screen**: a locked Wayland session stops drawing windows. Add
+  `-- --ozone-platform=x11` to `npm run smoke` to draw through XWayland.
 - **Port 5174 already in use**: another `electron:dev` is running. Stop it.
 - **Sessions from an old version keep coming back**: the host from before is still running. **File → End All Sessions
   and Quit**, then start again.

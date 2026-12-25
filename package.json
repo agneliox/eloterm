@@ -2,6 +2,12 @@
   "name": "orbit-terminal",
   "private": true,
   "version": "0.1.0",
+  "description": "A terminal emulator with sessions that outlive the window, AI help, sync and live sharing",
+  "homepage": "https://github.com/agneliox/eterminal",
+  "author": {
+    "name": "Orbit Terminal"
+  },
+  "desktopName": "orbit-terminal.desktop",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -20,7 +26,10 @@
     "electron:build": "npm run build && electron-builder --linux dir",
     "smoke": "npm run build && ORBIT_SMOKE_SCREENSHOT=${ORBIT_SMOKE_SCREENSHOT:-smoke.png} electron .",
     "server": "node server/index.cjs",
-    "server:dev": "ORBIT_DEV_PROVIDER=1 node server/index.cjs"
+    "server:dev": "ORBIT_DEV_PROVIDER=1 node server/index.cjs",
+    "electron:build:linux": "npm run build && electron-builder --linux AppImage deb",
+    "electron:build:mac": "npm run build && electron-builder --mac dmg",
+    "electron:build:win": "npm run build && electron-builder --win nsis"
   },
   "build": {
     "appId": "com.orbit.terminal",
@@ -45,7 +54,32 @@
       "electron/shell-integration/**",
       "electron/host/**",
       "electron/lib/**"
-    ]
+    ],
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "System;TerminalEmulator",
+      "executableName": "orbit-terminal",
+      "maintainer": "Orbit Terminal",
+      "syncDesktopName": true
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.developer-tools"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false
+    }
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

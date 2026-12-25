@@ -38,5 +38,6 @@ Each phase ships complete pieces. Struck-through items are built; the rest is op
    ([RFC 0008](rfcs/0008-ai-assistant-agents-and-mcp.md))~~ built 25 December 2026; registered Orbit OAuth apps and a production
    server ([running it](operations/server.md)).
 6. **Quality**: ~~automated checks for narrow layouts~~ built 25 December 2026; automated tests for interactions; a
-   packaged Linux release; an outside security
+   packaged Linux release (~~AppImage and deb builds~~ built 25 December 2026; publishing them is next); ~~macOS and
+   Windows builds from the same code~~ built 25 December 2026, to be tried on those systems; an outside security
    review before the service opens to the public.

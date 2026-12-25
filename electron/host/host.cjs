@@ -338,7 +338,10 @@ function serveLocal(host, socketPath) {
     })
     socket.on('error', () => socket.destroy())
   })
-  server.listen(socketPath, () => fs.chmodSync(socketPath, 0o600))
+  // a Unix socket is made private to the person; a Windows named pipe is private to the user by default
+  server.listen(socketPath, () => {
+    if (process.platform !== 'win32') fs.chmodSync(socketPath, 0o600)
+  })
   host.server = server
   return server
 }

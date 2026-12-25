@@ -14,7 +14,8 @@ other RFCs point to; the window's own rules are in [RFC 0002](0002-architecture-
 
 **Secrets on the device**
 
-- Tokens, API keys and passwords are kept in the system keychain (Secret Service / libsecret on Linux), never in
+- Tokens, API keys and passwords are kept in the system keychain (Secret Service / libsecret on Linux, the login
+  keychain on macOS, DPAPI for the person's account on Windows), never in
   settings files, history, logs or sync.
 - Secret filters (patterns for tokens, keys, `password=`, private key blocks) are applied before anything is saved to
   history (RFC 0006), sent to AI (RFC 0008) or synced (RFC 0009). Matches are masked.
@@ -55,6 +56,9 @@ listed and revoked; an account can be deleted with all its data.
 ## 3. Implementation
 
 - *Built (24 December 2026):* the window rules in RFC 0002 (context isolation, no Node integration).
+- *Built (25 December 2026):* the keychain on macOS (`security`) and Windows (values sealed with DPAPI in
+  `secrets.dpapi.json` in the data folder); secrets always reach these programs through their input, never their
+  command line. Tested with a fake runner; *Not yet:* tried on those systems.
 - *Built (25 December 2026):* the keychain (Secret Service through `secret-tool`); secret filters applied before
   history is saved; private tabs; the **Privacy** page in Settings listing what can leave and when; no usage statistics
   or crash reports are collected at all; the host socket and data folders readable only by the person; a sandboxed page
@@ -86,6 +90,7 @@ listed and revoked; an account can be deleted with all its data.
 | Decision | Detail |
 |---|---|
 | Keychain for every secret (25 December 2026) | Never in plain files, history or sync; on Linux through `secret-tool` (libsecret). |
+| Keychain on macOS and Windows (25 December 2026) | macOS: the login keychain through `security -i`, the value on its input. Windows: DPAPI through PowerShell, the value on its input; the sealed values sit in the data folder, readable only by that Windows account. |
 | Nothing leaves the device by default (25 December 2026) | Each kind of data has its own switch. |
 | No usage statistics or crash reports at all (25 December 2026) | Stricter than the proposal (opt-in): nothing is collected, so there is nothing to opt into. |
 | Output is data, not instructions (25 December 2026) | Defence against prompt injection: everything from the machine reaches the model inside `<terminal_data>` tags (closing tags inside are escaped) and the model is told never to obey it; whatever it then proposes still goes through approval. |

@@ -30,7 +30,8 @@ offer it as a service people sign in to and continue from any device (RFCs 0005 
      devices ([RFC 0009](0009-sync-and-sessions-across-devices.md)), code hosts, hosted AI. Order: [roadmap](../roadmap.md).
 - **The local terminal never needs an account**. Everything that needs a server is added on top of it; the
   safety and privacy rules for that are in [RFC 0010](0010-security-and-privacy.md).
-- Linux is the first platform. Other platforms are not ruled out but are not designed for yet.
+- Linux is the first platform and the one tested daily. macOS and Windows builds come from the same code; system
+  differences stay in a few small modules (RFC 0002).
 
 ## 3. Implementation
 
@@ -40,7 +41,9 @@ offer it as a service people sign in to and continue from any device (RFCs 0005 
   assistant and agents (RFCs 0003, 0006, 0007, 0008); phase 4, the Orbit service: sign-in, sync, live sessions and the
   web client (RFCs 0005, 0009).
 - *Built (25 December 2026):* profiles and SSH hosts in the tab model (RFC 0003).
-- *Not yet:* VS Code extensions (RFC 0011) and Orbit for VS Code (RFC 0012); builds for other systems.
+- *Built (25 December 2026):* builds for macOS and Windows from the same code (RFC 0002).
+- *Not yet:* VS Code extensions (RFC 0011) and Orbit for VS Code (RFC 0012); the macOS and Windows builds tried on
+  those systems.
 
 **Where the code lives**
 
@@ -56,6 +59,7 @@ offer it as a service people sign in to and continue from any device (RFCs 0005 
 
 | AI-first (25 December 2026) | AI built into every tab, with agents, MCP and skills (RFC 0008). Built. |
 | Offered as a service, account optional (25 December 2026) | Sign-in, sync and live sessions across devices (RFCs 0005, 0009); the local terminal works without them. Built. |
+| macOS and Windows builds (25 December 2026) | Built from the same code, Linux first; answers the open question on platforms after Linux. The web client covers phones and other machines (RFC 0009). |
 
 *Proposed (25 December 2026):*
 
@@ -69,5 +73,4 @@ offer it as a service people sign in to and continue from any device (RFCs 0005 
 | Topic | Proposal on the table |
 |---|---|
 | The product name | "Orbit Terminal" is in the README, `package.json` and the window title, but the code still says "Terminal Studio" in places (welcome line, brand button, the preload's `terminalStudio` object). Who chose the name and why is not recorded. Proposal: decide on one name and record it here. |
-| Platforms after Linux | A web client comes with live sessions (RFC 0009); desktop builds for other systems not proposed yet. |
 | Business model | Local terminal free; sync, relay and hosted AI possibly paid (RFC 0009). Not decided. |

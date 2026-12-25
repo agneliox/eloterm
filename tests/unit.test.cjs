@@ -135,3 +135,55 @@ Host bastion # jump host
   assert.equal(hosts[1].port, 2222)
   assert.equal(hosts[2].identityFile, '~/.ssh/bastion')
 })
+
+test('other systems: folders, the host pipe on Windows and macOS process lists (RFC 0002)', () => {
+  const paths = require('../electron/lib/paths.cjs')
+  const os = require('node:os')
+  assert.equal(paths.systemDir('config', 'darwin'), path.join(os.homedir(), 'Library', 'Application Support', 'Orbit Terminal'))
+  assert.equal(paths.systemDir('config', 'win32', { APPDATA: 'C:\\Users\\a\\AppData\\Roaming' }), path.join('C:\\Users\\a\\AppData\\Roaming', 'Orbit Terminal'))
+  assert.equal(paths.systemDir('data', 'win32', { LOCALAPPDATA: 'L' }), path.join('L', 'Orbit Terminal'))
+  assert.equal(paths.systemDir('data', 'linux', { XDG_DATA_HOME: '/x' }), '/x/orbit-terminal')
+  assert.match(paths.socketPath('win32'), /^\\\\\.\\pipe\\orbit-terminal-[0-9a-f]{16}$/)
+  assert.equal(paths.socketPath('win32'), paths.socketPath('win32'))
+
+  const { parsePs } = require('../electron/lib/procstats.cjs')
+  const procs = parsePs([
+    '  501   400   501   501 Ss    2048   0:01.50 -zsh',
+    '  777   501   777   501 S+   10240   1:02.25 node server.js --port 3000',
+    'garbage',
+  ].join('\n'))
+  assert.equal(procs.size, 2)
+  const node = procs.get(777)
+  assert.equal(node.ppid, 501)
+  assert.equal(node.tpgid, 501)
+  assert.equal(node.rss, 10240 * 1024)
+  assert.equal(node.command, 'node server.js --port 3000')
+})
+
+test('keychain backends: secrets go through input, never the command line (RFC 0010)', async () => {
+  const { backend } = require('../electron/lib/keychain.cjs')
+  const calls = []
+  const fakeRun = (program, args, input) => {
+    calls.push({ program, args, input })
+    if (program === 'powershell.exe') return Promise.resolve(`sealed:${input}\n`)
+    return Promise.resolve('value\n')
+  }
+  const secret = 'sk-"x\\y'
+  await backend('darwin', fakeRun).set('ai.anthropic', secret)
+  assert.deepEqual(calls[0].args, ['-i'])
+  assert.equal(calls[0].input, 'add-generic-password -U -s orbit-terminal -a "ai.anthropic" -l "Orbit Terminal: ai.anthropic" -w "sk-\\"x\\\\y"\n')
+  assert.equal(await backend('darwin', fakeRun).get('ai.anthropic'), 'value')
+
+  await backend('linux', fakeRun).set('ai.anthropic', secret)
+  assert.equal(calls.at(-1).program, 'secret-tool')
+  assert.equal(calls.at(-1).input, secret)
+
+  const dir = require('node:fs').mkdtempSync(path.join(require('node:os').tmpdir(), 'orbit-dpapi-'))
+  const win = backend('win32', fakeRun, () => dir)
+  await win.set('ai.anthropic', secret)
+  const stored = JSON.parse(require('node:fs').readFileSync(path.join(dir, 'secrets.dpapi.json'), 'utf8'))
+  assert.equal(stored['ai.anthropic'], `sealed:${Buffer.from(secret).toString('base64')}`)
+  for (const call of calls) assert.ok(!call.args.join(' ').includes(secret))
+  await win.remove('ai.anthropic')
+  assert.equal(await win.get('ai.anthropic'), null)
+})

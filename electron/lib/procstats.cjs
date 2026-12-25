@@ -1,6 +1,9 @@
-// Session figures for the process panel (RFC 0003), read from /proc on Linux: the processes under a
-// session's shell, CPU and memory, and the foreground process (used to recognise AI tools, RFC 0008).
+// Session figures for the process panel (RFC 0003): the processes under a session's shell, CPU and memory, and the
+// foreground process (used to recognise AI tools, RFC 0008). Read from /proc on Linux and from `ps` on macOS; Windows
+// shows no process list yet (RFC 0002).
 const fs = require('node:fs')
+const path = require('node:path')
+const { execFileSync } = require('node:child_process')
 
 const CLK_TCK = 100
 const PAGE_SIZE = 4096
@@ -28,7 +31,39 @@ function readStat(pid) {
   }
 }
 
+// `ps -A -o pid=,ppid=,pgid=,tpgid=,stat=,rss=,time=,args=` on macOS: rss in KiB, time as [[dd-]hh:]mm:ss[.cc].
+function parsePs(output) {
+  const stats = new Map()
+  for (const line of String(output).split('\n')) {
+    const m = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(-?\d+)\s+(\S+)\s+(\d+)\s+(\S+)\s+(.*)$/.exec(line)
+    if (!m) continue
+    const [, pid, ppid, pgrp, tpgid, state, rss, time, args] = m
+    const [days, clock] = time.includes('-') ? time.split('-') : ['0', time]
+    const seconds = clock.split(':').reduce((total, part) => total * 60 + Number(part), 0) + Number(days) * 86400
+    const command = args.trim()
+    stats.set(Number(pid), {
+      pid: Number(pid),
+      comm: path.basename(command.split(' ')[0] || ''),
+      command,
+      state: state[0],
+      ppid: Number(ppid),
+      pgrp: Number(pgrp),
+      tpgid: Number(tpgid),
+      ticks: Math.round(seconds * CLK_TCK),
+      rss: Number(rss) * 1024,
+    })
+  }
+  return stats
+}
+
 function allStats() {
+  if (process.platform === 'darwin') {
+    try {
+      return parsePs(execFileSync('ps', ['-A', '-o', 'pid=,ppid=,pgid=,tpgid=,stat=,rss=,time=,args='], { encoding: 'utf8', timeout: 2000 }))
+    } catch {
+      return new Map()
+    }
+  }
   const stats = new Map()
   let names = []
   try {
@@ -95,7 +130,7 @@ class ProcSampler {
       return {
         pid: stat.pid,
         name: stat.comm,
-        command: readCmdline(stat.pid),
+        command: stat.command ?? readCmdline(stat.pid),
         state: stat.state === 'R' ? 'running' : stat.state === 'Z' ? 'zombie' : stat.state === 'T' ? 'stopped' : 'idle',
         cpu: Math.round(cpuPercent * 10) / 10,
         memory: stat.rss,
@@ -115,4 +150,4 @@ class ProcSampler {
   }
 }
 
-module.exports = { ProcSampler, readCwd }
+module.exports = { ProcSampler, readCwd, parsePs }

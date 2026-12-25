@@ -12,7 +12,7 @@ built) · **Future** (waits for something outside our control).
 | RFC | Title | Status |
 | --- | --- | --- |
 | [0001](0001-product-vision-and-scope.md) | Product Vision and Scope | Accepted; phases 1 to 4 built 25 Dec 2026 |
-| [0002](0002-architecture-and-technology.md) | Architecture and Technology | Accepted; real terminal built 25 Dec 2026 (node-pty, xterm.js, Orbit host) |
+| [0002](0002-architecture-and-technology.md) | Architecture and Technology | Accepted; real terminal built 25 Dec 2026 (node-pty, xterm.js, Orbit host); Linux packages built, macOS and Windows builds written |
 | [0004](0004-design-themes-and-layout.md) | Design, Themes and Layout | Accepted; built 24 Dec 2026; system theme 25 Dec 2026 |
 | [0010](0010-security-and-privacy.md) | Security and Privacy (secrets, data leaving the device, AI permissions) | Accepted; built 25 Dec 2026 (keychain, secret filters, AI safeguards, encrypted sync and sessions); outside review pending |
 

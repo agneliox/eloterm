@@ -32,7 +32,10 @@ screenshot. All passed on 25 December 2026. See [development/guide.md](developme
 
 ## Not yet tested
 
-- The packaged build (`npm run electron:build`) on a machine other than the development one.
+- The packaged build on a machine other than the development one (the Linux AppImage and deb are built; the unpacked
+  package runs here).
+- The macOS and Windows builds: written and unit-tested on Linux, not yet built or run on those systems; the process
+  panel stays empty on Windows.
 - GitHub and GitLab for real: Orbit has no registered OAuth app yet.
 - Anthropic, OpenAI and Gemini with real keys (no keys on the development machine; tested against local fakes of their
   APIs). MCP servers over HTTP.
