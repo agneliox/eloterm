@@ -6,6 +6,8 @@ const path = require('node:path')
 const { HostClient } = require('./lib/host-client.cjs')
 const { Settings } = require('./lib/settings.cjs')
 const { HistoryStore } = require('./lib/history.cjs')
+const shellHistory = require('./lib/shell-history.cjs')
+const { maskSecrets } = require('./lib/secrets.cjs')
 const paths = require('./lib/paths.cjs')
 const keychain = require('./lib/keychain.cjs')
 
@@ -19,6 +21,12 @@ let history = null
 
 function send(channel, payload) {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload)
+}
+
+// Removes entries older than the chosen limit (RFC 0006); 0 keeps everything.
+function pruneHistory() {
+  const days = Number(settings.get().history.keepDays) || 0
+  if (history && days > 0) history.prune(Date.now() - days * 86400000)
 }
 
 function hostConfigFromSettings(values) {
@@ -112,6 +120,26 @@ function registerCore() {
     history.delete(String(id))
     features.emit('history-changed')
     return true
+  })
+  // Importing the shell's own history, once, on request (RFC 0006).
+  ipcMain.handle('history:import-sources', () => shellHistory.sources().map((s) => ({ ...s, imported: history.getMeta(`imported:${s.path}`) })))
+  ipcMain.handle('history:import', (_event, file) => {
+    const source = shellHistory.sources().find((s) => s.path === file)
+    if (!source) throw new Error('That history file is not one Orbit knows.')
+    const fs = require('node:fs')
+    const found = shellHistory.parse(source.shell, fs.readFileSync(source.path, 'utf8'), fs.statSync(source.path).mtimeMs)
+    const { secretAction } = settings.get().history
+    const entries = []
+    for (const e of found) {
+      const masked = maskSecrets(e.command) // secrets are masked or dropped like any recorded command (RFC 0010)
+      if (masked.found && secretAction === 'drop') continue
+      entries.push({ command: masked.text, startedAt: e.startedAt })
+    }
+    const added = history.importEntries(entries, { device: require('node:os').hostname() })
+    history.setMeta(`imported:${source.path}`, Date.now())
+    pruneHistory()
+    features.emit('history-changed')
+    return { found: found.length, added }
   })
   ipcMain.handle('history:clear', () => {
     history.clear()
@@ -236,6 +264,8 @@ function createWindow() {
 app.whenReady().then(async () => {
   nativeTheme.themeSource = settings.get().theme
   history = new HistoryStore(paths.historyDb())
+  pruneHistory()
+  setInterval(pruneHistory, 60 * 60 * 1000).unref()
   registerCore()
   loadFeatures()
   buildMenu()

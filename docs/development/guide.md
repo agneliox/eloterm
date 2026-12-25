@@ -111,7 +111,8 @@ npm test
 Electron). The host tests start real Bash sessions in a temporary home folder. `tests/service.unit.test.cjs` runs an
 Orbit server in the test process (sign-in, devices, sync between simulated devices); `tests/remote.test.cjs` attaches a
 second device through its relay; `tests/agents.test.cjs` drives Orbit's MCP server with a real MCP client;
-`tests/zsh.test.cjs` checks the Zsh integration and is skipped when Zsh is not installed. Without installing Zsh, an
+`tests/zsh.test.cjs` and `tests/fish.test.cjs` check the Zsh and Fish integrations and are skipped when the shell is
+not installed (`ORBIT_TEST_FISH` names an unpacked Fish; it may also need `LD_LIBRARY_PATH` for its libraries). Without installing Zsh, an
 unpacked Debian package works (`apt-get download zsh`, then `dpkg -x zsh_*.deb <folder>`):
 
 ```bash

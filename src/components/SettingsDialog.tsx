@@ -96,6 +96,38 @@ function McpSettings({ settings }: { settings: Settings }) {
   )
 }
 
+// Importing the shell's own history once (RFC 0006); secrets are masked or dropped as for new commands.
+function ImportHistory() {
+  const bridge = orbit()!
+  const [list, setList] = useState<{ shell: string; path: string; imported: string | null }[]>([])
+  const [result, setResult] = useState<Record<string, string>>({})
+  useEffect(() => {
+    bridge.history.importSources().then(setList).catch(() => setList([]))
+  }, [bridge])
+  if (!list.length) return null
+  return (
+    <>
+      <h3 className="setting-heading">Import from your shell</h3>
+      {list.map((s) => (
+        <div className="mcp-row" key={s.path}>
+          <strong>{s.shell}</strong>
+          <code>{s.path}</code>
+          <small>{result[s.path] ?? (s.imported ? 'imported before' : '')}</small>
+          <button
+            className="text-button"
+            onClick={() => {
+              setResult((r) => ({ ...r, [s.path]: 'Importing…' }))
+              bridge.history.import(s.path)
+                .then((r) => setResult((all) => ({ ...all, [s.path]: `${r.added} added of ${r.found}` })))
+                .catch((e: Error) => setResult((all) => ({ ...all, [s.path]: e.message })))
+            }}
+          >Import</button>
+        </div>
+      ))}
+    </>
+  )
+}
+
 // Orbit as an MCP server (RFC 0008): off by default; each agent is allowed by name the first time it connects.
 function OutsideAgents() {
   const bridge = orbit()!
@@ -194,7 +226,17 @@ export function SettingsDialog({ settings, onClose }: Props) {
                 </label>
                 <Toggle label="Keep the last lines of failed commands" hint="Lets the assistant explain an error later. Off by default: output can hold secrets." checked={settings.history.keepFailedOutput} onChange={(v) => update({ history: { keepFailedOutput: v } })} />
                 <Toggle label="Ctrl+R opens Orbit's history search" hint="Turn off to give Ctrl+R back to the shell." checked={settings.history.ctrlR} onChange={(v) => update({ history: { ctrlR: v } })} />
+                <label className="setting-row">
+                  <span>Keep history for<small>Older commands are removed from this device; every synced device keeps the same limit.</small></span>
+                  <select value={settings.history.keepDays} onChange={(e) => update({ history: { keepDays: Number(e.target.value) } })}>
+                    <option value={0}>Forever</option>
+                    <option value={365}>1 year</option>
+                    <option value={90}>90 days</option>
+                    <option value={30}>30 days</option>
+                  </select>
+                </label>
                 <p className="setting-note">A command typed with a leading space is never recorded. Private terminals (Ctrl+Shift+P) record nothing.</p>
+                <ImportHistory />
               </>
             )}
             {section === 'ai' && (

@@ -43,7 +43,13 @@ function shellLaunch(shell, { integration, privateSession }) {
     env.ZDOTDIR = path.join(integrationDir, 'zsh')
     args = ['-i']
     integrated = true
+  } else if (integration && name === 'fish') {
+    const script = path.join(integrationDir, 'orbit.fish').replace(/'/g, "\\'")
+    args = ['--init-command', `source '${script}'`]
+    integrated = true
   }
+  // Fish keeps its own history file whatever HISTFILE says: private mode keeps nothing (RFC 0010).
+  if (privateSession && name === 'fish') args.unshift('--private')
   return { args, env, integrated }
 }
 
@@ -134,11 +140,11 @@ class Session extends EventEmitter {
         if (!this.current) break
         const finished = this.current
         this.current = null
-        // The next prompt often arrives in the same chunk as the end mark: keep only what came before it. Zsh also
-        // prints its end-of-line mark (a % or #, spaces, then a carriage return) just before the end mark (RFC 0006).
+        // The next prompt often arrives in the same chunk as the end mark: keep only what came before it. Zsh and Fish
+        // also print an end-of-line mark (%, # or ⏎, spaces, then a carriage return) just before it (RFC 0006).
         const end = finished.output.lastIndexOf('\x1b]133;D')
         const raw = end === -1 ? finished.output : finished.output.slice(0, end)
-        const outputTail = stripAnsi(raw).replace(/[%#] *\r \r\r?$/, '').slice(-OUTPUT_TAIL_LIMIT)
+        const outputTail = stripAnsi(raw).replace(/[%#⏎] {2,}\r[^\n]*$/, '').slice(-OUTPUT_TAIL_LIMIT)
         const entry = {
           id: crypto.randomUUID(),
           command: finished.recorded ? finished.command : null,

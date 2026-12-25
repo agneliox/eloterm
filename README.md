@@ -28,7 +28,7 @@ encrypted and lets you open your running terminals from another device or a brow
 ```text
 Electron main ── window (React + xterm.js, sandboxed, preload bridge only)
      │ Unix socket
-Orbit host ── node-pty ──► your shell (bash, zsh), one per pane
+Orbit host ── node-pty ──► your shell (bash, zsh, fish), one per pane
      ├─ history database (SQLite)
      └─ (optional) WebSocket ──► Orbit server: accounts, encrypted sync store, relay ◄── web client, other devices
 ```
@@ -58,7 +58,7 @@ electron/mcp-server.cjs # Orbit as an MCP server for outside agents (stdio)
 electron/host/         # Orbit host: sessions on pseudo-terminals
 electron/ai/           # AI providers, prompts, agent approval rules, agents, MCP client, skills
 electron/lib/          # history, settings, keychain, secret filters, shell-integration marks
-electron/shell-integration/  # Bash and Zsh scripts loaded into each shell
+electron/shell-integration/  # Bash, Zsh and Fish scripts loaded into each shell
 server/                # Orbit server: account service, sync store, relay, serves the web client
 web.html, src/web/     # web client for opening your terminals from a browser
 tests/                 # unit tests, host and live-session tests (real Bash), service tests

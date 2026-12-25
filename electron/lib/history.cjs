@@ -159,6 +159,31 @@ class HistoryStore {
     return true
   }
 
+  // Retention (RFC 0006): entries older than the limit are removed for good on this device. Each device applies the
+  // same synced setting, so nothing needs to travel; deletion markers older than the limit go too.
+  prune(before) {
+    return Number(this.db.prepare('DELETE FROM entries WHERE started_at < ? OR (deleted = 1 AND updated_at < ?)').run(before, before).changes)
+  }
+
+  // Imports commands from the shell's own history; the same command at the same time is never added twice.
+  importEntries(entries, { device = null } = {}) {
+    const exists = this.db.prepare('SELECT 1 FROM entries WHERE command = ? AND started_at = ?')
+    let added = 0
+    this.db.exec('BEGIN')
+    try {
+      for (const e of entries) {
+        if (exists.get(e.command, e.startedAt)) continue
+        this.add({ command: e.command, startedAt: e.startedAt, device, tabTitle: 'imported' })
+        added += 1
+      }
+      this.db.exec('COMMIT')
+    } catch (error) {
+      this.db.exec('ROLLBACK')
+      throw error
+    }
+    return added
+  }
+
   getMeta(key) {
     const row = this.db.prepare('SELECT value FROM meta WHERE key = ?').get(key)
     return row ? row.value : null

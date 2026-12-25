@@ -42,6 +42,8 @@ contextBridge.exposeInMainWorld('orbit', {
     search: invoke('history:search'),
     delete: invoke('history:delete'),
     clear: invoke('history:clear'),
+    importSources: invoke('history:import-sources'),
+    import: invoke('history:import'),
   },
   git: {
     status: invoke('git:status'),

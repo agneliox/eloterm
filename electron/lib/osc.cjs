@@ -90,6 +90,8 @@ function stripAnsi(text) {
     .replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, '')
     .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '')
     .replace(/\x1b[@-Z\\-_]/g, '')
+    .replace(/\x1b[()*+][0-9A-Za-z]/g, '') // character set selection, e.g. ESC ( B from Fish
+    .replace(/\x1b[=>78]/g, '') // keypad modes, save and restore cursor
     .replace(/\r\n/g, '\n')
     .replace(/[^\n\r\t\x20-\x7e\u00a0-\uffff]/g, '')
   /* eslint-enable no-control-regex */

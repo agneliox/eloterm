@@ -12,6 +12,7 @@ const DEFAULTS = {
     secretAction: 'mask', // 'mask' | 'drop'
     keepFailedOutput: false,
     ctrlR: true, // Ctrl+R opens Orbit's search; off gives Ctrl+R back to the shell
+    keepDays: 0, // retention limit in days; 0 keeps everything (RFC 0006)
   },
   ai: {
     provider: null, // chosen on first use (RFC 0008)

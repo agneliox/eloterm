@@ -3,7 +3,7 @@
 - **Status**: Accepted; built (25 December 2026)
 - **Module**: Command history (record, search, reuse)
 - **Needs**: RFC 0002 (a real shell), RFC 0010 (secret filtering)
-- **Updated**: 25 December 2026 (Zsh tested)
+- **Updated**: 25 December 2026 (Fish, import, retention)
 
 ## 1. Summary
 
@@ -32,7 +32,7 @@ commands, so AI can explain the error ([RFC 0008](0008-ai-assistant-agents-and-m
 this: a small script, loaded into Bash, Zsh or Fish, marks the prompt, the command, its output and its exit code with
 standard escape sequences (OSC 133, as used by other terminals), the command line with OSC 633;E and the folder with
 OSC 7. Orbit Terminal loads it into each new shell after the person's own setup (`~/.bashrc`; for Zsh, the person's
-own files through `ZDOTDIR`), once the person turns it on: the first window shows **Turn on shell integration?** with
+own files through `ZDOTDIR`; for Fish, after `config.fish` with `--init-command`), once the person turns it on: the first window shows **Turn on shell integration?** with
 **Turn on** and **Not now**, and Settings can change it later. Without it, no history is recorded and a pane says
 "shell integration off" in the status bar.
 
@@ -68,7 +68,11 @@ own files through `ZDOTDIR`), once the person turns it on: the first window show
   `tests/zsh.test.cjs` (real Zsh 5.9: the person's own files still load, recording, exit codes, leading space, folders
   with spaces, escaping; skipped where no Zsh is installed). The output kept for a command stops at its end mark, so
   the next prompt (and Zsh's end-of-line `%`) is not part of it.
-  *Not yet:* Fish; importing existing shell history; a retention limit.
+- *Built (25 December 2026):* Fish integration (`electron/shell-integration/orbit.fish`; a private terminal starts Fish
+  in `--private` mode so its own history file keeps nothing), checked by `tests/fish.test.cjs` with Fish 4.0; Settings →
+  History → **Keep history for** (Forever, 1 year, 90 days, 30 days), applied at start and every hour; **Import from
+  your shell** for `~/.bash_history`, `~/.zsh_history` and Fish's `fish_history`, with secrets masked or dropped and no
+  duplicates on a second import. Checked by `tests/unit.test.cjs`.
 
 **Where the code lives**
 
@@ -88,6 +92,9 @@ own files through `ZDOTDIR`), once the person turns it on: the first window show
 | Ask before turning shell integration on (25 December 2026) | It changes what runs in the person's shell, so it starts off and the first window asks. |
 | Output not kept by default (25 December 2026) | Size and secrets. |
 | Ctrl+R opens Orbit's search, with a setting to give it back (25 December 2026) | Follows the specification; people who rely on the shell's reverse search can switch it off. |
+| Import on request, not on first run (25 December 2026) | Answers the open question: Settings lists the history files found and imports one when asked; reading the shell's files unasked would surprise people. |
+| History kept forever by default, with a limit (25 December 2026) | Answers the open question. The limit removes old entries for good on each device; it is a synced setting, so no deletions travel. |
+| Fish private mode (25 December 2026) | Fish ignores `HISTFILE`; `--private` is its own way to keep nothing. |
 | Zsh tested with an unpacked Debian package (25 December 2026) | The development machine has no Zsh installed; the test takes `ORBIT_TEST_ZSH` so an unpacked copy can be used, and runs by itself wherever Zsh is installed. |
 | Recording happens in the host (25 December 2026) | The host sees every command, even with the window closed. |
 | Sync off by default, end-to-end encrypted (25 December 2026) | History is among the most sensitive data on a machine (RFC 0009). |
@@ -96,6 +103,4 @@ own files through `ZDOTDIR`), once the person turns it on: the first window show
 
 | Topic | Proposal on the table |
 |---|---|
-| Import existing shell history | Offer a one-time import of `~/.bash_history` and `~/.zsh_history` on first run. |
-| How long history is kept | Forever by default, with a limit in settings. |
 | History of commands run on SSH hosts | Recorded when shell integration runs on the remote host too. |

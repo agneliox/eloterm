@@ -72,7 +72,7 @@ export type Settings = {
   theme: 'system' | 'dark' | 'light'
   shellIntegration: boolean | null
   keepSessionsRunning: boolean
-  history: { enabled: boolean; secretAction: 'mask' | 'drop'; keepFailedOutput: boolean; ctrlR: boolean }
+  history: { enabled: boolean; secretAction: 'mask' | 'drop'; keepFailedOutput: boolean; ctrlR: boolean; keepDays: number }
   ai: {
     provider: ProviderId | null
     models: Record<ProviderId, string>
@@ -197,6 +197,8 @@ export type OrbitBridge = {
     search: (filters: Record<string, unknown>) => Promise<CommandEntry[]>
     delete: (id: string) => Promise<boolean>
     clear: () => Promise<boolean>
+    importSources: () => Promise<{ shell: string; path: string; imported: string | null }[]>
+    import: (path: string) => Promise<{ found: number; added: number }>
   }
   git: {
     status: (cwd: string) => Promise<GitStatus>

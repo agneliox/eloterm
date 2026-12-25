@@ -27,6 +27,10 @@ test('osc scanner reports unrecorded commands', () => {
   assert.deepEqual(new OscScanner().push('\x1b]633;U\x07'), [{ type: 'command-unrecorded' }])
 })
 
+test('stripAnsi removes character set and keypad sequences', () => {
+  assert.equal(stripAnsi('\x1b(Bok\x1b=\x1b>\x1b7\x1b8 done'), 'ok done')
+})
+
 test('stripAnsi leaves plain text', () => {
   assert.equal(stripAnsi('\x1b[31mred\x1b[0m\r\nnext\x1b]133;D;0\x07'), 'red\nnext')
 })
@@ -81,4 +85,23 @@ test('saved workspaces: same name replaces, private tabs are skipped, newer wins
   assert.equal(store.all()[0].deleted, true)
   assert.ok(store.applyRemote({ id: first.id, name: 'Web', tabs: [{ title: 'c', panes: [{ cwd: '/c' }] }], updatedAt: Date.now() + 1000 }))
   assert.equal(store.list()[0].tabs[0].title, 'c')
+})
+
+test('shell history import: bash, zsh and fish formats; retention removes old entries', () => {
+  const { parse } = require('../electron/lib/shell-history.cjs')
+  const bash = parse('bash', '#1700000000\nls -la\n echo hidden\nmake\n', 1750000000000)
+  assert.deepEqual(bash, [{ command: 'ls -la', startedAt: 1700000000000 }, { command: 'make', startedAt: 1749999999999 }])
+  const zsh = parse('zsh', ': 1700000001:0;git status\n: 1700000002:3;for i in 1 2; do\\\necho $i; done\nplain\n')
+  assert.deepEqual(zsh.slice(0, 2), [{ command: 'git status', startedAt: 1700000001000 }, { command: 'for i in 1 2; do\necho $i; done', startedAt: 1700000002000 }])
+  assert.equal(zsh[2].command, 'plain')
+  const fish = parse('fish', '- cmd: echo a\\nb\n  when: 1700000003\n  paths:\n    - x\n- cmd: cd \\\\srv\n  when: 1700000004\n')
+  assert.deepEqual(fish, [{ command: 'echo a\nb', startedAt: 1700000003000 }, { command: 'cd \\srv', startedAt: 1700000004000 }])
+
+  const store = new HistoryStore(path.join(require('../electron/lib/paths.cjs').ensure(process.env.ORBIT_DATA_DIR), 'import.sqlite'))
+  assert.equal(store.importEntries(bash), 2)
+  assert.equal(store.importEntries(bash), 0, 'importing twice adds nothing')
+  store.add({ command: 'recent', startedAt: Date.now() })
+  assert.equal(store.prune(Date.now() - 86400000), 2)
+  assert.deepEqual(store.search({}).map((e) => e.command), ['recent'])
+  store.close()
 })
