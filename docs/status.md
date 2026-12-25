@@ -27,7 +27,7 @@ screenshot. All passed on 25 December 2026. See [development/guide.md](developme
 | Keychain, secret filters, Privacy page, no statistics collected | Built | [0010](rfcs/0010-security-and-privacy.md) |
 | AI: Anthropic, OpenAI-compatible, Ollama and Gemini providers; assistant panel (ask, command from words, fix, explain, next-command chips, preview before sending); commit messages; agents in their own tab with approval modes and a log; MCP client; Orbit as an MCP server for outside agents; skills; saved conversations; a model per task; agents in a bubblewrap sandbox; past agents with replay; Orbit AI through the account | Built; tested against fake providers and a real local model (Ollama, qwen3.5) | [0008](rfcs/0008-ai-assistant-agents-and-mcp.md) |
 | Orbit service: account service with GitHub, Google, Microsoft and GitLab sign-in (browser with PKCE, or device code), linked providers, signed-in devices, sign-out, account deletion | Built; tested with the development sign-in and a fake GitHub | [0005](rfcs/0005-accounts-and-sign-in.md) |
-| Sync, end-to-end encrypted (settings, history, AI conversations, skills; recovery key, pairing codes); live sessions through the relay with approval and pinned keys; web client | Built; tested between simulated devices, with a real host, and in a real browser window | [0009](rfcs/0009-sync-and-sessions-across-devices.md) |
+| Sync, end-to-end encrypted (settings, history, AI conversations, skills; recovery key, pairing codes); live sessions through the relay with approval and pinned keys; web client with a phone layout; other machines opened as tabs in the desktop app; settings merged field by field | Built; tested between simulated devices, with a real host, in a real browser window (also at phone size), and in the real desktop window opening a second machine | [0009](rfcs/0009-sync-and-sessions-across-devices.md) |
 | Version control: status bar, Changes panel, diffs, visible git actions; GitHub and GitLab pull requests and checks with device sign-in | Built; local git tested on real repositories, code hosts against a local fake | [0007](rfcs/0007-version-control.md) |
 
 ## Not yet tested
@@ -38,11 +38,10 @@ screenshot. All passed on 25 December 2026. See [development/guide.md](developme
 - Anthropic, OpenAI and Gemini with real keys (no keys on the development machine; tested against local fakes of their
   APIs). MCP servers over HTTP.
 - Sign-in through a real GitHub, Google, Microsoft or GitLab: no Orbit OAuth apps are registered yet.
-- The Orbit server in production behind HTTPS ([running it](operations/server.md)); the web client on phones.
+- The Orbit server in production behind HTTPS ([running it](operations/server.md)); the web client on a real phone (checked at phone size in Chromium only).
 
 ## Gaps
 
-- Opening another machine's sessions from the desktop app (the web client does it today).
 - An outside security review of sync encryption and the relay before the service opens (RFC 0010).
 - VS Code extensions and Orbit for VS Code (RFCs 0011, 0012) are next.
 - SSH sessions in the tab model.

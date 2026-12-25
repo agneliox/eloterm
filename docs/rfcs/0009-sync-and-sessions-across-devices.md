@@ -3,7 +3,7 @@
 - **Status**: Accepted; built (25 December 2026)
 - **Module**: Orbit service (sync, continuing sessions on another device)
 - **Needs**: RFC 0005 (an account), RFC 0006 (history), RFC 0010 (encryption)
-- **Updated**: 25 December 2026 (saved workspaces sync)
+- **Updated**: 25 December 2026 (settings merge by field, phone layout, other machines from the desktop app, self-hosting guide)
 
 ## 1. Summary
 
@@ -54,7 +54,9 @@ A running shell lives on one machine. "Continue on another device" means reachin
   tokens, passwords.
 - Items are AES-256-GCM encrypted on the device with their kind and id as additional data; the server stores
   ciphertext and a version number. Each round pulls, then pushes; it runs shortly after commands, every two minutes and
-  on *Sync now*. Last writer wins; a deleted history entry or saved workspace stays deleted everywhere (a deleted
+  on *Sync now*. Settings merge **field by field**: each setting carries the time it last changed, so a theme changed on
+  one device and an AI setting changed on another both survive; for one field, the newest change wins. Other kinds are
+  last writer wins; a deleted history entry or saved workspace stays deleted everywhere (a deleted
   workspace travels as an encrypted marker, so the server cannot tell a deletion from an edit).
 
 *Built (25 December 2026), part B, live sessions:*
@@ -68,11 +70,18 @@ A running shell lives on one machine. "Continue on another device" means reachin
   ends the connection. A changed key asks again, flagged.
 - Other devices can list, view and type (taking control from whoever typed last), never in private tabs; they cannot
   start or end sessions, run commands or read output tails. Sessions keep running while the window is closed.
-- **Web client**: sign in, pick a machine, open its terminals in the browser.
+- **Web client**: sign in, pick a machine, open its terminals in the browser. On a phone (a touch screen or a narrow
+  window) it shows a row of keys a phone keyboard lacks (Esc, Tab, Ctrl, arrows, `|`, `~`, `/`, `-`), a smaller font,
+  tabs that scroll sideways, and the terminal shrinks when the on-screen keyboard opens.
+- **Other machines from the desktop app**: Account panel → **Your other machines** lists this account's machines that
+  share their sessions, with **Open**. This device asks to attach with the same identity key its own host uses; while it
+  waits, the panel shows both fingerprints to compare. Once allowed, each shared terminal of that machine opens as a tab
+  named `<machine>: <tab>`; typing takes control by itself, and closing the tab only stops viewing (the session keeps
+  running there). **Disconnect** closes them all. The other machine's key is pinned after the first welcome; a changed
+  key stops the connection.
+- **Self-hosting**: [Self-hosting the Orbit service](../operations/self-hosting.md) for teams that run their own server.
 
-*Not yet:* merging settings field by field (the whole settings item is last writer wins);
-phone layouts for the web client; opening another machine's sessions from the desktop app (only the web client does
-today); cloud workspaces; self-hosting guide beyond [running the server](../operations/server.md).
+*Not yet:* cloud workspaces (only if wanted, see open questions); phone apps.
 
 **Where the code lives**
 
@@ -80,10 +89,13 @@ today); cloud workspaces; self-hosting guide beyond [running the server](../oper
 - Sync: `electron/features/sync.cjs`; server store and routes in `server/db.cjs` and `server/index.cjs`.
 - Live sessions: `electron/host/remote.cjs` (host side), the relay in `server/index.cjs`, web client in `web.html` and
   `src/web/`.
-- Window: `src/components/AccountPanel.tsx`.
+- Other machines from the desktop app: `electron/features/remote-machines.cjs`; the main process (`electron/main.cjs`)
+  lists their sessions with this machine's and sends `remote:` requests there.
+- Window: `src/components/AccountPanel.tsx`; phone layout in `src/web/WebApp.tsx` and `src/web/web.css`.
 - Tests: `tests/service.unit.test.cjs` (sync between devices, pairing, recovery, the server sees only ciphertext) and
   `tests/remote.test.cjs` (a real host, the relay and a second device: approval, private tabs, typing, refused requests,
-  replay, key change, other accounts).
+  replay, key change, other accounts) and `tests/viewer.test.cjs` (the desktop app opening another machine: approval,
+  remote tabs, typing that takes control, closing a tab without ending the session, the pinned key).
 
 ## 4. Decisions
 
@@ -100,6 +112,9 @@ today); cloud workspaces; self-hosting guide beyond [running the server](../oper
 | Long-term identity keys pinned after the first approval (25 December 2026) | Throwaway keys per connection would let a dishonest relay sit in the middle unnoticed; pinned keys plus fingerprints on both screens catch it. |
 | Remote devices view and type, but cannot start, end or run (25 December 2026) | Keeps the blast radius of a stolen device small; the person on the machine stays in charge. |
 | The web client first, from the same server (25 December 2026) | Any device with a browser can attach; phone apps later. |
+| Settings merge field by field (25 December 2026) | Each setting keeps its own change time; the whole-item last writer lost changes made on two devices between syncs. Older devices' whole-settings items are still read. |
+| A phone layout for the web client, not a phone app (25 December 2026) | A key row and a layout that follows the on-screen keyboard make a phone usable today with no store review. |
+| The desktop app views other machines as a relay viewer, with the same identity key as its host (25 December 2026) | One protocol for web and desktop; one fingerprint per device. Remote sessions are ordinary tabs; closing one only stops viewing, since a viewer may not end sessions. |
 
 ## 5. Open questions
 
@@ -107,5 +122,4 @@ today); cloud workspaces; self-hosting guide beyond [running the server](../oper
 |---|---|
 | Cloud workspaces at all | Only if people ask and will pay; it is a different business (hosting). |
 | Free and paid | Local terminal free; sync, relay and hosted AI possibly paid. Not decided. |
-| Self-hosting the service | Offer the sync server and relay for self-hosting; good for companies. |
-| Web and phone clients | Web client with Part B; phones after. |
+| Phone apps | The web client has a phone layout; native apps only if people ask. |

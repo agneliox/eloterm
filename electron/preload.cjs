@@ -23,6 +23,12 @@ contextBridge.exposeInMainWorld('orbit', {
     onChange: listen('settings:changed'),
   },
   workspace: { save: invoke('workspace:save') },
+  machines: {
+    list: invoke('machines:list'),
+    status: invoke('machines:status'),
+    open: invoke('machines:open'),
+    close: invoke('machines:close'),
+  },
   workspaces: {
     list: invoke('workspaces:list'),
     save: invoke('workspaces:save'),

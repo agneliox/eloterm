@@ -20,6 +20,27 @@ function syncedSettings(all) {
   return { theme, history, ai: { ...ai, allowedFolder: undefined }, git }
 }
 
+// Settings merge field by field (RFC 0009): each leaf (arrays count as one value) has its own change time.
+function flatten(value, prefix = '', out = {}) {
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    for (const [k, v] of Object.entries(value)) flatten(v, prefix ? `${prefix}.${k}` : k, out)
+  } else if (value !== undefined && prefix) {
+    out[prefix] = value
+  }
+  return out
+}
+
+function unflatten(fields) {
+  const out = {}
+  for (const [key, value] of Object.entries(fields)) {
+    const parts = key.split('.')
+    let node = out
+    for (const part of parts.slice(0, -1)) node = node[part] ??= {}
+    node[parts.at(-1)] = value
+  }
+  return out
+}
+
 function readJson(file, fallback) {
   try {
     return JSON.parse(fs.readFileSync(file, 'utf8'))
@@ -40,6 +61,12 @@ class SyncEngine {
     this.getHistory = getHistory
     this.onChange = onChange
     this.state = { version: 0, lastSyncAt: null, error: null, settingsChangedAt: 0, settingsPushedAt: 0, conversationsPushedAt: 0, workspacesPushedAt: 0, skillsHash: {}, ...readJson(this.stateFile, {}) }
+    this.state.settingsFields ??= {}
+    if (this.state.settingsDirty === undefined) this.state.settingsDirty = this.state.settingsChangedAt > this.state.settingsPushedAt
+    // what this device has never changed starts at time 0, so another device's choices win over its defaults
+    for (const [field, value] of Object.entries(flatten(syncedSettings(this.settings.get())))) {
+      this.state.settingsFields[field] ??= { value: JSON.stringify(value), at: 0 }
+    }
     this.running = null
     this.applyingSettings = false
   }
@@ -140,8 +167,18 @@ class SyncEngine {
   }
 
   markSettingsChanged() {
-    if (!this.applyingSettings) {
-      this.state.settingsChangedAt = Date.now()
+    if (this.applyingSettings) return
+    const at = Date.now()
+    let changed = false
+    for (const [field, value] of Object.entries(flatten(syncedSettings(this.settings.get())))) {
+      const text = JSON.stringify(value)
+      if (this.state.settingsFields[field]?.value === text) continue
+      this.state.settingsFields[field] = { value: text, at }
+      changed = true
+    }
+    if (changed) {
+      this.state.settingsChangedAt = at
+      this.state.settingsDirty = true // pushed at the next round, whatever arrives from other devices first
       this.saveState()
     }
   }
@@ -204,16 +241,24 @@ class SyncEngine {
       history.applyRemote(entry)
     } else if (item.kind === 'settings' && kinds.settings && !item.deleted) {
       const remote = JSON.parse(await e2e.open(key, item.blob, aad))
-      if (remote.changedAt > this.state.settingsChangedAt) {
+      // the older format carried the whole item; it is read as every field changed at that time
+      const fields = remote.fields ?? Object.fromEntries(Object.entries(flatten(remote.values || {})).map(([f, v]) => [f, { value: v, at: remote.changedAt }]))
+      const patch = {}
+      for (const [field, { value, at }] of Object.entries(fields)) {
+        const local = this.state.settingsFields[field]
+        if (local && local.at >= at) continue // newer here, or the same change
+        patch[field] = value
+        this.state.settingsFields[field] = { value: JSON.stringify(value), at }
+      }
+      if (Object.keys(patch).length) {
         this.applyingSettings = true
         try {
-          this.settings.update(remote.values)
+          this.settings.update(unflatten(patch))
         } finally {
           this.applyingSettings = false
         }
-        this.state.settingsChangedAt = remote.changedAt
-        this.state.settingsPushedAt = remote.changedAt
       }
+      this.state.settingsChangedAt = Math.max(this.state.settingsChangedAt, remote.changedAt || 0)
     } else if (item.kind === 'ai' && kinds.ai) {
       const list = readJson(this.conversationsFile, [])
       if (item.deleted) {
@@ -258,8 +303,11 @@ class SyncEngine {
         }
       }
     }
-    if (kinds.settings && this.state.settingsChangedAt > this.state.settingsPushedAt) {
-      const payload = { changedAt: this.state.settingsChangedAt, values: syncedSettings(this.settings.get()) }
+    // the whole field map travels, with each field's time, so the server copy always holds the merged settings
+    const pushSettings = kinds.settings && this.state.settingsDirty
+    if (pushSettings) {
+      const fields = Object.fromEntries(Object.entries(this.state.settingsFields).map(([f, { value, at }]) => [f, { value: JSON.parse(value), at }]))
+      const payload = { changedAt: this.state.settingsChangedAt, fields }
       items.push({ kind: 'settings', id: 'main', blob: await e2e.seal(key, JSON.stringify(payload), 'settings:main') })
     }
     let newestConversation = this.state.conversationsPushedAt
@@ -289,7 +337,10 @@ class SyncEngine {
     if (!items.length) return
     await this.account.request('POST', '/sync', { items })
     if (pushedHistory.length) history.markSynced(pushedHistory)
-    if (kinds.settings) this.state.settingsPushedAt = this.state.settingsChangedAt
+    if (pushSettings) {
+      this.state.settingsPushedAt = this.state.settingsChangedAt
+      this.state.settingsDirty = false
+    }
     this.state.conversationsPushedAt = newestConversation
     this.state.workspacesPushedAt = newestWorkspace
     Object.assign(this.state.skillsHash, skillHashes)

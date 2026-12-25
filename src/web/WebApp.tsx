@@ -118,13 +118,30 @@ async function connect(host: Host, onState: (state: { phase: string; hostFingerp
   })
 }
 
+// Keys a phone keyboard lacks (RFC 0009): sent as the sequences a terminal keyboard would send.
+const PHONE_KEYS: [string, string][] = [['Esc', '\x1b'], ['Tab', '\t'], ['↑', '\x1b[A'], ['↓', '\x1b[B'], ['←', '\x1b[D'], ['→', '\x1b[C'], ['|', '|'], ['~', '~'], ['/', '/'], ['-', '-']]
+
+// With Ctrl held on the key row, a letter becomes its control character (Ctrl+C is \x03).
+function withCtrl(data: string) {
+  const c = data.toUpperCase().charCodeAt(0)
+  return data.length === 1 && c >= 64 && c <= 95 ? String.fromCharCode(c - 64) : data
+}
+
 function TerminalView({ connection, session }: { connection: Connection; session: SessionInfo }) {
   const ref = useRef<HTMLDivElement>(null)
   const [control, setControl] = useState<string | null>(session.controller)
   const [error, setError] = useState<string | null>(null)
+  const [ctrl, setCtrl] = useState(false)
+  const ctrlRef = useRef(false)
+  const termRef = useRef<Terminal | null>(null)
+  const send = useCallback((data: string) => {
+    connection.request({ t: 'input', id: session.id, data }).catch((e: Error) => setError(e.message))
+  }, [connection, session.id])
 
   useEffect(() => {
-    const term = new Terminal({ fontFamily: terminalFont, fontSize: 13, theme: darkTerminal, cursorBlink: true, scrollback: 5000 })
+    const small = window.matchMedia('(max-width: 600px)').matches
+    const term = new Terminal({ fontFamily: terminalFont, fontSize: small ? 12 : 13, theme: darkTerminal, cursorBlink: true, scrollback: 5000 })
+    termRef.current = term
     const fit = new FitAddon()
     term.loadAddon(fit)
     term.open(ref.current!)
@@ -134,27 +151,44 @@ function TerminalView({ connection, session }: { connection: Connection; session
       if (e.t === 'control' && e.id === session.id) setControl(String(e.controller))
     })
     connection.request<{ snapshot: string }>({ t: 'attach', id: session.id }).then((r) => term.write(r.snapshot)).catch((e: Error) => setError(e.message))
-    const input = term.onData((data) => connection.request({ t: 'input', id: session.id, data }).catch((e: Error) => setError(e.message)))
+    const input = term.onData((data) => {
+      if (ctrlRef.current) {
+        ctrlRef.current = false
+        setCtrl(false)
+        send(withCtrl(data))
+      } else {
+        send(data)
+      }
+    })
     const onResize = () => fit.fit()
     window.addEventListener('resize', onResize)
+    window.visualViewport?.addEventListener('resize', onResize) // the phone keyboard opening or closing
     return () => {
       off()
       input.dispose()
       window.removeEventListener('resize', onResize)
+      window.visualViewport?.removeEventListener('resize', onResize)
       connection.request({ t: 'detach', id: session.id }).catch(() => {})
       term.dispose()
     }
-  }, [connection, session.id])
+  }, [connection, session.id, send])
 
   const typingElsewhere = control && !control.startsWith('remote-')
   return (
     <div className="web-terminal">
       <div className="web-terminal-bar">
-        <span>{session.name} · {session.cwd}</span>
+        <span className="web-session-name">{session.name}</span>
+        <span className="web-session-cwd">{session.cwd}</span>
         {typingElsewhere && <button className="text-button" onClick={() => connection.request({ t: 'take', id: session.id }).then(() => setError(null))}>Take control</button>}
         {error && <span className="web-error">{error}</span>}
       </div>
       <div className="web-terminal-host" ref={ref} />
+      <div className="web-keys" role="toolbar" aria-label="Terminal keys">
+        <button className={ctrl ? 'active' : ''} aria-pressed={ctrl} onClick={() => { ctrlRef.current = !ctrl; setCtrl(!ctrl); termRef.current?.focus() }}>Ctrl</button>
+        {PHONE_KEYS.map(([label, data]) => (
+          <button key={label} onClick={() => { send(data); termRef.current?.focus() }}>{label}</button>
+        ))}
+      </div>
     </div>
   )
 }

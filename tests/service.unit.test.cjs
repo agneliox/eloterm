@@ -242,11 +242,26 @@ test('sync: end-to-end encrypted history, settings, conversations and skills bet
   assert.equal(a.history.search({}).length, 0)
   assert.equal(a.sync.workspaces.list().length, 0)
 
+  // settings merge field by field: A changes the theme, B the assistant context, both win
+  a.settings.update({ theme: 'dark' })
+  a.sync.markSettingsChanged()
+  await new Promise((r) => setTimeout(r, 5))
+  b.settings.update({ ai: { context: 'none' } })
+  b.sync.markSettingsChanged()
+  await b.sync.now() // B pushes first, A's change is newer but not pushed yet
+  await a.sync.now()
+  await b.sync.now()
+  for (const d of [a, b]) {
+    assert.equal(d.settings.get().theme, 'dark', 'A\'s theme reached both')
+    assert.equal(d.settings.get().ai.context, 'none', 'B\'s context reached both')
+  }
+
   // the recovery key restores on a third device
   const c = device('sync-c', 'Grace')
   await c.account.signIn('dev')
   await c.sync.enable()
   const restored = await c.sync.useRecoveryKey(enabled.recoveryKey.toLowerCase())
   assert.equal(restored.error, null)
-  assert.equal(c.settings.get().theme, 'light')
+  assert.equal(c.settings.get().theme, 'dark', "a new device's defaults do not overwrite synced choices")
+  assert.equal(c.settings.get().ai.context, 'none')
 })

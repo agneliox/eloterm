@@ -36,7 +36,7 @@ Orbit host ── node-pty ──► your shell (bash, zsh, fish), one per pane
 - React 19 and TypeScript, built by Vite; icons from `lucide-react`; xterm.js draws the terminal.
 - The Orbit host keeps sessions running when the window closes.
 - The Orbit server (`npm run server`) is one Node.js process with SQLite; it never sees synced data or session traffic
-  in plain text ([running it](docs/operations/server.md)).
+  in plain text ([running it](docs/operations/server.md), [self-hosting](docs/operations/self-hosting.md)).
 - Details: [RFC 0002](docs/rfcs/0002-architecture-and-technology.md).
 
 ## Rules that never bend

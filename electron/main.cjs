@@ -43,8 +43,17 @@ async function connectHost() {
   await host.request({ t: 'config', config: hostConfigFromSettings(settings.get()) })
 }
 
+// Sessions of other machines opened from this window are listed with this machine's own (RFC 0009).
+let localSessions = []
+const withRemote = (list) => [...list, ...(features.remoteMachines?.sessions() ?? [])]
+
 host.on('event', (event) => {
-  send('host:event', event)
+  if (event.t === 'sessions') {
+    localSessions = event.sessions
+    send('host:event', { ...event, sessions: withRemote(event.sessions) })
+  } else {
+    send('host:event', event)
+  }
   if (event.t === 'command') features.emit('command', event)
 })
 host.on('disconnect', () => {
@@ -71,11 +80,23 @@ const context = {
   features,
   getHistory: () => history,
   getWindow: () => mainWindow,
+  emitHostEvent: (event) => send('host:event', event),
+  sessionsChanged: () => send('host:event', { t: 'sessions', sessions: withRemote(localSessions) }),
 }
 
 function registerCore() {
   ipcMain.handle('host:request', (_event, message) => {
     if (!message || !HOST_REQUESTS.has(message.t)) throw new Error('Request not allowed.')
+    if (typeof message.id === 'string' && message.id.startsWith('remote:')) {
+      if (!features.remoteMachines) throw new Error('That machine is not connected.')
+      return features.remoteMachines.request(message)
+    }
+    if (message.t === 'list') {
+      return host.request(message).then((list) => {
+        localSessions = list
+        return withRemote(list)
+      })
+    }
     return host.request(message)
   })
   ipcMain.handle('settings:get', () => settings.get())
@@ -149,7 +170,7 @@ function registerCore() {
 }
 
 function loadFeatures() {
-  for (const name of ['git', 'ai', 'account', 'workspaces', 'sync']) {
+  for (const name of ['git', 'ai', 'account', 'workspaces', 'sync', 'remote-machines']) {
     try {
       require(`./features/${name}.cjs`).register(context)
     } catch (error) {

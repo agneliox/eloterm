@@ -3,8 +3,8 @@
 // sessions asks on this machine before another device can attach, after comparing fingerprints.
 import { useCallback, useEffect, useState } from 'react'
 import { Copy, Laptop, LogOut, RefreshCw } from 'lucide-react'
-import { orbit } from '../bus'
-import type { AccountStatus, DeviceInfo, RemoteStatus, Settings, SyncStatus } from '../types'
+import { onHostEvent, orbit } from '../bus'
+import type { AccountStatus, DeviceInfo, MachineState, RemoteStatus, Settings, SyncStatus } from '../types'
 
 type Props = { settings: Settings }
 
@@ -39,6 +39,8 @@ export function AccountPanel({ settings }: Props) {
   const [pairingCode, setPairingCode] = useState<string | null>(null)
   const [keyInput, setKeyInput] = useState('')
   const [now, setNow] = useState(() => Date.now())
+  const [others, setOthers] = useState<{ id: string; name: string }[]>([])
+  const [machines, setMachines] = useState<MachineState[]>([])
 
   const load = useCallback(async () => {
     const s = await bridge.account.status()
@@ -47,6 +49,8 @@ export function AccountPanel({ settings }: Props) {
     bridge.sync.status().then(setSync).catch(() => {})
     bridge.sync.remoteStatus().then(setRemote).catch(() => {})
     if (s.signedIn) bridge.account.devices().then(setDevices).catch(() => {})
+    if (s.signedIn) bridge.machines.list().then(setOthers).catch(() => setOthers([]))
+    bridge.machines.status().then(setMachines).catch(() => {})
   }, [bridge])
 
   useEffect(() => {
@@ -69,6 +73,10 @@ export function AccountPanel({ settings }: Props) {
     if (e.type === 'status' && e.status) setSync(e.status)
     if (e.type === 'remote' && e.remote) setRemote(e.remote)
   }), [bridge])
+
+  useEffect(() => onHostEvent((e) => {
+    if (e.t === 'machines') setMachines(e.machines)
+  }), [])
 
   const act = async <T,>(label: string, fn: () => Promise<T>): Promise<T | undefined> => {
     setBusy(label)
@@ -212,6 +220,31 @@ export function AccountPanel({ settings }: Props) {
                 )}
               </>
             )}
+          </section>
+
+          <section className="panel-section">
+            <h3>Your other machines</h3>
+            {others.length === 0 && <p className="setting-note">No other machine of yours is sharing its terminals now. Turn on sharing below on that machine.</p>}
+            {others.map((m) => {
+              const state = machines.find((s) => s.id === m.id)
+              const open = state && state.phase !== 'closed' && state.phase !== 'denied'
+              return (
+                <div className="setting-row machine-row" key={m.id}>
+                  <span>
+                    <Laptop size={12} /> {m.name}
+                    {state?.phase === 'open' && <small className="setting-note"><br />{state.sessions} {state.sessions === 1 ? 'terminal' : 'terminals'} open as tabs</small>}
+                    {state?.phase === 'connecting' && <small className="setting-note"><br />Connecting…</small>}
+                    {state?.phase === 'waiting' && (
+                      <small className="setting-note"><br />Waiting for {m.name} to allow this machine. Check that it shows <code>{state.myFingerprint}</code>; its own fingerprint is <code>{state.theirFingerprint}</code>.</small>
+                    )}
+                    {(state?.phase === 'denied' || state?.phase === 'closed') && state.message && <small className="panel-error"><br />{state.message}</small>}
+                  </span>
+                  {open
+                    ? <button className="text-button" onClick={() => act('close-machine', () => bridge.machines.close(m.id)).then((r) => r && setMachines(r))}>Disconnect</button>
+                    : <button className="text-button primary" disabled={Boolean(busy)} onClick={() => act('open-machine', () => bridge.machines.open(m))}>Open</button>}
+                </div>
+              )
+            })}
           </section>
 
           <section className="panel-section">

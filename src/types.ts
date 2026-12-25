@@ -16,6 +16,8 @@ export type SessionInfo = {
   controller: string | null
   running: boolean
   agent: boolean
+  remote?: boolean // a session of another machine, opened from this window (RFC 0009)
+  machine?: string
 }
 
 export type CommandEntry = {
@@ -56,6 +58,7 @@ export type HostEvent =
   | { t: 'sessions'; sessions: SessionInfo[] }
   | { t: 'control'; id: string; controller: string; kind: string }
   | { t: 'agents'; status: AgentsStatus }
+  | { t: 'machines'; machines: MachineState[] }
   | { t: 'host-disconnected' }
   | { t: 'host-reconnected' }
 
@@ -188,6 +191,17 @@ export type RemoteStatus = {
   pending: { id: string; name: string; fingerprint: string; keyChanged?: boolean }[]
 }
 
+export type MachineState = {
+  id: string
+  name: string
+  phase: 'connecting' | 'waiting' | 'open' | 'denied' | 'closed'
+  message?: string
+  keyChanged?: boolean
+  theirFingerprint?: string
+  myFingerprint?: string
+  sessions: number
+}
+
 type Unsubscribe = () => void
 
 export type OrbitBridge = {
@@ -195,6 +209,12 @@ export type OrbitBridge = {
   host: { request: <T = unknown>(message: Record<string, unknown>) => Promise<T>; onEvent: (cb: (e: HostEvent) => void) => Unsubscribe }
   settings: { get: () => Promise<Settings>; update: (patch: unknown) => Promise<Settings>; onChange: (cb: (s: Settings) => void) => Unsubscribe }
   workspace: { save: (w: Workspace) => Promise<boolean> }
+  machines: {
+    list: () => Promise<{ id: string; name: string }[]>
+    status: () => Promise<MachineState[]>
+    open: (machine: { id: string; name: string }) => Promise<MachineState[]>
+    close: (id: string) => Promise<MachineState[]>
+  }
   workspaces: {
     list: () => Promise<SavedWorkspace[]>
     save: (name: string, tabs: { title: string; private: boolean; panes: { cwd: string | null }[] }[]) => Promise<SavedWorkspace>

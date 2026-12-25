@@ -30,8 +30,10 @@ Each phase ships complete pieces. Struck-through items are built; the rest is op
      25 December 2026).
 5. **Orbit service**: ~~account service and sign-in with GitHub, Google and Microsoft
    ([RFC 0005](rfcs/0005-accounts-and-sign-in.md)); end-to-end encrypted sync ([RFC 0009](rfcs/0009-sync-and-sessions-across-devices.md)
-   part A); live sessions through the Orbit host and relay, and a web client (RFC 0009 part B)~~ built 25 December 2026;
-   registered Orbit OAuth apps and a production server ([running it](operations/server.md));
-   opening other machines from the desktop app; hosted AI if offered.
+   part A); live sessions through the Orbit host and relay, and a web client (RFC 0009 part B); settings merged field by
+   field, a phone layout for the web client, opening other machines from the desktop app, a
+   [self-hosting guide](operations/self-hosting.md)~~ built 25 December 2026; ~~Orbit AI through the server
+   ([RFC 0008](rfcs/0008-ai-assistant-agents-and-mcp.md))~~ built 25 December 2026; registered Orbit OAuth apps and a production
+   server ([running it](operations/server.md)).
 6. **Quality**: automated tests for interactions and narrow layouts; a packaged Linux release; an outside security
    review before the service opens to the public.
