@@ -16,7 +16,7 @@ AI-first, with sign-in and sync so people can continue on any device. Scope and 
 | Accounts and sign-in *(proposed)* | GitHub, Google, Microsoft sign-in; optional | — | [0005](docs/rfcs/0005-accounts-and-sign-in.md) |
 | Command history | Shell integration, record, search, rerun; secret filtering | `electron/shell-integration/`, `electron/lib/history.cjs` | [0006](docs/rfcs/0006-command-history.md) |
 | Version control | Git status and Changes panel; GitHub and GitLab pull requests | `electron/features/git.cjs`, `src/components/ChangesPanel.tsx` | [0007](docs/rfcs/0007-version-control.md) |
-| AI *(proposed)* | Providers and local models, assistant, agents, MCP, skills | — | [0008](docs/rfcs/0008-ai-assistant-agents-and-mcp.md) |
+| AI | Providers and local models, assistant, agents, MCP, skills | `electron/ai/`, `electron/features/ai.cjs`, `src/components/AssistantPanel.tsx` | [0008](docs/rfcs/0008-ai-assistant-agents-and-mcp.md) |
 | VS Code extensions *(proposed)* | Themes, terminal and AI extensions from Open VSX | — | [0011](docs/rfcs/0011-vs-code-extensions.md) |
 | Orbit for VS Code *(proposed)* | History, AI, sign-in, sync and live sessions inside VS Code's terminal | — | [0012](docs/rfcs/0012-orbit-for-vs-code.md) |
 | Orbit service *(proposed)* | Encrypted sync, live sessions across devices | — | [0009](docs/rfcs/0009-sync-and-sessions-across-devices.md) |
@@ -51,6 +51,7 @@ public/                # favicon and static files
 electron/main.cjs      # Electron main process; electron/features/ adds git, AI, account and sync
 electron/preload.cjs   # preload bridge exposed to the page
 electron/host/         # Orbit host: sessions on pseudo-terminals
+electron/ai/           # AI providers, prompts, agent approval rules, agents, MCP client, skills
 electron/lib/          # history, settings, keychain, secret filters, shell-integration marks
 electron/shell-integration/  # Bash and Zsh scripts loaded into each shell
 tests/                 # unit tests and host tests (real Bash)
@@ -61,7 +62,7 @@ CLAUDE.md              # working rules for Claude and developers
 ## Current status (25 December 2026)
 
 The real terminal, workspace, themes, command history and the security basics are built and tested. Version control,
-AI, accounts, sync and live sessions are next. Details: [`docs/status.md`](docs/status.md); next:
+Accounts, sync and live sessions are next. Details: [`docs/status.md`](docs/status.md); next:
 [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Development

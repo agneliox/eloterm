@@ -1,6 +1,6 @@
 # RFC 0008: AI Assistant, Agents and MCP
 
-- **Status**: Proposed (25 December 2026)
+- **Status**: Accepted; built in part (25 December 2026)
 - **Module**: AI (models and providers, assistant, agents, MCP, skills)
 - **Needs**: RFC 0002 (a real shell), RFC 0010 (what AI may see and do); RFC 0005 for hosted AI
 - **Updated**: 25 December 2026
@@ -30,7 +30,7 @@ what AI wants to run before it runs.
 | Explain | Select output or a command → what it means |
 | Fix a failure | After a failed command: why it failed and a proposed fix (RFC 0006 keeps the error) |
 | Ask about the session | "what did I change in the last hour?" using history and git |
-| Inline suggestions | Next command or completion, shown greyed; Tab accepts |
+| Next-command chips | Up to three likely next commands, shown as chips; clicking one puts it on the line |
 
 **Agents**: a task in words ("upgrade the dependencies and make the tests pass") carried out in steps in a tab of its
 own. Every command the agent wants to run is shown first; the person chooses an **approval mode**:
@@ -61,29 +61,71 @@ person or per project folder, so the assistant follows a team's way of working.
 
 **Context the assistant may see**: chosen per tab: nothing, the command line only, recent commands, recent output, the
 folder's git state. The default is the command line and recent commands; output only when the person asks about it.
-What is sent is shown before sending ([RFC 0010](0010-security-and-privacy.md)).
+What is sent is shown before sending ([RFC 0010](0010-security-and-privacy.md)). A private tab shares at most its
+folder. Commands the assistant suggests are only ever placed on the line, never run from the assistant.
 
 ## 3. Implementation
 
-*Not yet:* everything.
+*Built (25 December 2026):*
+
+- **Provider layer**: Anthropic through the official SDK (`@anthropic-ai/sdk`, streaming, tool use, server-side
+  refusal fallbacks on the models that accept them); OpenAI and any OpenAI-compatible server, Ollama included, through
+  the chat completions API; Google Gemini. Keys from the keychain; **Test** in Settings lists the provider's models.
+  Default Claude model `claude-opus-5-5`; the model is set per provider.
+- **Assistant panel** (the robot in the rail): Ask (a saved conversation), Command (words to a command), Why did it
+  fail? (the last failed command and its output), Suggest next (chips), Explain (from the mark menu and selections).
+  Replies stream; commands in replies become chips that put the command on the line. Per tab: what it shares and
+  **No AI in this tab**. **Show what will be sent** previews the exact text, with the number of secrets masked.
+- **Commit messages** from the staged diff (the Changes panel's *Draft with AI*, RFC 0007).
+- **Agents**: Agent mode starts one in a new tab (its own host session); built-in tools `run_command`, `read_file` and
+  `load_skill`, plus MCP tools. Approval modes Ask every time / Allow safe commands / Allow in this folder, with the
+  always-ask rules (delete, move or overwrite, redirect to a file, `sudo`, `git push`, `git reset --hard`, network
+  outside the allowed list, nested commands). **Run**, **Skip** or **Always** (remembers the program for this agent;
+  for an MCP tool, adds it to the allowed tools). Reading a file outside the folder or one that may hold secrets asks.
+  At most 40 steps; **Stop** ends it. Every step and decision is logged to `agent-log.jsonl` in the data folder.
+- **MCP client**: servers added in Settings, MCP servers (stdio command or HTTP URL), with environment values from the
+  keychain; each tool asks before use unless allowed.
+- **Skills**: `SKILL.md` folders in `~/.config/orbit-terminal/skills` and in `.orbit/skills` of the folder or any parent;
+  the model sees names and descriptions and loads one with `load_skill`.
+- **Conversations** kept on the device (`ai-conversations.json`, last 50), as sent (masked).
+- AI command-line tools in a tab are recognised (status bar, notification when they ring the bell).
+
+*Not yet:* Orbit AI (hosted, RFC 0005); a model per task (one model per provider today); MCP and language-model tools
+from VS Code extensions (RFC 0011); Orbit as an MCP server; replaying an agent from its log (the log can be read);
+agents in a sandbox (open question); syncing conversations (RFC 0009).
+
+**Where the code lives**
+
+- Providers `electron/ai/providers.cjs`; prompts and data wrapping `electron/ai/prompts.cjs`; approval rules
+  `electron/ai/policy.cjs`; agents `electron/ai/agent.cjs`; MCP `electron/ai/mcp.cjs`; skills `electron/ai/skills.cjs`.
+- IPC handlers and context building `electron/features/ai.cjs`; recent output for context: the host's `tail` request
+  (`electron/host/host.cjs`).
+- Window: `src/components/AssistantPanel.tsx`; provider, MCP and approval settings in `src/components/SettingsDialog.tsx`.
+- Tests: `tests/ai.unit.test.cjs` (fake Anthropic and OpenAI servers, approval rules, agent loop, context, skills;
+  `ORBIT_TEST_OLLAMA=<model>` adds a real local model).
 
 ## 4. Decisions
 
-*Proposed (25 December 2026):*
-
 | Decision | Detail |
 |---|---|
-| Several providers and local models behind one layer | No lock-in; works offline with a local model. |
-| Bring your own key works without an account | Keeps the terminal useful without sign-in (RFC 0005). |
-| Nothing runs without approval by default | The terminal has the person's full permissions; AI mistakes must be caught before they run. |
-| MCP client first; MCP server later, off by default | Tools in, then controlled access out. |
-| Skills in the open Agent Skills format | Shared with other AI tools rather than a format of our own. |
+| Several providers and local models behind one layer (25 December 2026) | No lock-in; works offline with a local model. |
+| Bring your own key works without an account (25 December 2026) | Keeps the terminal useful without sign-in (RFC 0005). |
+| Nothing runs without approval by default (25 December 2026) | The terminal has the person's full permissions; AI mistakes must be caught before they run. |
+| MCP client first; MCP server later, off by default (25 December 2026) | Tools in, then controlled access out. |
+| Skills in the open Agent Skills format (25 December 2026) | Shared with other AI tools rather than a format of our own. |
+| Chips instead of greyed inline suggestions (25 December 2026) | Tab already belongs to the shell's completion, and greyed text drawn over the line confuses the shell's own display; chips are clear and put the command on the line only when clicked. |
+| Anthropic through its official SDK; the others over HTTP (25 December 2026) | The SDK handles streaming, retries and tool input; OpenAI-compatible servers and Gemini need only a small client. |
+| Default Claude model `claude-opus-5-5`, with server-side refusal fallbacks (25 December 2026) | The current Opus; a declined request is retried by the API on a fallback model instead of failing. |
+| Assistant commands go on the line, never run (25 December 2026) | Running is the agent's job, under the approval rules; the assistant only suggests. |
+| A private tab shares at most its folder (25 December 2026) | Matches the promise that private tabs keep nothing (RFC 0010); selected text and explicit failures are still the person's choice. |
+| An agent runs in its own tab and host session (25 December 2026) | The person watches every command run and can type there; the agent never uses their working terminal. |
+| "Always" is scoped to one agent for commands, kept for MCP tools (25 December 2026) | A new agent starts cautious again; MCP tools are allowed one by one in Settings. |
 
 ## 5. Open questions
 
 | Topic | Proposal on the table |
 |---|---|
 | Offer Orbit AI (hosted, paid through the account) | Only after "your own key" works; needs pricing and a server. |
-| Default provider for new people | None selected: the first use asks, with a local model as an option. |
+| Default provider for new people | None selected today: the panel asks the person to choose, local models included. |
 | Running agents in a sandbox (container) instead of the person's shell | Strongly worth doing for "Allow in this folder"; decide with RFC 0010. |
 | Where AI conversations are kept | On the device, synced end-to-end encrypted when sync is on (RFC 0009). |

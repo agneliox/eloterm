@@ -19,8 +19,9 @@ Each phase ships complete pieces. Struck-through items are built; the rest is op
      private tabs~~ built 25 December 2026; Fish, importing shell history.
    - **Git** ([RFC 0007](rfcs/0007-version-control.md)): ~~branch and changes in the status bar, the Changes panel;
      GitHub and GitLab pull requests and checks~~ built 25 December 2026; an Orbit OAuth app on both.
-4. **AI-first** ([RFC 0008](rfcs/0008-ai-assistant-agents-and-mcp.md)): provider layer with your own key and local
-   models; command from words, explain, fix a failure; agents with approval modes; MCP client; skills; MCP server later.
+4. **AI-first** ([RFC 0008](rfcs/0008-ai-assistant-agents-and-mcp.md)): ~~provider layer with your own key and local
+   models; command from words, explain, fix a failure; agents with approval modes; MCP client; skills~~ built
+   25 December 2026; a model per task; MCP server later; agents in a sandbox.
    - **VS Code extensions** ([RFC 0011](rfcs/0011-vs-code-extensions.md)): colour themes first (can start before the real
      terminal), then the extension host for terminal and AI extensions, from Open VSX.
    - **Orbit for VS Code** ([RFC 0012](rfcs/0012-orbit-for-vs-code.md)): history and `@orbit` in VS Code's terminal, then

@@ -49,6 +49,7 @@ contextBridge.exposeInMainWorld('orbit', {
     onDeviceCode: listen('git:device-code'),
   },
   ai: {
+    providers: invoke('ai:providers'),
     preview: invoke('ai:preview'),
     ask: invoke('ai:ask'),
     cancel: invoke('ai:cancel'),
@@ -59,6 +60,7 @@ contextBridge.exposeInMainWorld('orbit', {
     mcpStatus: invoke('ai:mcp-status'),
     skills: invoke('ai:skills'),
     conversations: invoke('ai:conversations'),
+    deleteConversation: invoke('ai:conversation-delete'),
     onEvent: listen('ai:event'),
   },
   account: {

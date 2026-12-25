@@ -11,6 +11,7 @@ const { Session } = require('./session.cjs')
 const { ProcSampler } = require('../lib/procstats.cjs')
 const { HistoryStore } = require('../lib/history.cjs')
 const { maskSecrets } = require('../lib/secrets.cjs')
+const { stripAnsi } = require('../lib/osc.cjs')
 
 const IDLE_EXIT_MS = Number(process.env.ORBIT_HOST_IDLE_MS || 30000)
 
@@ -230,6 +231,12 @@ class Host {
       case 'last-command': {
         const s = requireSession()
         return s.lastCommand
+      }
+      case 'tail': {
+        // recent output as plain text, for the assistant when the person allows output (RFC 0008); local only
+        requireLocal()
+        const text = stripAnsi(requireSession().snapshot())
+        return text.slice(-Math.min(Number(message.chars) || 6000, 20000))
       }
       case 'run': {
         requireLocal()

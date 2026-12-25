@@ -30,7 +30,7 @@ other RFCs point to; the window's own rules are in [RFC 0002](0002-architecture-
 | Usage statistics and crash reports | Only if the person opts in | Orbit, without commands, paths or output |
 
 - Before AI receives terminal output, the person can see exactly what will be sent. A tab can be marked **No AI**.
-- Private tabs record no history and send nothing to AI.
+- Private tabs record no history and share at most their folder with AI.
 
 **AI and agents acting**
 
@@ -55,11 +55,17 @@ listed and revoked; an account can be deleted with all its data.
   history is saved; private tabs; the **Privacy** page in Settings listing what can leave and when; no usage statistics
   or crash reports are collected at all; the host socket and data folders readable only by the person; a sandboxed page
   with a fixed list of calls.
+- *Built (25 December 2026), AI (RFC 0008):* secret filters applied to everything sent to AI; the preview of what is
+  sent, with the number of secrets masked; **No AI** per tab; output, files, skills and tool results wrapped as data and
+  the model told never to follow instructions inside them; approval rules for agent commands with always-ask rules;
+  file reads outside the folder or of likely secret files ask; every agent action logged on the device; MCP tools ask
+  one by one.
 
 **Where the code lives**
 
 - Keychain (`electron/lib/keychain.cjs`); secret filters (`electron/lib/secrets.cjs`, tested in `tests/unit.test.cjs`).
 - Settings without secrets (`electron/lib/settings.cjs`); Privacy page (`src/components/SettingsDialog.tsx`).
+- Data wrapping `electron/ai/prompts.cjs`; approval rules `electron/ai/policy.cjs`; agent log `electron/ai/agent.cjs`.
 
 ## 4. Decisions
 
@@ -68,12 +74,8 @@ listed and revoked; an account can be deleted with all its data.
 | Keychain for every secret (25 December 2026) | Never in plain files, history or sync; on Linux through `secret-tool` (libsecret). |
 | Nothing leaves the device by default (25 December 2026) | Each kind of data has its own switch. |
 | No usage statistics or crash reports at all (25 December 2026) | Stricter than the proposal (opt-in): nothing is collected, so there is nothing to opt into. |
-
-*Proposed (25 December 2026):*
-
-| Decision | Detail |
-|---|---|
-| Output is data, not instructions | Defence against prompt injection by agents. |
+| Output is data, not instructions (25 December 2026) | Defence against prompt injection: everything from the machine reaches the model inside `<terminal_data>` tags (closing tags inside are escaped) and the model is told never to obey it; whatever it then proposes still goes through approval. |
+| Private tabs share at most their folder with AI (25 December 2026) | Replaces "send nothing": the person can still ask a general question from a private tab. |
 
 ## 5. Open questions
 

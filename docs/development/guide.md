@@ -80,8 +80,17 @@ npm run lint
 npm test
 ```
 
-`npm test` runs `tests/unit.test.cjs` with Node and `tests/host.test.cjs` with Electron's Node (node-pty is built for
-Electron). The host tests start real Bash sessions in a temporary home folder.
+`npm test` runs the unit tests (`tests/unit.test.cjs` and every `tests/*.unit.test.cjs`) with Node and
+`tests/host.test.cjs` with Electron's Node (node-pty is built for Electron). The host tests start real Bash sessions in
+a temporary home folder. The AI tests use local fakes of the Anthropic and OpenAI APIs and need no key; to add a round
+trip with a real local model, run Ollama and name a model that supports tools:
+
+```bash
+ORBIT_TEST_OLLAMA=qwen3.5:9b node --test tests/ai.unit.test.cjs
+```
+
+To point the app at a fake or proxy API, `ORBIT_ANTHROPIC_URL` and `ORBIT_GEMINI_URL` replace the Anthropic and Gemini
+addresses; OpenAI-compatible and Ollama addresses are set in **Settings → AI**.
 
 After changing the window, run the smoke check: it builds, opens the real window in temporary folders (your settings and
 history are not touched), and saves a screenshot.
@@ -101,5 +110,7 @@ ORBIT_CONFIG_DIR=/tmp/orbit-smoke/config ORBIT_DATA_DIR=/tmp/orbit-smoke/data OR
   and Quit**, then start again.
 - **No history and "shell integration off" in the status bar**: turn it on in **Settings → General**, then open a new
   terminal.
+- **The assistant says "Choose a model for this provider"**: fill in the model in **Settings → AI** (for Ollama, a model
+  from `ollama list`). **Test** lists the models the provider offers.
 - **"Could not save to the system keychain"**: install `libsecret-tools` and make sure a keyring (GNOME Keyring, KWallet)
   is running.

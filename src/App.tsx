@@ -300,6 +300,8 @@ export default function App() {
     else handles.current.delete(id)
   }, [])
 
+  const openAssistant = useCallback(() => setPanel('assistant'), [])
+
   const askAssistant = useCallback((mode: string, text?: string) => {
     setPanel('assistant')
     setAssistantSeed({ mode, text, key: Date.now() })
@@ -430,7 +432,9 @@ export default function App() {
 
           {panel === 'processes' && <ProcessPanel sessionId={paneId} commands={paneId ? commands[paneId] ?? [] : []} onRun={putOnLine} />}
           {panel === 'changes' && <ChangesPanel cwd={cwd} sessionId={paneId} git={git} onRefresh={refreshGit} onAsk={askAssistant} />}
-          {panel === 'assistant' && settings && (
+          {/* stays mounted so a running agent's steps and approvals are kept while another panel is open */}
+          {settings && (
+            <div className="panel-slot" hidden={panel !== 'assistant'}>
             <AssistantPanel
               settings={settings}
               tab={tab}
@@ -441,7 +445,9 @@ export default function App() {
               onPutOnLine={putOnLine}
               onTabContext={(patch: Partial<Tab>) => tab && setTabs((all) => all.map((t) => (t.id === tab.id ? { ...t, ...patch } : t)))}
               onOpenSettings={() => setShowSettings(true)}
+              onAttention={openAssistant}
             />
+            </div>
           )}
           {panel === 'account' && settings && <AccountPanel settings={settings} />}
         </div>

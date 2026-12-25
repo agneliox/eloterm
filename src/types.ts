@@ -127,7 +127,7 @@ export type PullRequestInfo = {
 
 export type AiEvent =
   | { type: 'text'; requestId: string; text: string }
-  | { type: 'done'; requestId: string; text: string; conversationId?: string }
+  | { type: 'done'; requestId: string; text: string; conversationId?: string; commands?: string[] }
   | { type: 'error'; requestId: string; message: string }
   | { type: 'agent-step'; agentId: string; step: AgentStep }
   | { type: 'agent-approval'; agentId: string; approvalId: string; kind: 'command' | 'tool'; detail: string; reason: string }
@@ -195,7 +195,8 @@ export type OrbitBridge = {
     onDeviceCode: (cb: (info: { host: string; userCode: string; verificationUri: string }) => void) => Unsubscribe
   }
   ai: {
-    preview: (input: Record<string, unknown>) => Promise<{ text: string; masked: number }>
+    providers: () => Promise<{ id: ProviderId; name: string; needsKey: boolean }[]>
+    preview: (input: Record<string, unknown>) => Promise<{ text: string; masked: number; provider: ProviderId | null }>
     ask: (input: Record<string, unknown>) => Promise<{ requestId: string }>
     cancel: (requestId: string) => Promise<boolean>
     testProvider: (provider: ProviderId) => Promise<{ ok: boolean; message: string; models?: string[] }>
@@ -204,6 +205,7 @@ export type OrbitBridge = {
     stopAgent: (agentId: string) => Promise<boolean>
     mcpStatus: () => Promise<{ name: string; connected: boolean; tools: string[]; error?: string }[]>
     skills: (cwd?: string) => Promise<{ name: string; description: string; path: string }[]>
+    deleteConversation: (id: string) => Promise<boolean>
     conversations: () => Promise<{ id: string; title: string; updatedAt: number; messages: { role: string; content: string }[] }[]>
     onEvent: (cb: (e: AiEvent) => void) => Unsubscribe
   }

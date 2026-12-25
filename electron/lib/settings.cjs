@@ -15,7 +15,7 @@ const DEFAULTS = {
   },
   ai: {
     provider: null, // chosen on first use (RFC 0008)
-    models: { anthropic: 'claude-sonnet-5-5', openai: '', google: '', ollama: '' },
+    models: { anthropic: 'claude-opus-5-5', openai: '', google: '', ollama: '' },
     baseUrls: { openai: 'https://api.openai.com/v1', ollama: 'http://localhost:11434/v1' },
     context: 'commands', // 'none' | 'line' | 'commands' | 'output' (per tab overrides live in the workspace)
     includeGit: false,
