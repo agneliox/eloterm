@@ -52,6 +52,20 @@ app can start shells.
 Sessions run in the **Orbit host**, a background process. It keeps running after the window closes while sessions
 exist. To stop it and every session: **File → End All Sessions and Quit**.
 
+The Orbit server, for sign-in, sync and live sessions, with the development sign-in (build first, so it can serve the
+web client):
+
+```bash
+npm run build
+```
+
+```bash
+npm run server:dev
+```
+
+The app uses `http://127.0.0.1:8787` by default (**Settings → General → Orbit service**). Production settings:
+[running the server](../operations/server.md).
+
 ## 3. Try it
 
 1. On first start, answer **Turn on shell integration?** with **Turn on**, then open a new terminal (Ctrl+Shift+T).
@@ -63,6 +77,13 @@ exist. To stop it and every session: **File → End All Sessions and Quit**.
 6. Press Ctrl+Shift+D to split; run `sleep 60` in one pane and watch **Processes** on the right.
 7. Close the window, start it again: the same tabs and output come back.
 8. Make the window narrower than 820 px, then 560 px, to see what hides ([RFC 0004](../rfcs/0004-design-themes-and-layout.md)).
+9. **AI**: in **Settings → AI** choose a provider (for a local model, Ollama and a model from `ollama list`). Open the
+   assistant (the robot in the rail), run `false`, then **Why did it fail?**; try **Suggest next** and the **Agent** tab.
+10. **Account and sync**, with `npm run server:dev` running: open **Account** (the person in the rail), **Sign in with
+    Development sign-in**, type a name in the browser. Turn on **Sync this device** and keep the recovery key.
+11. **Live sessions**: in **Account**, turn on **Share running sessions**. Open `http://127.0.0.1:8787/web/` in a
+    browser, sign in with the same name, pick this machine, **Allow** the browser in the Account panel after comparing
+    fingerprints, and type in your terminal from the browser.
 
 ## 4. Checks
 
@@ -110,6 +131,8 @@ ORBIT_CONFIG_DIR=/tmp/orbit-smoke/config ORBIT_DATA_DIR=/tmp/orbit-smoke/data OR
   and Quit**, then start again.
 - **No history and "shell integration off" in the status bar**: turn it on in **Settings → General**, then open a new
   terminal.
+- **The Account panel offers no sign-in**: the Orbit server is not running or not reachable at the address in
+  **Settings → General → Orbit service**; start it with `npm run server:dev`.
 - **The assistant says "Choose a model for this provider"**: fill in the model in **Settings → AI** (for Ollama, a model
   from `ollama list`). **Test** lists the models the provider offers.
 - **"Could not save to the system keychain"**: install `libsecret-tools` and make sure a keyring (GNOME Keyring, KWallet)

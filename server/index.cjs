@@ -1,0 +1,433 @@
+// The Orbit service (RFC 0005, RFC 0009): one small Node server with
+//   - the account service: sign-in through GitHub, Google, Microsoft or GitLab (system browser + PKCE + loopback, or a
+//     device code), linked providers, signed-in devices, sign-out, account deletion;
+//   - the sync store: end-to-end encrypted items (the server cannot read them) and pairing blobs for new devices;
+//   - the relay: WebSocket connections between an Orbit host and another device; it forwards encrypted frames only;
+//   - the web client, served from dist/ at /web/.
+//
+// Run with `npm run server`. Settings come from the environment (see docs/operations/server.md).
+const http = require('node:http')
+const crypto = require('node:crypto')
+const fs = require('node:fs')
+const path = require('node:path')
+const { WebSocketServer } = require('ws')
+const { Store, hash } = require('./db.cjs')
+const providers = require('./providers.cjs')
+
+const MINUTE = 60 * 1000
+const MAX_BODY = 8 * 1024 * 1024
+
+const b64url = (buf) => Buffer.from(buf).toString('base64url')
+const s256 = (verifier) => b64url(crypto.createHash('sha256').update(verifier).digest())
+const random = (bytes = 32) => crypto.randomBytes(bytes).toString('base64url')
+
+function userCode() {
+  const letters = 'BCDFGHJKLMNPQRSTVWXZ' // no vowels, so codes never spell words
+  let code = ''
+  for (let i = 0; i < 8; i++) code += letters[crypto.randomInt(letters.length)]
+  return `${code.slice(0, 4)}-${code.slice(4)}`
+}
+
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+
+function page(title, body) {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${escapeHtml(title)} · Orbit</title><style>
+:root{color-scheme:light dark;font-family:system-ui,sans-serif}body{max-width:420px;margin:12vh auto;padding:0 20px;line-height:1.5}
+h1{font-size:22px}input,button{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid #8888}button{cursor:pointer;margin:4px 4px 4px 0}
+input{width:100%;box-sizing:border-box;text-transform:uppercase;letter-spacing:2px}p.note{opacity:.7;font-size:14px}</style></head>
+<body><h1>${escapeHtml(title)}</h1>${body}</body></html>`
+}
+
+class OrbitServer {
+  constructor({ dbFile = process.env.ORBIT_SERVER_DB || path.join(process.cwd(), 'orbit-server.sqlite'), publicUrl = process.env.ORBIT_SERVER_URL, webDir } = {}) {
+    this.store = new Store(dbFile)
+    this.publicUrl = publicUrl || null
+    this.webDir = webDir || path.join(__dirname, '..', 'dist')
+    this.hosts = new Map() // deviceId -> { ws, accountId, name }
+    this.channels = new Map() // channelId -> { host, viewer }
+    this.server = http.createServer((req, res) => this.route(req, res).catch((error) => this.fail(res, error)))
+    this.wss = new WebSocketServer({ server: this.server, path: '/relay', maxPayload: 4 * 1024 * 1024 })
+    this.wss.on('connection', (ws) => this.relay(ws))
+  }
+
+  listen(port = Number(process.env.ORBIT_SERVER_PORT) || 8787, host = process.env.ORBIT_SERVER_HOST || '127.0.0.1') {
+    return new Promise((resolve) => {
+      this.server.listen(port, host, () => {
+        const address = this.server.address()
+        if (!this.publicUrl) this.publicUrl = `http://${host}:${address.port}`
+        resolve(address.port)
+      })
+    })
+  }
+
+  close() {
+    for (const client of this.wss.clients) client.terminate()
+    this.wss.close()
+    this.server.close()
+    this.store.close()
+  }
+
+  // ---- helpers ----
+  json(res, status, body) {
+    res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+    res.end(JSON.stringify(body))
+  }
+
+  html(res, status, body) {
+    res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'" })
+    res.end(body)
+  }
+
+  redirect(res, url) {
+    res.writeHead(302, { location: url, 'cache-control': 'no-store' })
+    res.end()
+  }
+
+  fail(res, error) {
+    if (res.headersSent) return res.end()
+    const status = error.status || 400
+    this.json(res, status, { error: error.message || 'Something went wrong.' })
+  }
+
+  async body(req) {
+    let size = 0
+    const chunks = []
+    for await (const chunk of req) {
+      size += chunk.length
+      if (size > MAX_BODY) throw Object.assign(new Error('The request is too large.'), { status: 413 })
+      chunks.push(chunk)
+    }
+    const text = Buffer.concat(chunks).toString('utf8')
+    if (!text) return {}
+    if ((req.headers['content-type'] || '').includes('application/x-www-form-urlencoded')) return Object.fromEntries(new URLSearchParams(text))
+    try {
+      return JSON.parse(text)
+    } catch {
+      throw new Error('The request body is not JSON.')
+    }
+  }
+
+  device(req) {
+    const header = req.headers.authorization || ''
+    const token = header.startsWith('Bearer ') ? header.slice(7) : null
+    const device = this.store.deviceByToken(token)
+    if (!device) throw Object.assign(new Error('Sign in again: this device is not signed in.'), { status: 401 })
+    return device
+  }
+
+  // A redirect back to the app must be a loopback address on this machine, or the web client on this server.
+  allowedRedirect(uri) {
+    let url
+    try {
+      url = new URL(uri)
+    } catch {
+      return false
+    }
+    if (url.protocol === 'http:' && (url.hostname === '127.0.0.1' || url.hostname === '[::1]' || url.hostname === 'localhost')) return true
+    return url.origin === new URL(this.publicUrl).origin && url.pathname.startsWith('/web/')
+  }
+
+  // ---- routes ----
+  async route(req, res) {
+    const url = new URL(req.url, this.publicUrl)
+    const p = url.pathname
+    const q = url.searchParams
+    const method = req.method
+
+    if (method === 'GET' && p === '/health') return this.json(res, 200, { ok: true })
+    if (method === 'GET' && p === '/auth/providers') return this.json(res, 200, providers.configured())
+
+    // sign-in, started by the app in the system browser
+    if (method === 'GET' && p === '/auth/start') {
+      const provider = q.get('provider')
+      if (!providers.isConfigured(provider)) throw new Error('This sign-in provider is not available on this server.')
+      const data = { provider, appState: q.get('state') || '', challenge: q.get('code_challenge'), redirectUri: q.get('redirect_uri') }
+      const deviceCode = q.get('device_code')
+      if (deviceCode) {
+        if (!this.store.getPending(deviceCode, 'devicecode')) throw new Error('This code has expired. Start again in the terminal.')
+        data.deviceCode = deviceCode
+      } else {
+        if (!data.challenge || !/^[A-Za-z0-9_-]{43}$/.test(data.challenge)) throw new Error('A PKCE code challenge (S256) is required.')
+        if (!this.allowedRedirect(data.redirectUri)) throw new Error('The return address must be on this computer.')
+      }
+      const ticket = q.get('link')
+      if (ticket) {
+        const link = this.store.takePending(ticket, 'link')
+        if (!link) throw new Error('The link request has expired. Try again from the app.')
+        data.linkTo = link.accountId
+      }
+      const state = random()
+      data.verifier = random()
+      this.store.putPending(state, 'signin', data, 15 * MINUTE)
+      if (provider === 'dev') {
+        return this.html(res, 200, page('Development sign-in', `<p class="note">For development only. Anyone can sign in as any name.</p>
+<form method="post" action="/auth/dev"><input type="hidden" name="state" value="${escapeHtml(state)}"><p><input name="name" placeholder="Your name" required style="text-transform:none;letter-spacing:0"></p><button>Sign in</button></form>`))
+      }
+      return this.redirect(res, providers.authorizeUrl(provider, { state, redirectUri: `${this.publicUrl}/auth/callback/${provider}`, challenge: s256(data.verifier) }))
+    }
+
+    if (method === 'POST' && p === '/auth/dev') {
+      if (!providers.isConfigured('dev')) throw new Error('Development sign-in is off.')
+      const form = await this.body(req)
+      const pending = this.store.takePending(String(form.state), 'signin')
+      if (!pending || pending.provider !== 'dev') throw new Error('The sign-in has expired. Start again.')
+      const name = String(form.name || '').trim().slice(0, 60)
+      if (!name) throw new Error('Enter a name.')
+      return this.complete(res, pending, { provider: 'dev', subject: name.toLowerCase(), name, email: null })
+    }
+
+    const callback = /^\/auth\/callback\/([a-z]+)$/.exec(p)
+    if (method === 'GET' && callback) {
+      const pending = this.store.takePending(q.get('state') || '', 'signin')
+      if (!pending || pending.provider !== callback[1]) throw new Error('The sign-in has expired. Start again.')
+      if (q.get('error')) return this.html(res, 400, page('Sign-in cancelled', '<p>You can close this page and try again from the terminal.</p>'))
+      const identity = await providers.finish(callback[1], { code: q.get('code'), redirectUri: `${this.publicUrl}/auth/callback/${callback[1]}`, verifier: pending.verifier })
+      return this.complete(res, pending, identity)
+    }
+
+    // the app trades the one-time code (with its PKCE verifier) for a device token
+    if (method === 'POST' && p === '/auth/token') {
+      const input = await this.body(req)
+      const code = this.store.takePending(String(input.code || ''), 'code')
+      if (!code) throw new Error('The sign-in code is not valid or has expired.')
+      if (s256(String(input.code_verifier || '')) !== code.challenge) throw new Error('The sign-in could not be verified.')
+      if (code.link) {
+        const device = this.device(req)
+        if (device.accountId !== code.accountId) throw new Error('The link belongs to another account.')
+        return this.json(res, 200, { account: this.store.account(code.accountId), deviceId: device.id })
+      }
+      const created = this.store.createDevice(code.accountId, input.device_name)
+      return this.json(res, 200, { token: created.token, deviceId: created.id, account: this.store.account(code.accountId) })
+    }
+
+    // device code sign-in for terminals without a browser
+    if (method === 'POST' && p === '/auth/device') {
+      const input = await this.body(req)
+      const deviceCode = random()
+      const code = userCode()
+      this.store.putPending(deviceCode, 'devicecode', { userCode: code, deviceName: String(input.device_name || 'Device'), accountId: null }, 15 * MINUTE)
+      this.store.putPending(code, 'usercode', { deviceCode }, 15 * MINUTE)
+      return this.json(res, 200, { device_code: deviceCode, user_code: code, verification_uri: `${this.publicUrl}/device`, interval: 2, expires_in: 900 })
+    }
+
+    if (method === 'GET' && p === '/device') {
+      const list = providers.configured()
+      return this.html(res, 200, page('Sign in a terminal', `<p>Enter the code shown in the terminal, then choose how to sign in.</p>
+<form method="get" action="/device/start"><p><input name="user_code" placeholder="XXXX-XXXX" required autocomplete="off" value="${escapeHtml(q.get('code') || '')}"></p>
+${list.map((x) => `<button name="provider" value="${escapeHtml(x.id)}">${escapeHtml(x.name)}</button>`).join('')}</form>`))
+    }
+
+    if (method === 'GET' && p === '/device/start') {
+      const entered = String(q.get('user_code') || '').toUpperCase().replace(/[^A-Z]/g, '')
+      const lookup = this.store.getPending(`${entered.slice(0, 4)}-${entered.slice(4)}`, 'usercode')
+      if (!lookup) return this.html(res, 400, page('Code not found', '<p>That code is not valid or has expired. <a href="/device">Try again</a>.</p>'))
+      return this.redirect(res, `/auth/start?${new URLSearchParams({ provider: q.get('provider') || '', device_code: lookup.deviceCode })}`)
+    }
+
+    if (method === 'POST' && p === '/auth/device/token') {
+      const input = await this.body(req)
+      const pending = this.store.getPending(String(input.device_code || ''), 'devicecode')
+      if (!pending) return this.json(res, 400, { error: 'expired_token' })
+      if (!pending.accountId) return this.json(res, 428, { error: 'authorization_pending' })
+      this.store.takePending(String(input.device_code), 'devicecode')
+      this.store.takePending(pending.userCode, 'usercode')
+      const created = this.store.createDevice(pending.accountId, pending.deviceName)
+      return this.json(res, 200, { token: created.token, deviceId: created.id, account: this.store.account(pending.accountId) })
+    }
+
+    // ---- signed-in routes ----
+    if (p === '/account' && method === 'GET') {
+      const device = this.device(req)
+      return this.json(res, 200, { account: this.store.account(device.accountId), deviceId: device.id })
+    }
+    if (p === '/account' && method === 'DELETE') {
+      const device = this.device(req)
+      this.dropHosts(device.accountId)
+      this.store.deleteAccount(device.accountId)
+      return this.json(res, 200, { ok: true })
+    }
+    if (p === '/account/link' && method === 'POST') {
+      const device = this.device(req)
+      const ticket = random()
+      this.store.putPending(ticket, 'link', { accountId: device.accountId }, 10 * MINUTE)
+      return this.json(res, 200, { ticket })
+    }
+    const unlink = /^\/account\/providers\/([a-z]+)$/.exec(p)
+    if (unlink && method === 'DELETE') {
+      const device = this.device(req)
+      this.store.unlink(device.accountId, unlink[1])
+      return this.json(res, 200, { account: this.store.account(device.accountId) })
+    }
+    if (p === '/devices' && method === 'GET') {
+      const device = this.device(req)
+      return this.json(res, 200, this.store.devices(device.accountId).map((d) => ({ ...d, current: d.id === device.id, online: this.hosts.has(d.id) })))
+    }
+    const revoke = /^\/devices\/([A-Za-z0-9-]+)$/.exec(p)
+    if (revoke && method === 'DELETE') {
+      const device = this.device(req)
+      const ok = this.store.revokeDevice(device.accountId, revoke[1])
+      this.dropHost(revoke[1])
+      return this.json(res, ok ? 200 : 404, { ok })
+    }
+    if (p === '/auth/signout' && method === 'POST') {
+      const device = this.device(req)
+      this.store.revokeDevice(device.accountId, device.id)
+      this.dropHost(device.id)
+      return this.json(res, 200, { ok: true })
+    }
+    if (p === '/hosts' && method === 'GET') {
+      const device = this.device(req)
+      return this.json(res, 200, [...this.hosts.entries()].filter(([, h]) => h.accountId === device.accountId).map(([id, h]) => ({ id, name: h.name })))
+    }
+
+    // sync store (RFC 0009): encrypted blobs only
+    if (p === '/sync' && method === 'GET') {
+      const device = this.device(req)
+      return this.json(res, 200, this.store.pullItems(device.accountId, q.get('since')))
+    }
+    if (p === '/sync' && method === 'POST') {
+      const device = this.device(req)
+      const input = await this.body(req)
+      const items = Array.isArray(input.items) ? input.items.slice(0, 1000) : []
+      for (const item of items) {
+        if (!/^[a-z-]{1,32}$/.test(String(item.kind)) || !/^[A-Za-z0-9:._-]{1,128}$/.test(String(item.id))) throw new Error('Invalid sync item.')
+        if (!item.deleted && (typeof item.blob !== 'string' || item.blob.length > 512 * 1024)) throw new Error('Invalid sync item.')
+      }
+      return this.json(res, 200, { version: this.store.pushItems(device.accountId, device.id, items) })
+    }
+    if (p === '/pairing' && method === 'POST') {
+      const device = this.device(req)
+      const input = await this.body(req)
+      if (!/^[a-f0-9]{64}$/.test(String(input.id)) || typeof input.blob !== 'string' || input.blob.length > 4096) throw new Error('Invalid pairing data.')
+      this.store.putPending(`${device.accountId}:${input.id}`, 'pairing', { blob: input.blob }, 10 * MINUTE)
+      return this.json(res, 200, { ok: true })
+    }
+    const pairing = /^\/pairing\/([a-f0-9]{64})$/.exec(p)
+    if (pairing && method === 'GET') {
+      const device = this.device(req)
+      const data = this.store.takePending(`${device.accountId}:${pairing[1]}`, 'pairing')
+      if (!data) return this.json(res, 404, { error: 'That pairing code is not valid or has expired.' })
+      return this.json(res, 200, data)
+    }
+
+    // the web client
+    if (method === 'GET' && (p === '/' || p === '/web')) return this.redirect(res, '/web/')
+    if (method === 'GET' && p.startsWith('/web/')) return this.static(res, p.slice(5) || 'web.html')
+
+    return this.json(res, 404, { error: 'Not found.' })
+  }
+
+  complete(res, pending, identity) {
+    const accountId = this.store.signInIdentity(identity, pending.linkTo || null)
+    if (pending.deviceCode) {
+      const device = this.store.getPending(pending.deviceCode, 'devicecode')
+      if (!device) throw new Error('This code has expired. Start again in the terminal.')
+      this.store.updatePending(pending.deviceCode, 'devicecode', { ...device, accountId })
+      return this.html(res, 200, page('Signed in', '<p>You are signed in. Go back to the terminal; it continues on its own.</p>'))
+    }
+    const code = random()
+    this.store.putPending(code, 'code', { accountId, challenge: pending.challenge, link: Boolean(pending.linkTo) }, 5 * MINUTE)
+    const back = new URL(pending.redirectUri)
+    back.searchParams.set('code', code)
+    back.searchParams.set('state', pending.appState)
+    return this.redirect(res, back.toString())
+  }
+
+  static(res, file) {
+    const name = file.endsWith('/') || file === '' ? 'web.html' : file
+    const resolved = path.resolve(this.webDir, name)
+    if (!resolved.startsWith(path.resolve(this.webDir) + path.sep)) return this.json(res, 404, { error: 'Not found.' })
+    fs.readFile(resolved, (error, data) => {
+      if (error) return this.json(res, 404, { error: 'Not found. Build the web client with npm run build.' })
+      const type = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' }[path.extname(resolved)] || 'application/octet-stream'
+      res.writeHead(200, { 'content-type': type })
+      res.end(data)
+    })
+  }
+
+  // ---- relay (RFC 0009): pairs an Orbit host with a viewer and forwards encrypted frames ----
+  relay(ws) {
+    let state = null // { role, device, channel? }
+    const send = (target, message) => {
+      if (target.readyState === 1) target.send(JSON.stringify(message))
+    }
+    const timer = setTimeout(() => { if (!state) ws.close(4001, 'auth') }, 10000)
+    ws.on('message', (raw) => {
+      let message
+      try {
+        message = JSON.parse(raw)
+      } catch {
+        return
+      }
+      if (!state) {
+        clearTimeout(timer)
+        const device = message.t === 'auth' ? this.store.deviceByToken(message.token) : null
+        if (!device) return ws.close(4001, 'Sign in again.')
+        if (message.role === 'host') {
+          this.dropHost(device.id)
+          state = { role: 'host', device }
+          this.hosts.set(device.id, { ws, accountId: device.accountId, name: device.name })
+          send(ws, { t: 'ready', role: 'host', deviceId: device.id })
+        } else {
+          const host = this.hosts.get(String(message.host))
+          if (!host || host.accountId !== device.accountId) return ws.close(4004, 'That device is not online.')
+          const channel = crypto.randomUUID()
+          state = { role: 'viewer', device, channel }
+          this.channels.set(channel, { host: host.ws, viewer: ws, hostId: message.host })
+          send(ws, { t: 'ready', role: 'viewer', channel })
+          send(host.ws, { t: 'open', channel, viewer: { id: device.id, name: device.name } })
+        }
+        return
+      }
+      if (message.t !== 'data' || typeof message.payload !== 'string') return
+      if (state.role === 'viewer') {
+        const channel = this.channels.get(state.channel)
+        if (channel) send(channel.host, { t: 'data', channel: state.channel, payload: message.payload })
+      } else {
+        const channel = this.channels.get(String(message.channel))
+        if (channel && channel.host === ws) send(channel.viewer, { t: 'data', payload: message.payload })
+      }
+    })
+    ws.on('close', () => {
+      clearTimeout(timer)
+      if (!state) return
+      if (state.role === 'viewer') {
+        const channel = this.channels.get(state.channel)
+        if (channel) send(channel.host, { t: 'close', channel: state.channel })
+        this.channels.delete(state.channel)
+      } else if (this.hosts.get(state.device.id)?.ws === ws) {
+        this.hosts.delete(state.device.id)
+        for (const [id, channel] of this.channels) {
+          if (channel.host === ws) {
+            channel.viewer.close(4004, 'The host went offline.')
+            this.channels.delete(id)
+          }
+        }
+      }
+    })
+  }
+
+  dropHost(deviceId) {
+    const host = this.hosts.get(deviceId)
+    if (host) {
+      this.hosts.delete(deviceId)
+      host.ws.close(4001, 'Signed out.')
+    }
+  }
+
+  dropHosts(accountId) {
+    for (const [id, host] of this.hosts) if (host.accountId === accountId) this.dropHost(id)
+  }
+}
+
+if (require.main === module) {
+  const server = new OrbitServer()
+  server.listen().then((port) => {
+    console.log(`Orbit service on ${server.publicUrl} (port ${port}). Providers: ${providers.configured().map((x) => x.id).join(', ') || 'none configured'}`)
+  })
+  process.on('SIGINT', () => { server.close(); process.exit(0) })
+  process.on('SIGTERM', () => { server.close(); process.exit(0) })
+}
+
+module.exports = { OrbitServer, s256, hash }

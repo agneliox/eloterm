@@ -279,6 +279,7 @@ export default function App() {
       case 'toggle-panel': setPanel((p) => (p ? null : 'processes')); break
       case 'assistant': setPanel('assistant'); break
       case 'changes': setPanel('changes'); break
+      case 'account': setPanel('account'); break
       case 'toggle-theme': bridge?.settings.update({ theme: dark ? 'light' : 'dark' }); break
       case 'next-tab':
       case 'previous-tab': {

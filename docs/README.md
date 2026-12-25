@@ -6,9 +6,9 @@
 | [`status.md`](status.md) | What runs today, how it is checked, what is not yet tested, the gaps |
 | [`roadmap.md`](roadmap.md) | Phases and what each still needs |
 | [`development/`](development/guide.md) | The [development guide](development/guide.md): set up, run in the browser and in Electron, try it, checks, troubleshooting |
+| [`operations/`](operations/server.md) | [Running the Orbit server](operations/server.md): settings, production, what is stored |
+| [`integrations/`](integrations/sign-in-providers.md) | [Sign-in providers](integrations/sign-in-providers.md): registering GitHub, Google, Microsoft and GitLab apps |
 | [`glossary.md`](glossary.md) · [`references.md`](references.md) | Terms; sources behind the RFCs |
-
-No `operations/` or `integrations/` yet: there are no servers and no outside systems. Add them when there are.
 
 ## How we document
 

@@ -10,7 +10,8 @@ Updated: 25 December 2026
 
 Before each commit: `npm run build` (TypeScript and the Vite build), `npm run lint` (oxlint) and `npm test`:
 `tests/unit.test.cjs` (marks parser, secret filters, history store), `tests/git.unit.test.cjs` (git and code hosts), `tests/ai.unit.test.cjs` (AI providers against local fakes, approval
-rules, agent loop, context, skills) and `tests/host.test.cjs` (real Bash sessions on a
+rules, agent loop, context, skills), `tests/service.unit.test.cjs` (the Orbit server: sign-in, devices, encrypted sync
+between devices), `tests/remote.test.cjs` (live sessions through the relay with a real host) and `tests/host.test.cjs` (real Bash sessions on a
 pseudo-terminal in the Orbit host). The smoke check (`npm run smoke`) opens the real Electron window and saves a
 screenshot. All passed on 25 December 2026. See [development/guide.md](development/guide.md#4-checks).
 
@@ -24,6 +25,8 @@ screenshot. All passed on 25 December 2026. See [development/guide.md](developme
 | Command history: Bash shell integration with consent, recording, search, delete, clear, marks, secret masking, private tabs | Built; host tests pass | [0006](rfcs/0006-command-history.md) |
 | Keychain, secret filters, Privacy page, no statistics collected | Built | [0010](rfcs/0010-security-and-privacy.md) |
 | AI: Anthropic, OpenAI-compatible, Ollama and Gemini providers; assistant panel (ask, command from words, fix, explain, next-command chips, preview before sending); commit messages; agents in their own tab with approval modes and a log; MCP client; skills; saved conversations | Built; tested against fake providers and a real local model (Ollama, qwen3.5) | [0008](rfcs/0008-ai-assistant-agents-and-mcp.md) |
+| Orbit service: account service with GitHub, Google, Microsoft and GitLab sign-in (browser with PKCE, or device code), linked providers, signed-in devices, sign-out, account deletion | Built; tested with the development sign-in and a fake GitHub | [0005](rfcs/0005-accounts-and-sign-in.md) |
+| Sync, end-to-end encrypted (settings, history, AI conversations, skills; recovery key, pairing codes); live sessions through the relay with approval and pinned keys; web client | Built; tested between simulated devices, with a real host, and in a real browser window | [0009](rfcs/0009-sync-and-sessions-across-devices.md) |
 | Version control: status bar, Changes panel, diffs, visible git actions; GitHub and GitLab pull requests and checks with device sign-in | Built; local git tested on real repositories, code hosts against a local fake | [0007](rfcs/0007-version-control.md) |
 
 ## Not yet tested
@@ -34,9 +37,13 @@ screenshot. All passed on 25 December 2026. See [development/guide.md](developme
 - GitHub and GitLab for real: Orbit has no registered OAuth app yet.
 - Anthropic, OpenAI and Gemini with real keys (no keys on the development machine; tested against local fakes of their
   APIs). MCP servers over HTTP.
+- Sign-in through a real GitHub, Google, Microsoft or GitLab: no Orbit OAuth apps are registered yet.
+- The Orbit server in production behind HTTPS ([running it](operations/server.md)); the web client on phones.
 
 ## Gaps
 
-- Accounts, sync and live sessions (RFCs 0005, 0009) are next.
+- Sync of saved workspaces; opening another machine's sessions from the desktop app (the web client does it today).
+- An outside security review of sync encryption and the relay before the service opens (RFC 0010).
+- VS Code extensions and Orbit for VS Code (RFCs 0011, 0012) are next.
 - AI: hosted Orbit AI, a model per task, Orbit as an MCP server, agents in a sandbox (RFC 0008).
 - Fish shell integration; importing existing shell history; SSH sessions in the tab model.

@@ -1,0 +1,242 @@
+// The Orbit service and its clients (RFC 0005, RFC 0009, RFC 0010): sign-in through the browser flow (PKCE, loopback)
+// and the device code, linked providers, devices, sign-out and deletion against a real server in this process with the
+// development provider; GitHub sign-in against a local fake of GitHub; and end-to-end encrypted sync between two
+// simulated devices (the server only ever holds ciphertext). Each device has its own folders and keychain.
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const http = require('node:http')
+const { tempDirs } = require('./helpers.cjs')
+
+const root = tempDirs('service')
+process.env.ORBIT_DEV_PROVIDER = '1'
+const { OrbitServer } = require('../server/index.cjs')
+const { AccountClient } = require('../electron/features/account.cjs')
+const { SyncEngine } = require('../electron/features/sync.cjs')
+const { Settings } = require('../electron/lib/settings.cjs')
+const { HistoryStore } = require('../electron/lib/history.cjs')
+
+let server
+let url
+
+test.before(async () => {
+  server = new OrbitServer({ dbFile: path.join(root, 'server.sqlite') })
+  const port = await server.listen(0)
+  url = `http://127.0.0.1:${port}`
+})
+
+test.after(() => server.close())
+
+function fakeKeychain() {
+  const map = new Map()
+  return {
+    getSecret: async (n) => map.get(n) ?? null,
+    setSecret: async (n, v) => { map.set(n, v) },
+    deleteSecret: async (n) => { map.delete(n) },
+    hasSecret: async (n) => map.has(n),
+    map,
+  }
+}
+
+// A person in a browser: opens the sign-in page, types a name into the development form, follows the redirect home.
+function browserAs(name) {
+  return async (startUrl) => {
+    const page = await fetch(startUrl, { redirect: 'manual' })
+    const html = await page.text()
+    const state = /name="state" value="([^"]+)"/.exec(html)[1]
+    const done = await fetch(`${url}/auth/dev`, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ state, name }) })
+    assert.equal(done.status, 302)
+    const back = done.headers.get('location')
+    assert.match(back, /^http:\/\/127\.0\.0\.1:\d+\/callback\?code=/)
+    await fetch(back)
+  }
+}
+
+function device(label, name) {
+  const dir = path.join(root, label)
+  fs.mkdirSync(dir, { recursive: true })
+  const settings = new Settings(path.join(dir, 'settings.json'))
+  settings.update({ account: { server: url } })
+  const keychain = fakeKeychain()
+  const events = []
+  const account = new AccountClient({ settings, keychain, openExternal: browserAs(name), onEvent: (e) => events.push(e), cacheFile: path.join(dir, 'account.json'), deviceName: label })
+  const history = new HistoryStore(path.join(dir, 'history.sqlite'))
+  const sync = new SyncEngine({ settings, keychain, account, getHistory: () => history, dataDir: dir, skillsDir: path.join(dir, 'skills') })
+  return { dir, settings, keychain, account, history, sync, events }
+}
+
+test('browser sign-in with PKCE, device code, devices, sign-out and delete', async () => {
+  const a = device('laptop', 'Ada')
+  assert.deepEqual((await a.account.providers()).map((p) => p.id), ['dev'])
+  const status = await a.account.signIn('dev')
+  assert.equal(status.signedIn, true)
+  assert.equal(status.account.name, 'Ada')
+  assert.deepEqual(status.providers, ['dev'])
+  assert.match(a.keychain.map.get('account.token'), /^orb_/)
+  assert.ok(!fs.readFileSync(path.join(a.dir, 'account.json'), 'utf8').includes('orb_'), 'the token is never in the cache file')
+
+  // the same person on a second device, by device code
+  const b = device('desktop', 'Ada')
+  const signing = b.account.signInWithCode({ intervalMs: 50 })
+  let code
+  for (let i = 0; i < 100 && !code; i++) {
+    code = b.events.find((e) => e.type === 'device-code')
+    await new Promise((r) => setTimeout(r, 20))
+  }
+  const page = await fetch(`${url}/device/start?${new URLSearchParams({ user_code: code.userCode.toLowerCase(), provider: 'dev' })}`, { redirect: 'manual' })
+  const form = await (await fetch(new URL(page.headers.get('location'), url), { redirect: 'manual' })).text()
+  const state = /name="state" value="([^"]+)"/.exec(form)[1]
+  await fetch(`${url}/auth/dev`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ state, name: 'Ada' }) })
+  const bStatus = await signing
+  assert.equal(bStatus.account.id, status.account.id)
+
+  const devices = await a.account.devices()
+  assert.deepEqual(devices.map((d) => [d.name, d.current]), [['laptop', true], ['desktop', false]])
+
+  // unlinking the only provider is refused
+  await assert.rejects(a.account.unlink('dev'), /only way to sign in/)
+
+  // sign out the desktop remotely: its next request finds it signed out
+  await a.account.revokeDevice(bStatus.deviceId)
+  await assert.rejects(b.account.refresh(), /signed out/)
+  assert.equal((await b.account.status()).signedIn, false)
+  assert.equal(b.keychain.map.has('account.token'), false)
+
+  // a PKCE code cannot be used with the wrong verifier
+  const res = await fetch(`${url}/auth/token`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: 'nope', code_verifier: 'x' }) })
+  assert.equal(res.status, 400)
+  // the return address must be on this computer
+  const bad = await fetch(`${url}/auth/start?${new URLSearchParams({ provider: 'dev', redirect_uri: 'https://evil.example/cb', code_challenge: 'a'.repeat(43), state: 's' })}`)
+  assert.equal(bad.status, 400)
+
+  await a.account.deleteAccount()
+  assert.equal((await a.account.status()).signedIn, false)
+  const again = device('laptop2', 'Ada')
+  const fresh = await again.account.signIn('dev')
+  assert.notEqual(fresh.account.id, status.account.id, 'deleting the account removed it')
+})
+
+test('GitHub sign-in and linking through the service, against a fake GitHub', async () => {
+  const fake = http.createServer(async (req, res) => {
+    const u = new URL(req.url, 'http://x')
+    if (u.pathname === '/login/oauth/authorize') {
+      res.writeHead(302, { location: `${u.searchParams.get('redirect_uri')}?code=gh-code&state=${u.searchParams.get('state')}` })
+      return res.end()
+    }
+    if (u.pathname === '/login/oauth/access_token') {
+      let body = ''
+      for await (const c of req) body += c
+      const form = new URLSearchParams(body)
+      assert.equal(form.get('client_secret'), 'secret')
+      assert.equal(form.get('code'), 'gh-code')
+      res.writeHead(200, { 'content-type': 'application/json' })
+      return res.end(JSON.stringify({ access_token: 'gho_x' }))
+    }
+    if (u.pathname === '/user') {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      return res.end(JSON.stringify({ id: 42, login: 'octo', name: 'Octo Cat', email: null }))
+    }
+    if (u.pathname === '/user/emails') {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      return res.end(JSON.stringify([{ email: 'octo@example.com', primary: true, verified: true }]))
+    }
+    res.writeHead(404)
+    res.end()
+  })
+  await new Promise((r) => fake.listen(0, '127.0.0.1', r))
+  const base = `http://127.0.0.1:${fake.address().port}`
+  Object.assign(process.env, { ORBIT_GITHUB_CLIENT_ID: 'id', ORBIT_GITHUB_CLIENT_SECRET: 'secret', ORBIT_GITHUB_OAUTH: base, ORBIT_GITHUB_API: base })
+  try {
+    const d = device('gh', 'Octo')
+    const follow = async (start) => {
+      let next = start
+      for (let i = 0; i < 6; i++) {
+        const r = await fetch(next, { redirect: 'manual' })
+        if (r.status !== 302) break
+        next = new URL(r.headers.get('location'), next).toString()
+      }
+    }
+    // signed in with one provider, the person links GitHub, then unlinks the first
+    await d.account.signIn('dev')
+    d.account.openExternal = follow
+    const linked = await d.account.link('github')
+    assert.deepEqual(linked.providers, ['dev', 'github'])
+    const unlinked = await d.account.unlink('dev')
+    assert.deepEqual(unlinked.providers, ['github'])
+    // signing in with GitHub on a new device reaches the same account
+    const e = device('gh2', 'unused')
+    e.account.openExternal = follow
+    const status = await e.account.signIn('github')
+    assert.equal(status.account.id, linked.account.id)
+    assert.deepEqual(status.providers, ['github'])
+    // a brand-new GitHub person gets a new account named from GitHub
+    server.store.db.prepare("DELETE FROM identities WHERE provider = 'github'").run()
+    const f = device('gh3', 'unused')
+    f.account.openExternal = follow
+    const fresh = await f.account.signIn('github')
+    assert.equal(fresh.account.name, 'Octo Cat')
+    assert.equal(fresh.account.email, 'octo@example.com')
+  } finally {
+    for (const k of ['ORBIT_GITHUB_CLIENT_ID', 'ORBIT_GITHUB_CLIENT_SECRET', 'ORBIT_GITHUB_OAUTH', 'ORBIT_GITHUB_API']) delete process.env[k]
+    fake.close()
+  }
+})
+
+test('sync: end-to-end encrypted history, settings, conversations and skills between two devices', async () => {
+  const a = device('sync-a', 'Grace')
+  const b = device('sync-b', 'Grace')
+  await a.account.signIn('dev')
+  await b.account.signIn('dev')
+
+  a.history.add({ command: 'make deploy TOKEN=ghp_abcdefghijklmnopqrstuvwxyz0123456789', cwd: '/srv', exitCode: 0, outputTail: 'secret output' })
+  a.settings.update({ theme: 'light', workspace: { tabs: [], activeTab: null } })
+  a.sync.markSettingsChanged()
+  fs.writeFileSync(path.join(a.dir, 'ai-conversations.json'), JSON.stringify([{ id: 'c1', title: 'why', updatedAt: Date.now(), messages: [{ role: 'user', content: 'zebra question' }] }]))
+  fs.mkdirSync(path.join(a.dir, 'skills', 'deploy'), { recursive: true })
+  fs.writeFileSync(path.join(a.dir, 'skills', 'deploy', 'SKILL.md'), '---\nname: deploy\ndescription: d\n---\nSteps.')
+
+  const enabled = await a.sync.enable()
+  assert.match(enabled.recoveryKey, /^ORBIT-/)
+  assert.equal(enabled.status.error, null)
+
+  // the server holds only ciphertext
+  const rows = server.store.db.prepare('SELECT kind, blob FROM sync_items').all()
+  assert.ok(rows.length >= 4)
+  const raw = JSON.stringify(rows)
+  for (const plain of ['make deploy', '/srv', 'light', 'Steps.', 'secret output', 'zebra question']) assert.ok(!raw.includes(plain), `server saw ${plain}`)
+
+  // the second device needs the key: a wrong one is refused, a pairing code works
+  const needs = await b.sync.enable()
+  assert.equal(needs.recoveryKey, null)
+  assert.match(needs.status.error, /already syncs/)
+  await assert.rejects(b.sync.useRecoveryKey(require('../electron/lib/e2e.cjs').recoveryKey(Buffer.alloc(32, 7))), /does not open/)
+  const code = await a.sync.createPairingCode()
+  const status = await b.sync.usePairingCode(code)
+  assert.equal(status.error, null)
+  await assert.rejects(b.sync.usePairingCode(code), /not valid or has expired/) // one use only
+
+  const got = b.history.search({})
+  assert.equal(got.length, 1)
+  assert.match(got[0].command, /^make deploy/)
+  assert.ok(!got[0].command.includes('ghp_abcdef'), 'secrets are masked before syncing')
+  assert.equal(got[0].outputTail, null, 'output stays on the device that ran it')
+  assert.equal(b.settings.get().theme, 'light')
+  assert.equal(b.settings.get().workspace, null, 'the workspace is per device')
+  assert.equal(JSON.parse(fs.readFileSync(path.join(b.dir, 'ai-conversations.json'), 'utf8'))[0].id, 'c1')
+  assert.match(fs.readFileSync(path.join(b.dir, 'skills', 'deploy', 'SKILL.md'), 'utf8'), /Steps\./)
+
+  // a deletion on B reaches A
+  b.history.delete(got[0].id)
+  await b.sync.now()
+  await a.sync.now()
+  assert.equal(a.history.search({}).length, 0)
+
+  // the recovery key restores on a third device
+  const c = device('sync-c', 'Grace')
+  await c.account.signIn('dev')
+  await c.sync.enable()
+  const restored = await c.sync.useRecoveryKey(enabled.recoveryKey.toLowerCase())
+  assert.equal(restored.error, null)
+  assert.equal(c.settings.get().theme, 'light')
+})

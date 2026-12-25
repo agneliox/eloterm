@@ -13,11 +13,13 @@
     "postinstall": "electron-rebuild -f -w node-pty",
     "test": "npm run test:unit && npm run test:host",
     "test:unit": "node --test tests/unit.test.cjs tests/*.unit.test.cjs",
-    "test:host": "ELECTRON_RUN_AS_NODE=1 electron tests/host.test.cjs",
+    "test:host": "ELECTRON_RUN_AS_NODE=1 electron tests/host.test.cjs && ELECTRON_RUN_AS_NODE=1 electron tests/remote.test.cjs",
     "electron:dev": "concurrently -k \"vite --port 5174 --strictPort\" \"wait-on http://localhost:5174 && VITE_DEV_SERVER_URL=http://localhost:5174 electron .\"",
     "electron:start": "npm run build && electron .",
     "electron:build": "npm run build && electron-builder --linux dir",
-    "smoke": "npm run build && ORBIT_SMOKE_SCREENSHOT=${ORBIT_SMOKE_SCREENSHOT:-smoke.png} electron ."
+    "smoke": "npm run build && ORBIT_SMOKE_SCREENSHOT=${ORBIT_SMOKE_SCREENSHOT:-smoke.png} electron .",
+    "server": "node server/index.cjs",
+    "server:dev": "ORBIT_DEV_PROVIDER=1 node server/index.cjs"
   },
   "build": {
     "appId": "com.orbit.terminal",

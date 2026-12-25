@@ -1,9 +1,9 @@
 # RFC 0005: Accounts and Sign-in
 
-- **Status**: Proposed (25 December 2026)
+- **Status**: Accepted; built (25 December 2026; providers tested with the development sign-in and a fake GitHub)
 - **Module**: Accounts (sign-in, linked providers, account service)
 - **Needs**: RFC 0010 (where tokens are kept)
-- **Updated**: 25 December 2026
+- **Updated**: 25 December 2026 (built)
 
 ## 1. Summary
 
@@ -45,23 +45,48 @@ device, git, AI with their own keys or a local model. Signing in only adds what 
 
 ## 3. Implementation
 
-*Not yet:* everything. Needs the account service (a server: the first part of the product that is not on the person's
-machine; [RFC 0002](0002-architecture-and-technology.md)).
+*Built (25 December 2026):*
+
+- **Account service** in the Orbit server (`npm run server`): GitHub, Google, Microsoft and GitLab, each turned on by
+  its client ID and secret in the environment ([how to set them up](../integrations/sign-in-providers.md)); a
+  **development sign-in** by name, only with `ORBIT_DEV_PROVIDER=1`. The service keeps accounts, linked providers and
+  devices; device tokens only as hashes.
+- **Sign-in from the app**: Account panel (the person icon in the rail) → *Sign in with …* opens the system browser; the
+  service sends the person back to a one-time loopback address with a code the app trades, with its PKCE verifier, for
+  a device token kept in the keychain. *Sign in with a code* shows a code to enter at `<server>/device` on any device.
+- **Linked providers**: *Link …* adds another provider to the same account; *Unlink* is refused for the last one.
+- **Signed-in devices**: listed with when each was last seen; *Sign out* on any of them; a device signed out elsewhere
+  forgets its token at its next request. **Sign out** removes the token from this device; **Delete account** removes
+  the account, its devices and all synced data from the server.
+- The web client signs in the same way, returning to `<server>/web/` (RFC 0009).
+
+*Not yet:* registered Orbit OAuth apps (nobody has signed in through a real provider yet); Apple; company sign-in;
+passkeys; an `orbit://` link (the loopback address is used).
+
+**Where the code lives**
+
+- Server: `server/index.cjs` (routes), `server/providers.cjs` (providers), `server/db.cjs` (accounts, identities,
+  devices, pending sign-ins).
+- App: `electron/features/account.cjs`; window: `src/components/AccountPanel.tsx`.
+- Tests: `tests/service.unit.test.cjs` (browser flow with PKCE, device code, linking, devices, sign-out, deletion, GitHub
+  against a fake).
 
 ## 4. Decisions
 
-*Proposed (25 December 2026):*
-
 | Decision | Detail |
 |---|---|
-| Sign-in optional | The local terminal never asks for an account. |
-| System browser with PKCE; device code as fallback | Safe on desktop and over SSH. |
-| Phase 1 providers: GitHub, Google, Microsoft | Covers most developers; GitLab and Apple after. |
+| Sign-in optional (25 December 2026) | The local terminal never asks for an account. |
+| System browser with PKCE; device code as fallback (25 December 2026) | Safe on desktop and over SSH. |
+| Phase 1 providers: GitHub, Google, Microsoft (25 December 2026) | Covers most developers; GitLab added at the same time because the code is the same; Apple later. |
+| Our own small account service, not a managed identity service (25 December 2026) | Answers the open question: one Node server with the sync store and relay, no outside dependency, and the data stays with us. A managed service can still sit behind it later. |
+| The service brokers the providers (25 December 2026) | Provider secrets stay on the server; the app talks only to Orbit. The app does PKCE with the service, and the service does PKCE with providers that support it. |
+| Loopback return address, only to this computer (25 December 2026) | The service sends codes back only to `127.0.0.1`/`localhost` or its own web client; the one-time code is useless without the app's verifier. |
+| Device tokens stored as hashes (25 December 2026) | A copy of the server database cannot be used to act as a device. |
+| A development sign-in behind a flag (25 December 2026) | Lets anyone run and test the whole service without registering OAuth apps; never on in production. |
 
 ## 5. Open questions
 
 | Topic | Proposal on the table |
 |---|---|
-| Build the account service or use a managed identity service | A managed service (for example Auth0, Clerk, Supabase Auth, Firebase Auth) is faster and handles the providers; building our own keeps the data with us. Decide with RFC 0009's server. |
 | Email sign-in or passkeys for people without those providers | Passkeys, after phase 1. |
 | Company sign-in and teams | Only when a team asks; would bring shared settings and admin controls. |

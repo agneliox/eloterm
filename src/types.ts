@@ -144,7 +144,7 @@ export type AccountStatus = {
   deviceId?: string
 }
 
-export type DeviceInfo = { id: string; name: string; createdAt: number; lastSeenAt: number; current: boolean }
+export type DeviceInfo = { id: string; name: string; createdAt: number; lastSeenAt: number; current: boolean; online?: boolean }
 
 export type SyncStatus = {
   enabled: boolean
@@ -157,9 +157,11 @@ export type SyncStatus = {
 export type RemoteStatus = {
   enabled: boolean
   connected: boolean
-  hostId: string
-  viewers: { id: string; name: string; approved: boolean; fingerprint: string }[]
-  pending: { id: string; name: string; fingerprint: string }[]
+  hostId: string | null
+  fingerprint: string | null
+  error: string | null
+  viewers: { id: string; name: string; approved: boolean; fingerprint: string; attached?: boolean }[]
+  pending: { id: string; name: string; fingerprint: string; keyChanged?: boolean }[]
 }
 
 type Unsubscribe = () => void
@@ -220,7 +222,7 @@ export type OrbitBridge = {
     revokeDevice: (id: string) => Promise<boolean>
     signOut: () => Promise<boolean>
     deleteAccount: () => Promise<boolean>
-    onEvent: (cb: (e: { type: string; userCode?: string; verificationUri?: string; message?: string }) => void) => Unsubscribe
+    onEvent: (cb: (e: { type: string; userCode?: string; verificationUri?: string; url?: string; message?: string }) => void) => Unsubscribe
   }
   sync: {
     status: () => Promise<SyncStatus>
@@ -234,6 +236,7 @@ export type OrbitBridge = {
     remoteStatus: () => Promise<RemoteStatus>
     setRemote: (enabled: boolean) => Promise<RemoteStatus>
     approveViewer: (id: string) => Promise<RemoteStatus>
+    denyViewer: (id: string) => Promise<RemoteStatus>
     revokeViewer: (id: string) => Promise<RemoteStatus>
     onEvent: (cb: (e: { type: string; status?: SyncStatus; remote?: RemoteStatus }) => void) => Unsubscribe
   }

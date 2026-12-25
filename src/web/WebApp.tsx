@@ -1,0 +1,244 @@
+// The web client (RFC 0009 part B): sign in to the Orbit service from any browser, pick one of your machines that is
+// sharing its sessions, and open its terminals through the relay, end-to-end encrypted. The machine asks its owner to
+// allow this browser the first time; both screens show fingerprints to compare.
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Terminal } from '@xterm/xterm'
+import { FitAddon } from '@xterm/addon-fit'
+import '@xterm/xterm/css/xterm.css'
+import { darkTerminal, terminalFont } from '../theme'
+import { b64, fingerprint, loadIdentity, nonce, pkceChallenge, random, sessionChannel } from './e2e'
+import type { SessionInfo } from '../types'
+
+type Host = { id: string; name: string }
+type Connection = {
+  request: <T = unknown>(message: Record<string, unknown>) => Promise<T>
+  onEvent: (cb: (event: Record<string, unknown>) => void) => () => void
+  close: () => void
+}
+
+const api = async <T,>(method: string, route: string, body?: unknown): Promise<T> => {
+  const token = localStorage.getItem('orbit.token')
+  const response = await fetch(route, {
+    method,
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  const data = await response.json().catch(() => ({}))
+  if (response.status === 401) localStorage.removeItem('orbit.token')
+  if (!response.ok) throw new Error(data.error || `The service answered ${response.status}.`)
+  return data as T
+}
+
+async function startSignIn(provider: string) {
+  const verifier = b64(random(32))
+  const state = b64(random(16))
+  sessionStorage.setItem('orbit.pkce', JSON.stringify({ verifier, state }))
+  const query = new URLSearchParams({ provider, redirect_uri: `${location.origin}/web/`, code_challenge: await pkceChallenge(verifier), state })
+  location.assign(`/auth/start?${query}`)
+}
+
+async function finishSignIn() {
+  const params = new URLSearchParams(location.search)
+  const code = params.get('code')
+  if (!code) return
+  history.replaceState(null, '', '/web/')
+  const saved = JSON.parse(sessionStorage.getItem('orbit.pkce') || 'null')
+  sessionStorage.removeItem('orbit.pkce')
+  if (!saved || saved.state !== params.get('state')) throw new Error('The sign-in did not come back correctly. Try again.')
+  const result = await api<{ token: string }>('POST', '/auth/token', { code, code_verifier: saved.verifier, device_name: `Browser (${navigator.platform || 'web'})` })
+  localStorage.setItem('orbit.token', result.token)
+}
+
+// Opens an encrypted channel to a host through the relay.
+async function connect(host: Host, onState: (state: { phase: string; hostFingerprint?: string; myFingerprint?: string; message?: string }) => void): Promise<Connection> {
+  const identity = await loadIdentity()
+  const myFingerprint = await fingerprint(identity.publicKey)
+  const ws = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/relay`)
+  const listeners = new Set<(e: Record<string, unknown>) => void>()
+  const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>()
+  let channel: Awaited<ReturnType<typeof sessionChannel>> | null = null
+  let rid = 1
+  const viewerNonce = nonce()
+
+  return new Promise((resolve, reject) => {
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'auth', token: localStorage.getItem('orbit.token'), role: 'viewer', host: host.id }))
+    ws.onclose = (e) => {
+      onState({ phase: 'closed', message: e.reason || 'The connection closed.' })
+      for (const p of pending.values()) p.reject(new Error('The connection closed.'))
+      reject(new Error(e.reason || 'The connection closed.'))
+    }
+    ws.onmessage = async (event) => {
+      const message = JSON.parse(event.data)
+      if (message.t === 'ready') {
+        ws.send(JSON.stringify({ t: 'data', payload: JSON.stringify({ t: 'hello', publicKey: identity.publicKey, nonce: viewerNonce, name: 'Browser' }) }))
+        return
+      }
+      if (message.t !== 'data') return
+      const payload: string = message.payload
+      if (payload.startsWith('e:')) {
+        if (!channel) return
+        const data = JSON.parse(await channel.decrypt(payload.slice(2)))
+        if (data.t === 'reply') {
+          const p = pending.get(data.rid)
+          pending.delete(data.rid)
+          if (data.ok) p?.resolve(data.result)
+          else p?.reject(new Error(data.error))
+        } else for (const l of listeners) l(data)
+        return
+      }
+      const hello = JSON.parse(payload)
+      if (hello.t === 'waiting') {
+        onState({ phase: 'waiting', hostFingerprint: await fingerprint(hello.publicKey), myFingerprint })
+      } else if (hello.t === 'denied') {
+        onState({ phase: 'denied', message: 'The machine did not allow this browser.' })
+        ws.close()
+      } else if (hello.t === 'welcome') {
+        // the host's key is pinned after the first welcome; a different key means something is in the middle
+        const pins = JSON.parse(localStorage.getItem('orbit.hostKeys') || '{}')
+        if (pins[host.id] && pins[host.id] !== hello.publicKey) {
+          onState({ phase: 'denied', message: 'This machine\'s key changed since last time. Stopped, to be safe. Check the fingerprint on the machine.' })
+          ws.close()
+          return
+        }
+        pins[host.id] = hello.publicKey
+        localStorage.setItem('orbit.hostKeys', JSON.stringify(pins))
+        channel = await sessionChannel({ privateKey: identity.privateKey, theirPublicKey: hello.publicKey, hostNonce: hello.nonce, viewerNonce })
+        onState({ phase: 'open', hostFingerprint: await fingerprint(hello.publicKey), myFingerprint })
+        resolve({
+          request: (m) => new Promise((res, rej) => {
+            const id = rid++
+            pending.set(id, { resolve: res as (v: unknown) => void, reject: rej })
+            channel!.encrypt(JSON.stringify({ ...m, rid: id })).then((frame) => ws.send(JSON.stringify({ t: 'data', payload: `e:${frame}` })))
+          }),
+          onEvent: (cb) => { listeners.add(cb); return () => listeners.delete(cb) },
+          close: () => ws.close(),
+        })
+      }
+    }
+  })
+}
+
+function TerminalView({ connection, session }: { connection: Connection; session: SessionInfo }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [control, setControl] = useState<string | null>(session.controller)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const term = new Terminal({ fontFamily: terminalFont, fontSize: 13, theme: darkTerminal, cursorBlink: true, scrollback: 5000 })
+    const fit = new FitAddon()
+    term.loadAddon(fit)
+    term.open(ref.current!)
+    fit.fit()
+    const off = connection.onEvent((e) => {
+      if (e.t === 'data' && e.id === session.id) term.write(String(e.data))
+      if (e.t === 'control' && e.id === session.id) setControl(String(e.controller))
+    })
+    connection.request<{ snapshot: string }>({ t: 'attach', id: session.id }).then((r) => term.write(r.snapshot)).catch((e: Error) => setError(e.message))
+    const input = term.onData((data) => connection.request({ t: 'input', id: session.id, data }).catch((e: Error) => setError(e.message)))
+    const onResize = () => fit.fit()
+    window.addEventListener('resize', onResize)
+    return () => {
+      off()
+      input.dispose()
+      window.removeEventListener('resize', onResize)
+      connection.request({ t: 'detach', id: session.id }).catch(() => {})
+      term.dispose()
+    }
+  }, [connection, session.id])
+
+  const typingElsewhere = control && !control.startsWith('remote-')
+  return (
+    <div className="web-terminal">
+      <div className="web-terminal-bar">
+        <span>{session.name} · {session.cwd}</span>
+        {typingElsewhere && <button className="text-button" onClick={() => connection.request({ t: 'take', id: session.id }).then(() => setError(null))}>Take control</button>}
+        {error && <span className="web-error">{error}</span>}
+      </div>
+      <div className="web-terminal-host" ref={ref} />
+    </div>
+  )
+}
+
+export function WebApp() {
+  const [signedIn, setSignedIn] = useState(Boolean(localStorage.getItem('orbit.token')))
+  const [providers, setProviders] = useState<{ id: string; name: string }[]>([])
+  const [hosts, setHosts] = useState<Host[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [connection, setConnection] = useState<Connection | null>(null)
+  const [state, setState] = useState<{ phase: string; hostFingerprint?: string; myFingerprint?: string; message?: string } | null>(null)
+  const [sessions, setSessions] = useState<SessionInfo[]>([])
+  const [active, setActive] = useState<string | null>(null)
+
+  useEffect(() => {
+    finishSignIn().then(() => setSignedIn(Boolean(localStorage.getItem('orbit.token')))).catch((e: Error) => setError(e.message))
+    api<{ id: string; name: string }[]>('GET', '/auth/providers').then(setProviders).catch(() => {})
+  }, [])
+
+  const loadHosts = useCallback(() => {
+    api<Host[]>('GET', '/hosts').then(setHosts).catch((e: Error) => { setError(e.message); setSignedIn(Boolean(localStorage.getItem('orbit.token'))) })
+  }, [])
+
+  useEffect(() => {
+    if (signedIn) void Promise.resolve().then(loadHosts)
+  }, [signedIn, loadHosts])
+
+  const open = async (host: Host) => {
+    setError(null)
+    try {
+      const c = await connect(host, setState)
+      setConnection(c)
+      const list = await c.request<SessionInfo[]>({ t: 'list' })
+      setSessions(list)
+      setActive(list[0]?.id ?? null)
+      c.onEvent((e) => { if (e.t === 'sessions') setSessions(e.sessions as SessionInfo[]) })
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
+  if (!signedIn) {
+    return (
+      <main className="web-center">
+        <h1>Orbit Terminal</h1>
+        <p>Sign in to open the terminals of your machines that share their sessions.</p>
+        {providers.map((p) => <button key={p.id} className="text-button" onClick={() => startSignIn(p.id)}>Sign in with {p.name}</button>)}
+        {error && <p className="web-error">{error}</p>}
+      </main>
+    )
+  }
+
+  if (!connection) {
+    return (
+      <main className="web-center">
+        <h1>Your machines</h1>
+        {hosts === null ? <p>Loading…</p> : hosts.length === 0 ? <p>No machine is sharing its sessions now. In Orbit Terminal on that machine, open Account and turn on "Share running sessions".</p> : null}
+        {hosts?.map((h) => <button key={h.id} className="text-button" onClick={() => open(h)}>{h.name}</button>)}
+        {state?.phase === 'waiting' && (
+          <div className="web-box">
+            <p>Allow this browser on the machine (Account panel). Check that the fingerprints match:</p>
+            <p>This browser: <code>{state.myFingerprint}</code><br />The machine: <code>{state.hostFingerprint}</code></p>
+          </div>
+        )}
+        {(state?.phase === 'denied' || state?.phase === 'closed') && state.message && <p className="web-error">{state.message}</p>}
+        {error && <p className="web-error">{error}</p>}
+        <div className="web-row">
+          <button className="text-button" onClick={loadHosts}>Refresh</button>
+          <button className="text-button" onClick={() => api('POST', '/auth/signout').finally(() => { localStorage.removeItem('orbit.token'); setSignedIn(false) })}>Sign out</button>
+        </div>
+      </main>
+    )
+  }
+
+  const session = sessions.find((s) => s.id === active)
+  return (
+    <main className="web-app">
+      <nav className="web-tabs">
+        {sessions.map((s) => <button key={s.id} className={s.id === active ? 'active' : ''} onClick={() => setActive(s.id)}>{s.name}</button>)}
+        <span className="web-spacer" />
+        <span className="web-note">End-to-end encrypted · <code>{state?.hostFingerprint}</code></span>
+        <button className="text-button" onClick={() => { connection.close(); setConnection(null); setSessions([]) }}>Disconnect</button>
+      </nav>
+      {session ? <TerminalView key={session.id} connection={connection} session={session} /> : <p className="web-center">No shared sessions on this machine.</p>}
+    </main>
+  )
+}

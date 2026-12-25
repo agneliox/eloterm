@@ -1,6 +1,6 @@
 # RFC 0001: Product Vision and Scope
 
-- **Status**: Accepted (prototype phase)
+- **Status**: Accepted; phases 1 to 4 built (25 December 2026)
 - **Module**: Whole product
 - **Updated**: 25 December 2026
 
@@ -8,7 +8,7 @@
 
 Orbit Terminal (working name) is a desktop terminal emulator for Linux, redesigned around a dense workspace: tabs,
 split panes and a panel that shows what is running in the session. The first phase is a visual prototype that settles
-the layout and the interactions before any real shell is connected. Proposed on 25 December 2026: make it AI-first and
+the layout and the interactions before any real shell is connected. Decided on 25 December 2026: make it AI-first and
 offer it as a service people sign in to and continue from any device (RFCs 0005 to 0010).
 
 ## 2. Specification
@@ -26,9 +26,9 @@ offer it as a service people sign in to and continue from any device (RFCs 0005 
      ([RFC 0007](0007-version-control.md)), the AI assistant with your own key or a local model
      ([RFC 0008](0008-ai-assistant-agents-and-mcp.md)), VS Code extensions ([RFC 0011](0011-vs-code-extensions.md)), saved
      sessions, profiles, SSH.
-  4. **Orbit service** (proposed): sign-in ([RFC 0005](0005-accounts-and-sign-in.md)), sync and live sessions across
+  4. **Orbit service**: sign-in ([RFC 0005](0005-accounts-and-sign-in.md)), sync and live sessions across
      devices ([RFC 0009](0009-sync-and-sessions-across-devices.md)), code hosts, hosted AI. Order: [roadmap](../roadmap.md).
-- **The local terminal never needs an account** (proposed). Everything that needs a server is added on top of it; the
+- **The local terminal never needs an account**. Everything that needs a server is added on top of it; the
   safety and privacy rules for that are in [RFC 0010](0010-security-and-privacy.md).
 - Linux is the first platform. Other platforms are not ruled out but are not designed for yet.
 
@@ -36,7 +36,11 @@ offer it as a service people sign in to and continue from any device (RFCs 0005 
 
 - *Built (24 December 2026):* the visual prototype: workspace ([RFC 0003](0003-terminal-workspace.md)), design and
   themes ([RFC 0004](0004-design-themes-and-layout.md)), Electron shell ([RFC 0002](0002-architecture-and-technology.md)).
-- *Not yet:* phases 2 to 4.
+- *Built (25 December 2026):* phase 2, the real terminal (RFC 0002); phase 3, daily use: shortcuts, history, git, the AI
+  assistant and agents (RFCs 0003, 0006, 0007, 0008); phase 4, the Orbit service: sign-in, sync, live sessions and the
+  web client (RFCs 0005, 0009).
+- *Not yet:* VS Code extensions (RFC 0011) and Orbit for VS Code (RFC 0012); profiles and SSH in the tab model; hosted
+  AI; builds for other systems.
 
 **Where the code lives**
 
@@ -50,14 +54,15 @@ offer it as a service people sign in to and continue from any device (RFCs 0005 
 | Emulator, not shell (24 December 2026) | Orbit Terminal is the visual layer only; it runs the person's existing shell. Background: the study notes in [references](../references.md). |
 | Desktop app first (25 December 2026) | The desktop app comes before the VS Code extension (RFC 0012). |
 
+| AI-first (25 December 2026) | AI built into every tab, with agents, MCP and skills (RFC 0008). Built. |
+| Offered as a service, account optional (25 December 2026) | Sign-in, sync and live sessions across devices (RFCs 0005, 0009); the local terminal works without them. Built. |
+
 *Proposed (25 December 2026):*
 
 | Decision | Detail |
 |---|---|
-| AI-first | AI built into every tab, with agents, MCP and skills (RFC 0008). |
 | Accepts VS Code extensions | The terminal-relevant part, from Open VSX (RFC 0011). |
 | Orbit for VS Code | An extension that brings history, AI, sync and live sessions into VS Code's terminal, sharing code with the desktop app (RFC 0012). |
-| Offered as a service, account optional | Sign-in, sync and live sessions across devices (RFCs 0005, 0009); the local terminal works without them. |
 
 ## 5. Open questions
 

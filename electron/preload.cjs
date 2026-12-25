@@ -88,6 +88,7 @@ contextBridge.exposeInMainWorld('orbit', {
     remoteStatus: invoke('sync:remote-status'),
     setRemote: invoke('sync:set-remote'),
     approveViewer: invoke('sync:approve-viewer'),
+    denyViewer: invoke('sync:deny-viewer'),
     revokeViewer: invoke('sync:revoke-viewer'),
     onEvent: listen('sync:event'),
   },

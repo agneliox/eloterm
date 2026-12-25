@@ -27,6 +27,8 @@ Code comments cite the RFC (`(RFC 0003)`), not section numbers.
   narrow preload bridge (RFC 0002).
 - **One colour system.** Components use the colour names in `src/App.css`, never raw colours; both themes define every
   name (RFC 0004).
+- **The server never reads people's data.** Synced data and live-session traffic are end-to-end encrypted on the
+  devices; the Orbit server (`server/`) stores and passes on ciphertext only, and secrets never sync (RFC 0009, RFC 0010).
 - **Hide, don't overlap.** Narrow windows remove secondary information instead of covering the terminal (RFC 0004).
 
 ## Checks

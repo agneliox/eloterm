@@ -130,6 +130,10 @@ export function SettingsDialog({ settings, onClose }: Props) {
                 </label>
                 <Toggle label="Shell integration" hint="Needed for history, command marks and AI. Applies to new terminals." checked={settings.shellIntegration === true} onChange={(v) => update({ shellIntegration: v })} />
                 <Toggle label="Keep sessions running when the window closes" hint="Reopening the window brings back the same tabs and output." checked={settings.keepSessionsRunning} onChange={(v) => update({ keepSessionsRunning: v })} />
+                <label className="setting-row">
+                  <span>Orbit service<small>For sign-in, sync and opening terminals from other devices (RFC 0005).</small></span>
+                  <input className="text-input" value={settings.account.server} onChange={(e) => update({ account: { server: e.target.value.trim() } })} />
+                </label>
                 <button className="text-button danger" onClick={() => bridge.app.endAllSessions()}>End all sessions now</button>
               </>
             )}

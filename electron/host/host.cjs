@@ -115,11 +115,16 @@ class Host {
       const masked = maskSecrets(entry.command)
       if (!(masked.found && this.config.secretAction === 'drop')) {
         const keepTail = this.config.keepFailedOutput && entry.exitCode !== 0 && entry.exitCode !== null
-        saved = this.history.add({
-          ...entry,
-          command: masked.text,
-          outputTail: keepTail ? maskSecrets(entry.outputTail.slice(-4000)).text : null,
-        })
+        try {
+          saved = this.history.add({
+            ...entry,
+            command: masked.text,
+            outputTail: keepTail ? maskSecrets(entry.outputTail.slice(-4000)).text : null,
+          })
+        } catch (error) {
+          // a history failure (full disk, closed database) must never break the terminal itself
+          process.stderr.write(`history not saved: ${error.message}\n`)
+        }
       }
     }
     const waiter = this.waiters.get(session.id)

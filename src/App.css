@@ -1,5 +1,6 @@
 /* Orbit Terminal interface (RFC 0004): components use the colour names below, never raw colours. */
-.app {
+.app,
+.web {
   --canvas: #eef1f2;
   --surface: #f8f9f8;
   --surface-2: #ffffff;
@@ -24,7 +25,8 @@
   background: var(--canvas);
 }
 
-.app.dark {
+.app.dark,
+.web.dark {
   --canvas: #171b1d;
   --surface: #1d2224;
   --surface-2: #22282a;
@@ -810,3 +812,17 @@ textarea:focus-visible {
 .agent-approval { display: grid; gap: 6px; padding: 10px; background: var(--surface-2); border: 1px solid var(--warning); border-radius: 8px; }
 .agent-approval code { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
 .agent-done { margin: 0; padding: 8px; background: var(--accent-soft); border-radius: 6px; white-space: pre-wrap; }
+
+/* ---- Account and sync (RFC 0005, RFC 0009) ---- */
+.button-column { display: grid; gap: 6px; margin-top: 8px; }
+.button-column .text-button { justify-content: center; }
+.account-panel .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; font-size: 13px; }
+.account-panel .check { display: flex; gap: 8px; align-items: center; font-size: 13px; margin: 4px 0; }
+.account-panel .check.sub { margin-left: 22px; color: var(--muted); }
+.big-code { display: block; margin: 8px 0; font-family: var(--mono); font-size: 20px; letter-spacing: 2px; color: var(--accent); }
+.secret-box { display: grid; gap: 6px; margin-top: 10px; padding: 10px; background: var(--surface-2); border: 1px solid var(--warning); border-radius: 8px; font-size: 12.5px; }
+.secret-box p { margin: 0; }
+.secret-box code { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; user-select: all; }
+.key-entry { display: grid; gap: 6px; margin-top: 8px; }
+.text-button.danger { color: var(--danger); }
+.account-panel code { font-family: var(--mono); }

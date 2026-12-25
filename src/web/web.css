@@ -1,0 +1,20 @@
+/* The web client (RFC 0009). Uses the colour names from App.css (RFC 0004). */
+.web { display: block; overflow: auto; min-height: 100%; color: var(--text); background: var(--canvas); color-scheme: dark; }
+.web-center { display: grid; gap: 10px; max-width: 440px; margin: 0 auto; padding: 12vh 20px 20px; justify-items: start; }
+.web-center h1 { margin: 0; font-size: 24px; }
+.web-center p { margin: 0; color: var(--muted); }
+.web-box { padding: 12px; background: var(--surface-2); border: 1px solid var(--warning); border-radius: 8px; }
+.web-box p { color: var(--text); }
+.web-row { display: flex; gap: 8px; }
+.web-error { color: var(--danger) !important; }
+.web code { font-family: var(--mono); color: var(--accent); }
+.web-app { display: flex; flex-direction: column; height: 100vh; }
+.web-tabs { display: flex; align-items: center; gap: 4px; padding: 6px 8px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.web-tabs > button:not(.text-button) { padding: 6px 12px; color: var(--muted); background: transparent; border: 0; border-radius: 6px; cursor: pointer; }
+.web-tabs > button.active { color: var(--text); background: var(--surface-2); box-shadow: 0 0 0 1px var(--line); }
+.web-spacer { flex: 1; }
+.web-note { font-size: 12px; color: var(--muted); }
+.web-terminal { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--terminal); }
+.web-terminal-bar { display: flex; align-items: center; gap: 10px; padding: 4px 12px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.web-terminal-host { flex: 1; min-height: 0; padding: 6px 8px; }
+@media (max-width: 600px) { .web-note { display: none; } }

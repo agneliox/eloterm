@@ -22,9 +22,10 @@ const client = new HostClient()
 const events = []
 client.on('event', (e) => events.push(e))
 
-test.after(() => {
+test.after(async () => {
   client.close()
   for (const s of host.sessions.values()) s.kill()
+  await waitFor(() => host.sessions.size === 0).catch(() => {})
   host.server.close()
   clearTimeout(host.idleTimer)
   host.history.close()

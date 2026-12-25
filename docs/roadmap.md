@@ -27,9 +27,10 @@ Each phase ships complete pieces. Struck-through items are built; the rest is op
    - **Orbit for VS Code** ([RFC 0012](rfcs/0012-orbit-for-vs-code.md)): history and `@orbit` in VS Code's terminal, then
      sign-in, sync and attaching to live sessions; needs the shared packages. Starts after the desktop app (decided
      25 December 2026).
-5. **Orbit service (proposed)**: account service and sign-in with GitHub, Google and Microsoft
+5. **Orbit service**: ~~account service and sign-in with GitHub, Google and Microsoft
    ([RFC 0005](rfcs/0005-accounts-and-sign-in.md)); end-to-end encrypted sync ([RFC 0009](rfcs/0009-sync-and-sessions-across-devices.md)
-   part A); then live sessions through the Orbit host and
-   relay, and a web client (RFC 0009 part B); hosted AI if offered.
+   part A); live sessions through the Orbit host and relay, and a web client (RFC 0009 part B)~~ built 25 December 2026;
+   registered Orbit OAuth apps and a production server ([running it](operations/server.md)); syncing workspaces;
+   opening other machines from the desktop app; hosted AI if offered.
 6. **Quality**: automated tests for interactions and narrow layouts; a packaged Linux release; an outside security
    review before the service opens to the public.

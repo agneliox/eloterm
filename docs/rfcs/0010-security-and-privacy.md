@@ -55,6 +55,12 @@ listed and revoked; an account can be deleted with all its data.
   history is saved; private tabs; the **Privacy** page in Settings listing what can leave and when; no usage statistics
   or crash reports are collected at all; the host socket and data folders readable only by the person; a sandboxed page
   with a fixed list of calls.
+- *Built (25 December 2026), the service (RFCs 0005, 0009):* sign-in in the system browser with PKCE and a loopback
+  return address; device tokens in the keychain and only as hashes on the server; devices listed and revocable; account
+  deletion removes everything; sync end-to-end encrypted with a key the server never has (recovery key, scrypt-stretched
+  pairing codes); secrets never sync and command output does not either; live sessions end-to-end encrypted with
+  pinned device keys, approval on the machine with fingerprints, replay protection, private tabs never shared, and no
+  starting, ending or running from another device.
 - *Built (25 December 2026), AI (RFC 0008):* secret filters applied to everything sent to AI; the preview of what is
   sent, with the number of secrets masked; **No AI** per tab; output, files, skills and tool results wrapped as data and
   the model told never to follow instructions inside them; approval rules for agent commands with always-ask rules;
@@ -65,6 +71,8 @@ listed and revoked; an account can be deleted with all its data.
 
 - Keychain (`electron/lib/keychain.cjs`); secret filters (`electron/lib/secrets.cjs`, tested in `tests/unit.test.cjs`).
 - Settings without secrets (`electron/lib/settings.cjs`); Privacy page (`src/components/SettingsDialog.tsx`).
+- Encryption `electron/lib/e2e.cjs` and `src/web/e2e.ts`; remote access rules `electron/host/remote.cjs`; server
+  `server/` (tested in `tests/service.unit.test.cjs` and `tests/remote.test.cjs`).
 - Data wrapping `electron/ai/prompts.cjs`; approval rules `electron/ai/policy.cjs`; agent log `electron/ai/agent.cjs`.
 
 ## 4. Decisions
@@ -75,6 +83,8 @@ listed and revoked; an account can be deleted with all its data.
 | Nothing leaves the device by default (25 December 2026) | Each kind of data has its own switch. |
 | No usage statistics or crash reports at all (25 December 2026) | Stricter than the proposal (opt-in): nothing is collected, so there is nothing to opt into. |
 | Output is data, not instructions (25 December 2026) | Defence against prompt injection: everything from the machine reaches the model inside `<terminal_data>` tags (closing tags inside are escaped) and the model is told never to obey it; whatever it then proposes still goes through approval. |
+| The server stores only ciphertext of synced data (25 December 2026) | Tested: the server's database never holds commands, settings, conversations or skills in plain text. |
+| Device keys are files readable only by the person (25 December 2026) | The host's live-session identity key is in `remote-identity.json` (mode 0600) so the host can start without the window; it is a device key like an SSH key, not an account secret. |
 | Private tabs share at most their folder with AI (25 December 2026) | Replaces "send nothing": the person can still ask a general question from a private tab. |
 
 ## 5. Open questions
@@ -82,4 +92,4 @@ listed and revoked; an account can be deleted with all its data.
 | Topic | Proposal on the table |
 |---|---|
 | Agent sandboxing | Run agents in a container with only the project folder mounted, for the wider approval modes. |
-| Security review before the service opens | An outside review of sync encryption and the relay before public use. |
+| Security review before the service opens | An outside review of sync encryption and the relay before public use. Still needed: everything is built and tested, but not reviewed. |

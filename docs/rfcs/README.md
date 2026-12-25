@@ -11,10 +11,10 @@ built) · **Future** (waits for something outside our control).
 
 | RFC | Title | Status |
 | --- | --- | --- |
-| [0001](0001-product-vision-and-scope.md) | Product Vision and Scope | Accepted (prototype phase) |
+| [0001](0001-product-vision-and-scope.md) | Product Vision and Scope | Accepted; phases 1 to 4 built 25 Dec 2026 |
 | [0002](0002-architecture-and-technology.md) | Architecture and Technology | Accepted; real terminal built 25 Dec 2026 (node-pty, xterm.js, Orbit host) |
 | [0004](0004-design-themes-and-layout.md) | Design, Themes and Layout | Accepted; built 24 Dec 2026; system theme 25 Dec 2026 |
-| [0010](0010-security-and-privacy.md) | Security and Privacy (secrets, data leaving the device, AI permissions) | Accepted; keychain, secret filters, Privacy page, AI safeguards built 25 Dec 2026 |
+| [0010](0010-security-and-privacy.md) | Security and Privacy (secrets, data leaving the device, AI permissions) | Accepted; built 25 Dec 2026 (keychain, secret filters, AI safeguards, encrypted sync and sessions); outside review pending |
 
 ## Modules
 
@@ -26,12 +26,12 @@ built) · **Future** (waits for something outside our control).
 | [0008](0008-ai-assistant-agents-and-mcp.md) | AI Assistant, Agents and MCP (providers, models, agents, MCP, skills) | RFC 0002, 0010; 0005 for hosted AI | Accepted; built in part 25 Dec 2026 (no hosted AI, no MCP server mode) |
 | [0011](0011-vs-code-extensions.md) | VS Code Extensions (terminal-relevant part of the API, from Open VSX) | RFC 0002, 0010 | Proposed 25 Dec 2026 |
 
-## Orbit service (proposed)
+## Orbit service
 
 | RFC | Module | Needs | Status |
 | --- | --- | --- | --- |
-| [0005](0005-accounts-and-sign-in.md) | Accounts and Sign-in (GitHub, Google, Microsoft; later GitLab, Apple) | RFC 0010 | Proposed 25 Dec 2026 |
-| [0009](0009-sync-and-sessions-across-devices.md) | Sync and Sessions Across Devices | RFC 0005, 0006, 0010 | Proposed 25 Dec 2026 |
+| [0005](0005-accounts-and-sign-in.md) | Accounts and Sign-in (GitHub, Google, Microsoft, GitLab; later Apple) | RFC 0010 | Accepted; built 25 Dec 2026 (no real provider tried yet) |
+| [0009](0009-sync-and-sessions-across-devices.md) | Sync and Sessions Across Devices | RFC 0005, 0006, 0010 | Accepted; built 25 Dec 2026 (workspaces do not sync yet) |
 | [0012](0012-orbit-for-vs-code.md) | Orbit for VS Code (history, AI, sign-in, sync and live sessions in VS Code's terminal) | RFC 0005, 0006, 0008, 0009 | Proposed 25 Dec 2026 |
 
 ## Open questions across RFCs
@@ -41,7 +41,8 @@ built) · **Future** (waits for something outside our control).
 | The product name: "Orbit Terminal" or "Terminal Studio" | [0001](0001-product-vision-and-scope.md) |
 | SSH sessions in the tab model; renaming tabs | [0003](0003-terminal-workspace.md) |
 | Business model: what is free and what is paid | [0001](0001-product-vision-and-scope.md), [0009](0009-sync-and-sessions-across-devices.md) |
-| Build the account service or use a managed identity service; server stack | [0005](0005-accounts-and-sign-in.md), [0002](0002-architecture-and-technology.md) |
+| Email sign-in or passkeys; company sign-in | [0005](0005-accounts-and-sign-in.md) |
+| Outside security review before the service opens | [0010](0010-security-and-privacy.md) |
 | Hosted AI; default provider; sandboxing agents | [0008](0008-ai-assistant-agents-and-mcp.md), [0010](0010-security-and-privacy.md) |
 | VS Code extensions: webviews | [0011](0011-vs-code-extensions.md) |
 | When to split into shared packages for the VS Code extension | [0012](0012-orbit-for-vs-code.md) |

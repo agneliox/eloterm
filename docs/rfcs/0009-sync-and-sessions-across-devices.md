@@ -1,9 +1,9 @@
 # RFC 0009: Sync and Sessions Across Devices
 
-- **Status**: Proposed (25 December 2026)
+- **Status**: Accepted; built (25 December 2026; saved workspaces do not sync yet)
 - **Module**: Orbit service (sync, continuing sessions on another device)
 - **Needs**: RFC 0005 (an account), RFC 0006 (history), RFC 0010 (encryption)
-- **Updated**: 25 December 2026
+- **Updated**: 25 December 2026 (built)
 
 ## 1. Summary
 
@@ -43,19 +43,60 @@ A running shell lives on one machine. "Continue on another device" means reachin
 
 ## 3. Implementation
 
-*Not yet:* everything. Needs the Orbit service (account, sync store, relay) and a place to run it
-(`docs/operations/` when it exists).
+*Built (25 December 2026), part A, sync:*
+
+- Account panel → **Sync this device**: the first device makes a random sync key, keeps it in the keychain and shows the
+  **recovery key** (`ORBIT-…`) once; *Show recovery key* shows it again. Another device signs in, turns sync on and enters
+  the recovery key or a **pairing code** from *Add a device* (one use, ten minutes). A wrong key is refused before use.
+- What syncs, each with its own switch: settings and themes (not the workspace, *keep sessions running*, the server
+  address, shell-integration consent or the AI folder), command history (without output, secrets masked again before
+  sending), AI conversations, personal skills. Never: keys, tokens, passwords.
+- Items are AES-256-GCM encrypted on the device with their kind and id as additional data; the server stores
+  ciphertext and a version number. Each round pulls, then pushes; it runs shortly after commands, every two minutes and
+  on *Sync now*. Last writer wins; a deleted history entry stays deleted everywhere.
+
+*Built (25 December 2026), part B, live sessions:*
+
+- Account panel → **Share running sessions through the Orbit relay**: the Orbit host connects out to the relay as this
+  device (its token from the keychain). Another device of the same account (the web client at `<server>/web/`, or
+  another client speaking the same protocol) asks to attach; the panel shows its name and fingerprint with **Allow** or
+  **Deny**. Approved devices are listed with **Remove**.
+- Each device has a long-term X25519 identity key; the host pins an approved device's key and the web client pins the
+  host's. Frames are AES-256-GCM with a key per direction from HKDF over both sides' fresh nonces, numbered so a replay
+  ends the connection. A changed key asks again, flagged.
+- Other devices can list, view and type (taking control from whoever typed last), never in private tabs; they cannot
+  start or end sessions, run commands or read output tails. Sessions keep running while the window is closed.
+- **Web client**: sign in, pick a machine, open its terminals in the browser.
+
+*Not yet:* syncing saved workspaces; merging settings field by field (the whole settings item is last writer wins);
+phone layouts for the web client; opening another machine's sessions from the desktop app (only the web client does
+today); cloud workspaces; self-hosting guide beyond [running the server](../operations/server.md).
+
+**Where the code lives**
+
+- Encryption: `electron/lib/e2e.cjs` (Node) and `src/web/e2e.ts` (browser), the same algorithms.
+- Sync: `electron/features/sync.cjs`; server store and routes in `server/db.cjs` and `server/index.cjs`.
+- Live sessions: `electron/host/remote.cjs` (host side), the relay in `server/index.cjs`, web client in `web.html` and
+  `src/web/`.
+- Window: `src/components/AccountPanel.tsx`.
+- Tests: `tests/service.unit.test.cjs` (sync between devices, pairing, recovery, the server sees only ciphertext) and
+  `tests/remote.test.cjs` (a real host, the relay and a second device: approval, private tabs, typing, refused requests,
+  replay, key change, other accounts).
 
 ## 4. Decisions
 
-*Proposed (25 December 2026):*
-
 | Decision | Detail |
 |---|---|
-| Sync first, live sessions second | Sync is most of the value and far simpler. |
-| End-to-end encryption for everything synced | History and AI conversations hold secrets; the server must not be able to read them. |
-| Secrets never sync | Each device keeps its own keys and tokens. |
-| Own machine as the first host for live sessions | Avoids running people's code on our servers. |
+| Sync first, live sessions second (25 December 2026) | Sync is most of the value and far simpler. Both were built the same day. |
+| End-to-end encryption for everything synced (25 December 2026) | History and AI conversations hold secrets; the server must not be able to read them. |
+| Secrets never sync (25 December 2026) | Each device keeps its own keys and tokens. |
+| Own machine as the first host for live sessions (25 December 2026) | Avoids running people's code on our servers. |
+| One sync key per account; recovery key and pairing codes (25 December 2026) | The recovery key is the key itself in a typable form with a checksum; a pairing code is stretched with scrypt into a lookup id and a wrapping key, so the server learns neither. |
+| Command output does not sync (25 December 2026) | Output can hold anything; it stays on the device that ran it, as with remote devices. |
+| Per-device settings stay local (25 December 2026) | The workspace, server address, keep-running and consent describe this machine, not the person. |
+| Long-term identity keys pinned after the first approval (25 December 2026) | Throwaway keys per connection would let a dishonest relay sit in the middle unnoticed; pinned keys plus fingerprints on both screens catch it. |
+| Remote devices view and type, but cannot start, end or run (25 December 2026) | Keeps the blast radius of a stolen device small; the person on the machine stays in charge. |
+| The web client first, from the same server (25 December 2026) | Any device with a browser can attach; phone apps later. |
 
 ## 5. Open questions
 

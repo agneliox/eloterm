@@ -49,6 +49,9 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
   narrow bridge; native menus (File, Edit, View, Help) with shortcuts; electron-builder output moved to `release/`; the
   smoke check (`npm run smoke`), which opens the real window, can type into the first session and saves a screenshot.
   *Not yet:* packaged build tried on another machine; builds for other systems.
+- *Built (25 December 2026):* the Orbit server (`server/`): account service, sync store and relay in one Node.js process
+  with `node:http`, `ws` and `node:sqlite`; the web client as a second Vite entry (`web.html`) served by it
+  ([running it](../operations/server.md)).
 
 **Where the code lives**
 
@@ -60,6 +63,7 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
 - Interface entry (`index.html`, `src/main.tsx`); bridge types (`src/types.ts`).
 - Tests: `tests/unit.test.cjs` (plain Node) and `tests/host.test.cjs` (real bash on a pseudo-terminal, run with
   Electron's Node: `npm run test:host`).
+- Orbit server (`server/index.cjs`, `server/db.cjs`, `server/providers.cjs`); web client (`web.html`, `src/web/`).
 - Build settings (`vite.config.ts`, `tsconfig*.json`, `.oxlintrc.json`, `package.json` `build` section).
 
 ## 4. Decisions
@@ -77,12 +81,14 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
 | The window chooses session ids (25 December 2026) | The host announces new sessions before it replies; a known id stops the window opening a second tab for the same session. |
 | Mocked responses removed (25 December 2026) | Replaced by real shells; in a plain browser the page says the terminal needs the desktop app. |
 
+| An Orbit service on servers (25 December 2026) | Account service, end-to-end encrypted sync store and session relay (RFCs 0005, 0009). The first parts of the product not on the person's machine. |
+| Server stack: one Node.js process with `node:http`, `ws` and `node:sqlite` (25 December 2026) | Same language and database as the app, two dependencies, easy to self-host; answers the open question. Split into services only if load asks for it. |
+| Keep the interface runnable in a browser (25 December 2026) | The web client shares the theme, terminal colours and styles; system access stays behind the preload bridge or the relay. |
+
 *Proposed (25 December 2026):*
 
 | Decision | Detail |
 |---|---|
-| An Orbit service on servers | Account service, end-to-end encrypted sync store and session relay (RFCs 0005, 0009). The first parts of the product not on the person's machine. |
-| Keep the interface runnable in a browser | The same React code serves a web client for live sessions (RFC 0009); system access stays behind the preload bridge or the relay. |
 | Shared packages for a second client | Split history, sync, AI and session code into packages used by the desktop app and the VS Code extension (RFC 0012). |
 | Extension host process | VS Code extensions run in a separate Node.js process with a partial `vscode` API, never in the window (RFC 0011). |
 
@@ -90,4 +96,3 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
 
 | Topic | Proposal on the table |
 |---|---|
-| Server stack for the Orbit service | Not proposed yet; decide with the identity question in RFC 0005. |

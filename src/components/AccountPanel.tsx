@@ -1,5 +1,262 @@
-// Placeholder until its phase is built.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function AccountPanel(_props: Record<string, unknown>) {
-  return <aside className="side-panel"><p className="panel-empty">Not built yet.</p></aside>
+// Account, sync and live sessions (RFC 0005, RFC 0009). Signing in is optional; it opens the system browser or shows a
+// device code. Sync is end-to-end encrypted: the recovery key is shown once and never sent anywhere. Sharing live
+// sessions asks on this machine before another device can attach, after comparing fingerprints.
+import { useCallback, useEffect, useState } from 'react'
+import { Copy, Laptop, LogOut, RefreshCw } from 'lucide-react'
+import { orbit } from '../bus'
+import type { AccountStatus, DeviceInfo, RemoteStatus, Settings, SyncStatus } from '../types'
+
+type Props = { settings: Settings }
+
+const KIND_LABELS: Record<keyof Settings['sync']['kinds'], string> = {
+  settings: 'Settings and themes',
+  history: 'Command history',
+  workspaces: 'Saved workspaces',
+  ai: 'AI conversations',
+  skills: 'Personal skills',
+}
+
+function when(ms: number | null | undefined) {
+  if (!ms) return 'never'
+  const minutes = Math.round((Date.now() - ms) / 60000)
+  if (minutes < 1) return 'just now'
+  if (minutes < 60) return `${minutes} min ago`
+  return new Date(ms).toLocaleString()
+}
+
+export function AccountPanel({ settings }: Props) {
+  const bridge = orbit()!
+  const [status, setStatus] = useState<AccountStatus | null>(null)
+  const [providers, setProviders] = useState<{ id: string; name: string }[] | null>(null)
+  const [devices, setDevices] = useState<DeviceInfo[]>([])
+  const [sync, setSync] = useState<SyncStatus | null>(null)
+  const [remote, setRemote] = useState<RemoteStatus | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [deviceCode, setDeviceCode] = useState<{ userCode: string; verificationUri: string } | null>(null)
+  const [browserUrl, setBrowserUrl] = useState<string | null>(null)
+  const [recovery, setRecovery] = useState<string | null>(null)
+  const [pairingCode, setPairingCode] = useState<string | null>(null)
+  const [keyInput, setKeyInput] = useState('')
+  const [now, setNow] = useState(() => Date.now())
+
+  const load = useCallback(async () => {
+    const s = await bridge.account.status()
+    setStatus(s)
+    bridge.account.providers().then(setProviders).catch((e: Error) => { setProviders([]); setError(e.message) })
+    bridge.sync.status().then(setSync).catch(() => {})
+    bridge.sync.remoteStatus().then(setRemote).catch(() => {})
+    if (s.signedIn) bridge.account.devices().then(setDevices).catch(() => {})
+  }, [bridge])
+
+  useEffect(() => {
+    void Promise.resolve().then(load)
+    const timer = setInterval(() => setNow(Date.now()), 30000)
+    return () => clearInterval(timer)
+  }, [load])
+
+  useEffect(() => bridge.account.onEvent((e) => {
+    if (e.type === 'device-code' && e.userCode && e.verificationUri) setDeviceCode({ userCode: e.userCode, verificationUri: e.verificationUri })
+    if (e.type === 'browser' && e.url) setBrowserUrl(e.url)
+    if (e.type === 'signed-in' || e.type === 'signed-out') {
+      setDeviceCode(null)
+      setBrowserUrl(null)
+      load()
+    }
+  }), [bridge, load])
+
+  useEffect(() => bridge.sync.onEvent((e) => {
+    if (e.type === 'status' && e.status) setSync(e.status)
+    if (e.type === 'remote' && e.remote) setRemote(e.remote)
+  }), [bridge])
+
+  const act = async <T,>(label: string, fn: () => Promise<T>): Promise<T | undefined> => {
+    setBusy(label)
+    setError(null)
+    try {
+      return await fn()
+    } catch (e) {
+      setError((e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))
+      return undefined
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const signedIn = Boolean(status?.signedIn)
+  const linked = new Set(status?.providers ?? [])
+
+  return (
+    <aside className="side-panel account-panel">
+      <div className="panel-heading">
+        <div>
+          <span className="panel-kicker">Account</span>
+          <h2>{signedIn ? status?.account?.name ?? 'Signed in' : 'Not signed in'}</h2>
+        </div>
+        <button className="icon-button" title="Refresh" aria-label="Refresh" onClick={() => load()}><RefreshCw size={14} /></button>
+      </div>
+      {error && <p className="panel-error" style={{ padding: '0 16px' }}>{error}</p>}
+
+      {!signedIn && (
+        <section className="panel-section">
+          <p className="setting-note">Signing in is optional. It adds sync and opening your terminals from other devices. Server: {status?.server}</p>
+          <div className="button-column">
+            {(providers ?? []).map((p) => (
+              <button key={p.id} className="text-button" disabled={Boolean(busy)} onClick={() => act('sign-in', () => bridge.account.signIn(p.id)).then(() => load())}>
+                Sign in with {p.name}
+              </button>
+            ))}
+            <button className="text-button" disabled={Boolean(busy) || !providers?.length} onClick={() => act('code', () => bridge.account.signInWithCode()).then(() => load())}>
+              Sign in with a code
+            </button>
+          </div>
+          {providers && providers.length === 0 && <p className="setting-note">The Orbit service at {status?.server} offers no sign-in, or cannot be reached.</p>}
+          {busy === 'sign-in' && (
+            <p className="setting-note">
+              Continue in your browser.{browserUrl && <> If it did not open, <button className="link-button" onClick={() => navigator.clipboard.writeText(browserUrl)}>copy the link</button>.</>}
+            </p>
+          )}
+          {deviceCode && (
+            <div className="device-code">
+              <p>On any device, open <strong>{deviceCode.verificationUri}</strong> and enter:</p>
+              <code className="big-code">{deviceCode.userCode}</code>
+              <button className="text-button" onClick={() => bridge.app.openExternal(`${deviceCode.verificationUri}?code=${deviceCode.userCode}`)}>Open here instead</button>
+            </div>
+          )}
+        </section>
+      )}
+
+      {signedIn && status && (
+        <>
+          <section className="panel-section">
+            <h3>Sign-in</h3>
+            {status.account?.email && <p className="setting-note">{status.account.email}</p>}
+            {[...linked].map((p) => (
+              <div className="setting-row" key={p}>
+                <span>{providers?.find((x) => x.id === p)?.name ?? p}</span>
+                <button className="text-button" disabled={linked.size < 2 || Boolean(busy)} title={linked.size < 2 ? 'Link another provider first' : undefined} onClick={() => act('unlink', () => bridge.account.unlink(p)).then((s) => s && setStatus(s))}>Unlink</button>
+              </div>
+            ))}
+            <div className="button-column">
+              {(providers ?? []).filter((p) => !linked.has(p.id)).map((p) => (
+                <button key={p.id} className="text-button" disabled={Boolean(busy)} onClick={() => act('link', () => bridge.account.link(p.id)).then((s) => s && setStatus(s))}>Link {p.name}</button>
+              ))}
+            </div>
+          </section>
+
+          <section className="panel-section">
+            <h3>Signed-in devices</h3>
+            {devices.map((d) => (
+              <div className="setting-row" key={d.id}>
+                <span><Laptop size={13} /> {d.name}{d.current ? ' (this device)' : ''}<br /><small className="setting-note">{d.online ? 'online' : `seen ${when(d.lastSeenAt)}`}</small></span>
+                <button className="text-button" onClick={() => act('revoke', () => bridge.account.revokeDevice(d.id)).then(() => load())}>Sign out</button>
+              </div>
+            ))}
+          </section>
+
+          <section className="panel-section">
+            <h3>Sync</h3>
+            <label className="check">
+              <input type="checkbox" checked={settings.sync.enabled} disabled={Boolean(busy)} onChange={(e) => act('sync', async () => {
+                if (e.target.checked) {
+                  const result = await bridge.sync.enable()
+                  setSync(result.status)
+                  if (result.recoveryKey) setRecovery(result.recoveryKey)
+                } else setSync(await bridge.sync.disable())
+              })} /> Sync this device, end-to-end encrypted
+            </label>
+            {settings.sync.enabled && (
+              <>
+                {(Object.keys(KIND_LABELS) as (keyof Settings['sync']['kinds'])[]).filter((k) => k !== 'workspaces').map((k) => (
+                  <label className="check sub" key={k}>
+                    <input type="checkbox" checked={settings.sync.kinds[k]} onChange={(e) => bridge.settings.update({ sync: { kinds: { [k]: e.target.checked } } })} /> {KIND_LABELS[k]}
+                  </label>
+                ))}
+                <p className="setting-note" data-now={now}>
+                  Last sync {when(sync?.lastSyncAt)}{sync?.pending ? ` · ${sync.pending} to send` : ''}. Keys, tokens and passwords never sync.
+                </p>
+                {sync?.error && <p className="panel-error">{sync.error}</p>}
+                <div className="row-actions">
+                  <button className="text-button" disabled={Boolean(busy) || !sync?.hasKey} onClick={() => act('now', () => bridge.sync.now()).then((s) => s && setSync(s))}>Sync now</button>
+                  {sync?.hasKey && <button className="text-button" onClick={() => act('key', () => bridge.sync.recoveryKey()).then((k) => k && setRecovery(k))}>Show recovery key</button>}
+                  {sync?.hasKey && <button className="text-button" onClick={() => act('pair', () => bridge.sync.createPairingCode()).then((c) => c && setPairingCode(c))}>Add a device</button>}
+                </div>
+                {!sync?.hasKey && (
+                  <div className="key-entry">
+                    <p className="setting-note">Enter the recovery key, or a pairing code from a device that already syncs (Add a device).</p>
+                    <input className="text-input" value={keyInput} placeholder="ORBIT-… or XXXX-XXXX-XXXX" onChange={(e) => setKeyInput(e.target.value)} />
+                    <button className="text-button" disabled={!keyInput.trim() || Boolean(busy)} onClick={() => act('use-key', async () => {
+                      const text = keyInput.trim()
+                      const s = /^orbit-/i.test(text) ? await bridge.sync.useRecoveryKey(text) : await bridge.sync.usePairingCode(text)
+                      setSync(s)
+                      setKeyInput('')
+                    })}>Use</button>
+                  </div>
+                )}
+                {recovery && (
+                  <div className="secret-box">
+                    <p><strong>Recovery key.</strong> Keep it somewhere safe (a password manager). Without it and without your devices, synced data cannot be read, by anyone.</p>
+                    <code>{recovery}</code>
+                    <div className="row-actions">
+                      <button className="text-button" onClick={() => navigator.clipboard.writeText(recovery)}><Copy size={12} /> Copy</button>
+                      <button className="text-button" onClick={() => setRecovery(null)}>Hide</button>
+                    </div>
+                  </div>
+                )}
+                {pairingCode && (
+                  <div className="secret-box">
+                    <p>On the new device, sign in, turn on sync and enter this code within 10 minutes:</p>
+                    <code className="big-code">{pairingCode}</code>
+                    <button className="text-button" onClick={() => setPairingCode(null)}>Done</button>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+
+          <section className="panel-section">
+            <h3>Open these terminals from other devices</h3>
+            <label className="check">
+              <input type="checkbox" checked={Boolean(remote?.enabled)} disabled={Boolean(busy)} onChange={(e) => act('remote', () => bridge.sync.setRemote(e.target.checked)).then((r) => r && setRemote(r))} /> Share running sessions through the Orbit relay
+            </label>
+            {remote?.enabled && (
+              <>
+                <p className="setting-note">
+                  {remote.connected ? 'Connected.' : remote.error ?? 'Connecting…'} Private tabs are never shared. Open from a browser at <strong>{status.server}/web/</strong>.
+                  {remote.fingerprint && <><br />This device's fingerprint: <code>{remote.fingerprint}</code></>}
+                </p>
+                {remote.pending.map((p) => (
+                  <div className="agent-approval" key={p.id}>
+                    <p className="panel-kicker">{p.keyChanged ? 'Key changed: check carefully' : 'Wants to open your terminals'}</p>
+                    <p><strong>{p.name}</strong><br /><span className="setting-note">Fingerprint shown on that device: <code>{p.fingerprint}</code></span></p>
+                    <div className="row-actions">
+                      <button className="text-button primary" onClick={() => act('approve', () => bridge.sync.approveViewer(p.id)).then((r) => r && setRemote(r))}>Allow</button>
+                      <button className="text-button" onClick={() => act('deny', () => bridge.sync.denyViewer(p.id)).then((r) => r && setRemote(r))}>Deny</button>
+                    </div>
+                  </div>
+                ))}
+                {remote.viewers.map((v) => (
+                  <div className="setting-row" key={v.id}>
+                    <span>{v.name}{v.attached ? ' (attached now)' : ''}<br /><small className="setting-note"><code>{v.fingerprint}</code></small></span>
+                    <button className="text-button" onClick={() => act('revoke-viewer', () => bridge.sync.revokeViewer(v.id)).then((r) => r && setRemote(r))}>Remove</button>
+                  </div>
+                ))}
+              </>
+            )}
+          </section>
+
+          <section className="panel-section">
+            <div className="row-actions">
+              <button className="text-button" onClick={() => act('sign-out', () => bridge.account.signOut()).then(() => load())}><LogOut size={12} /> Sign out</button>
+              <button className="text-button danger" onClick={() => {
+                if (window.confirm('Delete your Orbit account and all synced data? This cannot be undone. Your terminals and local history stay on this device.')) {
+                  act('delete', () => bridge.account.deleteAccount()).then(() => load())
+                }
+              }}>Delete account</button>
+            </div>
+          </section>
+        </>
+      )}
+    </aside>
+  )
 }
