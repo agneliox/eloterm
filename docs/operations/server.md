@@ -73,6 +73,25 @@ devices. Sign-in is by passkey only; no OAuth app is registered and the developm
   recreating that Caddy container removes Orbit's site; the other service's own files are untouched.
 - To update: build the web client, copy `server/`, `dist/` and `deploy/server/` into `~/orbit-server`, then run
   `sudo docker compose -p orbit up -d --build` in `~/orbit-server/deploy/server`.
+- After an update, check the whole workflow against it with `npm run test:e2e -- https://orbit.nkuvu.com` (a throwaway
+  account, deleted at the end; see the [development guide](../development/guide.md#4-checks)).
+
+**Opening your terminal from another device** through this server:
+
+1. In Orbit Terminal, set **Settings → General → Orbit service** to `https://orbit.nkuvu.com`. A host started before
+   the relay existed must be restarted: **File → End All Sessions and Quit**, then start Orbit again.
+2. Open **Account** (the person in the rail) and sign in, either way:
+   - **Sign in with Passkey**: the browser opens the passkey page. The first time, type a name and **Create an account
+     with a passkey**; after that, **Sign in with a passkey**. The browser says *Signed in* and the app shows the account.
+   - **Sign in with a code**: the app shows a code such as `BCDF-GHJK` and the address `https://orbit.nkuvu.com/device`.
+     Open it on any device, enter the code, choose **Passkey** and sign in. The app continues on its own.
+3. Turn on **Share running sessions through the Orbit relay**. The panel says *Connected.* and shows this device's
+   fingerprint.
+4. On the other device, open `https://orbit.nkuvu.com/web/`, **Sign in with Passkey** (the same passkey, synced by the
+   browser or password manager) and choose this machine. The page shows two fingerprints.
+5. On the machine, a notification says a device asks to open your terminals, and the Account button shows a count.
+   Check that the fingerprints match and press **Allow**. The browser opens the shared terminals; typing there runs on
+   the machine. Private tabs are never shared.
 
 ## What is stored
 

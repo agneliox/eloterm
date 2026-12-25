@@ -166,6 +166,32 @@ ORBIT_CONFIG_DIR=/tmp/orbit-smoke/config ORBIT_DATA_DIR=/tmp/orbit-smoke/data OR
 
 `ORBIT_SMOKE_INPUT='ls\r'` also types into the first terminal; `ORBIT_SMOKE_SCREENSHOT=/path/shot.png` chooses the file.
 
+After changing sign-in, the relay or the web client, run the end-to-end test. It needs a display, Chrome or Chromium
+(`CHROME` names another binary) and `npm run build`; it is not part of `npm test`:
+
+```bash
+npm run test:e2e
+```
+
+It starts its own Orbit server on `localhost` and opens two copies of the desktop app in temporary folders (a memory
+keychain; your settings, sessions and browser are not touched: the app's sign-in pages go to a headless Chrome with a
+virtual passkey authenticator). It goes through both ways of signing in and opening a terminal from the web:
+
+1. **Passkey**: the first app signs in with a passkey (a new account) and turns on sharing; the web client at `/web/`
+   signs in with the same passkey and opens that machine; the app shows the request (a count on the Account button and
+   **Allow**, with both fingerprints); once allowed, a command typed in the browser runs in the machine's shell and its
+   output comes back. The app then signs out, and the machine leaves the web client's list.
+2. **Code**: a second app chooses **Sign in with a code**; the browser opens the `/device` address it shows, enters the
+   code and signs in with the passkey there; the same sharing, approval and command follow.
+
+It also checks that the web terminal fits the page. At the end it deletes the test account and stops the apps and their
+hosts. Screenshots of each step are in the temporary folder it prints. To test a deployed server instead (it makes a
+throwaway account there and deletes it):
+
+```bash
+npm run test:e2e -- https://orbit.nkuvu.com
+```
+
 ## 5. Troubleshooting
 
 - **`Cannot find module ... pty.node` or "was compiled against a different Node.js version"**: run

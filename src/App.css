@@ -83,6 +83,20 @@
   border-radius: 6px;
 }
 
+.rail-button { position: relative; }
+.rail-badge {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  font: 600 10px/15px var(--mono);
+  color: var(--canvas);
+  background: var(--warning);
+  border-radius: 8px;
+}
+
 .rail-button.active,
 .rail-button:hover {
   color: var(--accent);

@@ -3,7 +3,7 @@
 - **Status**: Accepted; built (25 December 2026)
 - **Module**: Orbit service (sync, continuing sessions on another device)
 - **Needs**: RFC 0005 (an account), RFC 0006 (history), RFC 0010 (encryption)
-- **Updated**: 25 December 2026 (settings merge by field, phone layout, other machines from the desktop app, self-hosting guide)
+- **Updated**: 25 December 2026 (settings merge by field, phone layout, other machines from the desktop app, self-hosting guide, waiting devices announced, end-to-end test)
 
 ## 1. Summary
 
@@ -84,6 +84,15 @@ A running shell lives on one machine. "Continue on another device" means reachin
 - *Built (25 December 2026):* a test server at `https://orbit.nkuvu.com` with passkey sign-in; the relay accepts
   WebSocket connections through its HTTPS proxy ([running it](../operations/server.md)).
 
+- *Built (25 December 2026), after the end-to-end test:* a device asking to attach is announced outside the panel: a
+  system notification (clicking it opens the Account panel) and a count on the Account button in the rail; the panel
+  scrolls a new request into view. Before, the request sat at the bottom of the Account panel and was easy to miss.
+  The web terminal now fits its page (its padding moved onto the terminal, where the fit add-on accounts for it; the
+  page used to scroll by a few pixels both ways).
+- Checked end to end by `tests/web.e2e.cjs` (`npm run test:e2e`): the real desktop app and a real browser through an
+  Orbit server, with both passkey and code sign-in, approval after comparing fingerprints, and a command typed in the
+  browser running on the machine (about 270 ms there and back, both through the test server and on `localhost`).
+
 *Not yet:* cloud workspaces (only if wanted, see open questions); phone apps.
 
 **Where the code lives**
@@ -98,7 +107,8 @@ A running shell lives on one machine. "Continue on another device" means reachin
 - Tests: `tests/service.unit.test.cjs` (sync between devices, pairing, recovery, the server sees only ciphertext) and
   `tests/remote.test.cjs` (a real host, the relay and a second device: approval, private tabs, typing, refused requests,
   replay, key change, other accounts) and `tests/viewer.test.cjs` (the desktop app opening another machine: approval,
-  remote tabs, typing that takes control, closing a tab without ending the session, the pinned key).
+  remote tabs, typing that takes control, closing a tab without ending the session, the pinned key) and
+  `tests/web.e2e.cjs` (the real app and a real browser, end to end; `npm run test:e2e`).
 
 ## 4. Decisions
 
@@ -118,6 +128,7 @@ A running shell lives on one machine. "Continue on another device" means reachin
 | Settings merge field by field (25 December 2026) | Each setting keeps its own change time; the whole-item last writer lost changes made on two devices between syncs. Older devices' whole-settings items are still read. |
 | A phone layout for the web client, not a phone app (25 December 2026) | A key row and a layout that follows the on-screen keyboard make a phone usable today with no store review. |
 | The desktop app views other machines as a relay viewer, with the same identity key as its host (25 December 2026) | One protocol for web and desktop; one fingerprint per device. Remote sessions are ordinary tabs; closing one only stops viewing, since a viewer may not end sessions. |
+| A device waiting for approval is announced outside the panel (25 December 2026) | The approval is the security check, and it only works if the person sees it: a system notification and a count on the Account button. The panel is not opened by itself, so a request never moves the layout while someone types. |
 
 ## 5. Open questions
 

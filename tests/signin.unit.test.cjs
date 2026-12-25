@@ -237,7 +237,7 @@ test('passkeys: create an account, sign in on another device, refuse replays and
       const done = await post('/auth/passkey/verify', { state, mode, credential })
       if (done.status !== 200) throw new Error(done.body.error)
       if (done.body.next.startsWith('orbit://')) linkTo(done.body.next) // the system hands the link to the app
-      else await fetch(done.body.next)
+      else await fetch(done.body.next.replace(origin, direct))
     }
     let linkTo = () => {}
     const client = (label, open) => {
@@ -253,6 +253,19 @@ test('passkeys: create an account, sign in on another device, refuse replays and
 
     const again = await client('pk2', browser('get')).signIn('passkey')
     assert.equal(again.account.id, created.account.id, 'the passkey signs in to the same account')
+
+    // a terminal signs in with a code; on a server with passkeys only, the code page must offer the passkey
+    const terminal = client('pk3', () => {})
+    terminal.onEvent = async (e) => {
+      if (e.type !== 'device-code') return
+      const form = await (await fetch(e.verificationUri.replace(origin, direct))).text()
+      assert.match(form, /<button name="provider" value="passkey">Passkey<\/button>/)
+      const next = await fetch(`${direct}/device/start?${new URLSearchParams({ user_code: e.userCode.toLowerCase(), provider: 'passkey' })}`, { redirect: 'manual' })
+      assert.equal(next.status, 302)
+      await browser('get')(`${direct}${next.headers.get('location')}`)
+    }
+    const byCode = await terminal.signInWithCode({ intervalMs: 50, timeoutMs: 10000 })
+    assert.equal(byCode.account.id, created.account.id, 'the code signs the terminal in to the passkey\'s account')
 
     // failures go straight to the passkey page (through the app, a failed sign-in would wait for its return)
     const page = () => `${direct}/auth/start?${new URLSearchParams({ provider: 'passkey', code_challenge: 'c'.repeat(43), redirect_uri: 'http://127.0.0.1:9/callback', state: 's' })}`

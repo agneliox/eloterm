@@ -373,6 +373,14 @@ export default function App() {
 
   useEffect(() => bridge?.app.onMenu(runShortcut), [bridge, runShortcut])
 
+  // devices waiting to open these terminals (RFC 0009): counted on the Account button, so a request is not missed
+  const [asking, setAsking] = useState(0)
+  useEffect(() => {
+    if (!bridge) return
+    bridge.sync.remoteStatus().then((r) => setAsking(r?.pending?.length ?? 0)).catch(() => {})
+    return bridge.sync.onEvent((e) => { if (e.type === 'remote' && e.remote) setAsking(e.remote.pending.length) })
+  }, [bridge])
+
   const registerHandle = useCallback((id: string, handle: PaneHandle | null) => {
     if (handle) handles.current.set(id, handle)
     else handles.current.delete(id)
@@ -425,8 +433,9 @@ export default function App() {
           <Bot size={18} />
         </button>
         <div className="rail-fill" />
-        <button className={panel === 'account' ? 'rail-button active' : 'rail-button'} onClick={() => setPanel(panel === 'account' ? null : 'account')} aria-label="Account and sync" title="Account and sync">
+        <button className={panel === 'account' ? 'rail-button active' : 'rail-button'} onClick={() => setPanel(panel === 'account' ? null : 'account')} aria-label={asking ? `Account and sync: ${asking} waiting to be allowed` : 'Account and sync'} title={asking ? 'A device asks to open your terminals' : 'Account and sync'}>
           <UserRound size={18} />
+          {asking > 0 && <span className="rail-badge">{asking}</span>}
         </button>
         <button className="rail-button" onClick={() => setShowSettings('general')} aria-label="Settings" title="Settings (Ctrl+,)">
           <SettingsIcon size={18} />

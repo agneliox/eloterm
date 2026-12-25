@@ -378,6 +378,25 @@ function readSkills(root) {
   return out
 }
 
+function notifyAsking(p, send) {
+  const { Notification, BrowserWindow } = require('electron')
+  if (!Notification.isSupported()) return
+  const notice = new Notification({
+    title: p.keyChanged ? 'A device with a changed key asks to open your terminals' : 'A device asks to open your terminals',
+    body: `${String(p.name).slice(0, 80)} · fingerprint ${p.fingerprint}. Allow or deny it in Orbit Terminal.`,
+  })
+  notice.on('click', () => {
+    const win = BrowserWindow.getAllWindows()[0]
+    if (win) {
+      if (win.isMinimized()) win.restore()
+      win.show()
+      win.focus()
+    }
+    send('menu:action', 'account')
+  })
+  notice.show()
+}
+
 function register({ ipcMain, settings, keychain, host, send, features, getHistory }) {
   const account = features.account
   if (!account) return
@@ -407,8 +426,15 @@ function register({ ipcMain, settings, keychain, host, send, features, getHistor
 
   // ---- live sessions (part B), through the host ----
   const remote = (t, extra = {}) => host.request({ t, ...extra })
+  // A device asking to open these terminals waits for the person (RFC 0009): say so outside the window too, so the
+  // request is not missed while the Account panel is closed; clicking the notice opens the panel.
+  let asking = new Set()
   host.on('event', (event) => {
-    if (event.t === 'remote') send('sync:event', { type: 'remote', remote: event.status })
+    if (event.t !== 'remote') return
+    send('sync:event', { type: 'remote', remote: event.status })
+    const pending = event.status?.pending ?? []
+    for (const p of pending.filter((x) => !asking.has(x.id))) notifyAsking(p, send)
+    asking = new Set(pending.map((x) => x.id))
   })
 
   ipcMain.handle('sync:status', () => engine.status())

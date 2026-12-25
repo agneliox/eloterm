@@ -290,10 +290,11 @@ ${linking ? '' : '<p><button id="signin">Sign in with a passkey</button></p><p c
     }
 
     if (method === 'GET' && p === '/device') {
-      const list = providers.configured()
+      // every way this server signs in, passkeys included: a server with passkeys only must still finish a code (RFC 0005)
+      const list = this.offeredProviders()
       return this.html(res, 200, page('Sign in a terminal', `<p>Enter the code shown in the terminal, then choose how to sign in.</p>
 <form method="get" action="/device/start"><p><input name="user_code" placeholder="XXXX-XXXX" required autocomplete="off" value="${escapeHtml(q.get('code') || '')}"></p>
-${list.map((x) => `<button name="provider" value="${escapeHtml(x.id)}">${escapeHtml(x.name)}</button>`).join('')}</form>`))
+${list.length ? list.map((x) => `<button name="provider" value="${escapeHtml(x.id)}">${escapeHtml(x.name)}</button>`).join('') : '<p class="note">This server offers no way to sign in.</p>'}</form>`))
     }
 
     if (method === 'GET' && p === '/device/start') {

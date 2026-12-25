@@ -3,7 +3,7 @@
 - **Status**: Accepted; built (25 December 2026; providers tested with the development sign-in and local fakes of GitHub, an OpenID Connect provider and Apple)
 - **Module**: Accounts (sign-in, linked providers, account service)
 - **Needs**: RFC 0010 (where tokens are kept)
-- **Updated**: 25 December 2026 (company sign-in, Apple, passkeys, the orbit:// link)
+- **Updated**: 25 December 2026 (company sign-in, Apple, passkeys, the orbit:// link; the code page offers passkeys)
 
 ## 1. Summary
 
@@ -87,6 +87,12 @@ device, git, AI with their own keys or a local model. Signing in only adds what 
   add a second, refuse another site, a counter that goes back, a forged signature); the `orbit://` return. The passkey
   page also ran in real Chromium with its virtual authenticator (create, then sign in).
 
+*Fixed (25 December 2026):* the `/device` page offered only OAuth providers, so on a server with passkeys only (the
+test server) a code could not be finished. It now lists every way the server signs in, passkeys included, and says so
+when there is none. Found by `tests/web.e2e.cjs`, which signs in the real desktop app both ways (passkey, and a code
+entered on `/device` with the passkey) with a real browser and a virtual authenticator; `tests/signin.unit.test.cjs`
+also signs a terminal in with a code and a passkey.
+
 *Not yet:* registered Orbit OAuth apps (nobody has signed in through a real provider yet); SAML.
 
 **Where the code lives**
@@ -95,7 +101,8 @@ device, git, AI with their own keys or a local model. Signing in only adds what 
   `server/passkeys.cjs` (WebAuthn checks), `server/db.cjs` (accounts, identities, devices, passkeys, pending sign-ins).
 - App: `electron/features/account.cjs` (loopback and `orbit://` returns), the link handling in `electron/main.cjs`; window: `src/components/AccountPanel.tsx`.
 - Tests: `tests/service.unit.test.cjs` (browser flow with PKCE, device code, linking, devices, sign-out, deletion, GitHub
-  against a fake).
+  against a fake), `tests/signin.unit.test.cjs`, and `tests/web.e2e.cjs` (`npm run test:e2e`: the real app and a real
+  browser, passkey and code).
 
 ## 4. Decisions
 
@@ -113,6 +120,7 @@ device, git, AI with their own keys or a local model. Signing in only adds what 
 | Company sign-in through standard OpenID Connect, one provider per server (25 December 2026) | Answers the open question for sign-in. Every common identity product speaks it; teams that need their own provider run their own server ([self-hosting](../operations/self-hosting.md)). Shared settings and admin controls stay open. |
 | ID tokens from the token endpoint are trusted over TLS (25 December 2026) | OpenID Connect allows it when the token comes straight from the provider with the client's own credentials; issuer, audience and expiry are still checked. |
 | `orbit://` only for installed builds (25 December 2026) | Registering the scheme needs a single window, which would stop test and second development windows; the loopback address stays the fallback everywhere. |
+| The code page offers every way the server signs in (25 December 2026) | A device code is finished in the browser like any sign-in, so `/device` lists the same choices as the app, passkeys included; before, a server with passkeys only showed no button and a code could never be finished. |
 
 ## 5. Open questions
 

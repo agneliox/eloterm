@@ -1,7 +1,7 @@
 // Account, sync and live sessions (RFC 0005, RFC 0009). Signing in is optional; it opens the system browser or shows a
 // device code. Sync is end-to-end encrypted: the recovery key is shown once and never sent anywhere. Sharing live
 // sessions asks on this machine before another device can attach, after comparing fingerprints.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Copy, Laptop, LogOut, RefreshCw } from 'lucide-react'
 import { errorText, onHostEvent, orbit } from '../bus'
 import type { AccountStatus, DeviceInfo, MachineState, RemoteStatus, Settings, SyncStatus } from '../types'
@@ -45,7 +45,7 @@ export function AccountPanel({ settings }: Props) {
   const load = useCallback(async () => {
     const s = await bridge.account.status()
     setStatus(s)
-    bridge.account.providers().then(setProviders).catch((e: Error) => { setProviders([]); setError(e.message) })
+    bridge.account.providers().then(setProviders).catch((e: Error) => { setProviders([]); setError(errorText(e)) })
     bridge.sync.status().then(setSync).catch(() => {})
     bridge.sync.remoteStatus().then(setRemote).catch(() => {})
     if (s.signedIn) bridge.account.devices().then(setDevices).catch(() => {})
@@ -73,6 +73,15 @@ export function AccountPanel({ settings }: Props) {
     if (e.type === 'status' && e.status) setSync(e.status)
     if (e.type === 'remote' && e.remote) setRemote(e.remote)
   }), [bridge])
+
+  // a device that just asked to open these terminals is scrolled into view, once (RFC 0009)
+  const askingIds = (remote?.pending ?? []).map((p) => p.id).join(' ')
+  const shownAsking = useRef('')
+  useEffect(() => {
+    const fresh = askingIds.split(' ').find((id) => id && !shownAsking.current.split(' ').includes(id))
+    shownAsking.current = askingIds
+    if (fresh) document.querySelector(`[data-asking="${CSS.escape(fresh)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [askingIds])
 
   useEffect(() => onHostEvent((e) => {
     if (e.t === 'machines') setMachines(e.machines)
@@ -259,7 +268,7 @@ export function AccountPanel({ settings }: Props) {
                   {remote.fingerprint && <><br />This device's fingerprint: <code>{remote.fingerprint}</code></>}
                 </p>
                 {remote.pending.map((p) => (
-                  <div className="agent-approval" key={p.id}>
+                  <div className="agent-approval" key={p.id} data-asking={p.id}>
                     <p className="panel-kicker">{p.keyChanged ? 'Key changed: check carefully' : 'Wants to open your terminals'}</p>
                     <p><strong>{p.name}</strong><br /><span className="setting-note">Fingerprint shown on that device: <code>{p.fingerprint}</code></span></p>
                     <div className="row-actions">

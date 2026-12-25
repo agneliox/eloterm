@@ -14,7 +14,9 @@ rules, agent loop, context, skills), `tests/service.unit.test.cjs` (the Orbit se
 between devices), `tests/remote.test.cjs` (live sessions through the relay with a real host), `tests/agents.test.cjs` (Orbit's MCP server
 with a real MCP client), `tests/host.test.cjs` (real Bash sessions on a pseudo-terminal in the Orbit host) and
 `tests/zsh.test.cjs` and `tests/fish.test.cjs` (real Zsh and Fish; skipped where they are not installed). The smoke check (`npm run smoke`) opens the real Electron window and saves a
-screenshot. All passed on 25 December 2026. See [development/guide.md](development/guide.md#4-checks).
+screenshot. `npm run test:e2e` (`tests/web.e2e.cjs`, not in `npm test`) runs two real desktop apps and a real browser
+through an Orbit server: passkey and code sign-in, sharing, approval and typing from the web client. All passed on 25
+December 2026. See [development/guide.md](development/guide.md#4-checks).
 
 ## Built and tested
 
@@ -39,7 +41,11 @@ screenshot. All passed on 25 December 2026. See [development/guide.md](developme
 - Anthropic, OpenAI and Gemini with real keys (no keys on the development machine; tested against local fakes of their
   APIs). MCP servers over HTTP.
 - Sign-in through a real GitHub, Google, Microsoft or GitLab: no Orbit OAuth apps are registered yet.
-- The Orbit server in production; a test server runs at `https://orbit.nkuvu.com` behind HTTPS with passkey sign-in, and the relay accepts WebSocket connections there, but no live session between two real devices has been tried through it yet ([running it](operations/server.md)); the web client on a real phone (checked at phone size in Chromium only).
+- The Orbit server in production; a test server runs at `https://orbit.nkuvu.com` behind HTTPS with passkey sign-in
+  ([running it](operations/server.md)). The end-to-end test ran against it with the real app and a headless Chrome (a
+  virtual passkey authenticator): passkey and code sign-in, sharing, approval and typing from the web all passed on 25
+  December 2026. Not yet tried: two real devices with a real passkey; the web client on a real phone (checked at phone
+  size in Chromium only).
 
 ## Gaps
 
