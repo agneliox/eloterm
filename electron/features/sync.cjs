@@ -8,6 +8,7 @@ const crypto = require('node:crypto')
 const paths = require('../lib/paths.cjs')
 const e2e = require('../lib/e2e.cjs')
 const { maskSecrets } = require('../lib/secrets.cjs')
+const { WorkspaceStore } = require('./workspaces.cjs')
 
 const KEY = 'sync.key'
 const KEYCHECK = 'orbit-sync-v1'
@@ -28,7 +29,8 @@ function readJson(file, fallback) {
 }
 
 class SyncEngine {
-  constructor({ settings, keychain, account, getHistory, onChange = () => {}, dataDir = paths.ensure(paths.dataDir()), skillsDir = paths.skillsDir() }) {
+  constructor({ settings, keychain, account, getHistory, onChange = () => {}, dataDir = paths.ensure(paths.dataDir()), skillsDir = paths.skillsDir(), workspaces }) {
+    this.workspaces = workspaces ?? new WorkspaceStore(dataDir)
     this.stateFile = path.join(dataDir, 'sync-state.json')
     this.conversationsFile = path.join(dataDir, 'ai-conversations.json')
     this.skillsDir = skillsDir
@@ -37,7 +39,7 @@ class SyncEngine {
     this.account = account
     this.getHistory = getHistory
     this.onChange = onChange
-    this.state = { version: 0, lastSyncAt: null, error: null, settingsChangedAt: 0, settingsPushedAt: 0, conversationsPushedAt: 0, skillsHash: {}, ...readJson(this.stateFile, {}) }
+    this.state = { version: 0, lastSyncAt: null, error: null, settingsChangedAt: 0, settingsPushedAt: 0, conversationsPushedAt: 0, workspacesPushedAt: 0, skillsHash: {}, ...readJson(this.stateFile, {}) }
     this.running = null
     this.applyingSettings = false
   }
@@ -224,6 +226,8 @@ class SyncEngine {
         const merged = [remote, ...list.filter((c) => c.id !== remote.id)].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 50)
         fs.writeFileSync(this.conversationsFile, JSON.stringify(merged), { mode: 0o600 })
       }
+    } else if (item.kind === 'workspaces' && kinds.workspaces && !item.deleted) {
+      this.workspaces.applyRemote(JSON.parse(await e2e.open(key, item.blob, aad)))
     } else if (item.kind === 'skills' && kinds.skills && !item.deleted) {
       const skill = JSON.parse(await e2e.open(key, item.blob, aad))
       const dir = path.join(this.skillsDir, path.basename(skill.name))
@@ -266,6 +270,14 @@ class SyncEngine {
         items.push({ kind: 'ai', id: c.id, blob: await e2e.seal(key, JSON.stringify(c), `ai:${c.id}`) })
       }
     }
+    // a deleted workspace travels as an encrypted marker, so the server cannot tell it from an edit
+    let newestWorkspace = this.state.workspacesPushedAt
+    if (kinds.workspaces) {
+      for (const w of this.workspaces.changedSince(this.state.workspacesPushedAt)) {
+        newestWorkspace = Math.max(newestWorkspace, w.updatedAt)
+        items.push({ kind: 'workspaces', id: w.id, blob: await e2e.seal(key, JSON.stringify(w), `workspaces:${w.id}`) })
+      }
+    }
     const skillHashes = {}
     if (kinds.skills) {
       for (const skill of readSkills(this.skillsDir)) {
@@ -279,6 +291,7 @@ class SyncEngine {
     if (pushedHistory.length) history.markSynced(pushedHistory)
     if (kinds.settings) this.state.settingsPushedAt = this.state.settingsChangedAt
     this.state.conversationsPushedAt = newestConversation
+    this.state.workspacesPushedAt = newestWorkspace
     Object.assign(this.state.skillsHash, skillHashes)
   }
 }
@@ -317,7 +330,7 @@ function readSkills(root) {
 function register({ ipcMain, settings, keychain, host, send, features, getHistory }) {
   const account = features.account
   if (!account) return
-  const engine = new SyncEngine({ settings, keychain, account, getHistory, onChange: () => engine.status().then((status) => send('sync:event', { type: 'status', status })).catch(() => {}) })
+  const engine = new SyncEngine({ settings, keychain, account, getHistory, workspaces: features.workspaces, onChange: () => engine.status().then((status) => send('sync:event', { type: 'status', status })).catch(() => {}) })
   features.sync = engine
 
   let timer = null

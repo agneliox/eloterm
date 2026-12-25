@@ -20,7 +20,7 @@ screenshot. All passed on 25 December 2026. See [development/guide.md](developme
 | Area | State | RFC |
 | --- | --- | --- |
 | Real terminal: node-pty shells in the Orbit host, xterm.js in the window, sessions that survive closing the window | Built; host tests and smoke check pass | [0002](rfcs/0002-architecture-and-technology.md) |
-| Workspace: tabs and split panes with their own shells, private tabs, processes panel from `/proc`, status bar, find, shortcuts, menus, saved layout | Built; checked in the real window | [0003](rfcs/0003-terminal-workspace.md) |
+| Workspace: tabs and split panes with their own shells, private tabs, processes panel from `/proc`, status bar, find, shortcuts, menus, saved layout, saved workspaces that sync | Built; checked in the real window | [0003](rfcs/0003-terminal-workspace.md) |
 | Themes (follow the system, dark, light), terminal colours, narrow layouts | Built | [0004](rfcs/0004-design-themes-and-layout.md) |
 | Command history: Bash shell integration with consent, recording, search, delete, clear, marks, secret masking, private tabs | Built; host tests pass | [0006](rfcs/0006-command-history.md) |
 | Keychain, secret filters, Privacy page, no statistics collected | Built | [0010](rfcs/0010-security-and-privacy.md) |
@@ -42,7 +42,7 @@ screenshot. All passed on 25 December 2026. See [development/guide.md](developme
 
 ## Gaps
 
-- Sync of saved workspaces; opening another machine's sessions from the desktop app (the web client does it today).
+- Opening another machine's sessions from the desktop app (the web client does it today).
 - An outside security review of sync encryption and the relay before the service opens (RFC 0010).
 - VS Code extensions and Orbit for VS Code (RFCs 0011, 0012) are next.
 - AI: hosted Orbit AI, a model per task, Orbit as an MCP server, agents in a sandbox (RFC 0008).

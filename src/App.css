@@ -623,6 +623,13 @@
 
 .history-meta { color: var(--muted); font-size: 11px; white-space: nowrap; }
 
+/* Saved workspaces (RFC 0003) */
+.workspaces-dialog { width: min(680px, calc(100vw - 32px)); }
+.workspaces-dialog .filter-row .text-input { flex: 1; }
+.workspace-row { display: flex; cursor: default; color: var(--muted); }
+.workspace-name { flex: 1; overflow: hidden; color: var(--text); text-overflow: ellipsis; white-space: nowrap; }
+.workspace-row .history-meta { overflow: hidden; max-width: 50%; text-overflow: ellipsis; }
+
 .settings-dialog { width: min(860px, calc(100vw - 32px)); height: 76vh; }
 
 .settings-body {
@@ -775,6 +782,7 @@ textarea:focus-visible {
   .terminal-host { padding-left: 4px; }
   .statusbar span:nth-of-type(1),
   .statusbar span:nth-of-type(2) { display: none; }
+  .workspace-row .history-meta { display: none; }
 }
 
 /* ---- Assistant (RFC 0008) ---- */

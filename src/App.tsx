@@ -24,10 +24,11 @@ import { ProcessPanel } from './components/ProcessPanel'
 import { HistorySearch } from './components/HistorySearch'
 import { StatusBar } from './components/StatusBar'
 import { SettingsDialog } from './components/SettingsDialog'
+import { WorkspacesDialog } from './components/WorkspacesDialog'
 import { ChangesPanel } from './components/ChangesPanel'
 import { AssistantPanel } from './components/AssistantPanel'
 import { AccountPanel } from './components/AccountPanel'
-import type { CommandEntry, GitStatus, SessionInfo, Settings, SessionStats, Tab, Workspace } from './types'
+import type { CommandEntry, GitStatus, SessionInfo, SavedWorkspace, Settings, SessionStats, Tab, Workspace } from './types'
 
 type Panel = 'processes' | 'changes' | 'assistant' | 'account' | null
 
@@ -54,6 +55,7 @@ export default function App() {
   const [panel, setPanel] = useState<Panel>('processes')
   const [showHistory, setShowHistory] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
+  const [showWorkspaces, setShowWorkspaces] = useState(false)
   const [markMenu, setMarkMenu] = useState<{ entry: CommandEntry; x: number; y: number } | null>(null)
   const [git, setGit] = useState<GitStatus | null>(null)
   const [aiTools, setAiTools] = useState<Record<string, string>>({})
@@ -109,6 +111,26 @@ export default function App() {
     setTabs((all) => all.map((t) => (t.id === tab.id ? { ...t, panes: [...t.panes, info.id] } : t)))
     setFocusedPane(info.id)
   }, [tab, createSession, cwd])
+
+  // Opens a saved workspace next to the open tabs, each terminal in its saved folder (RFC 0003).
+  const openWorkspace = useCallback(async (workspace: SavedWorkspace) => {
+    let first: Tab | null = null
+    for (const saved of workspace.tabs) {
+      const panes: string[] = []
+      for (const [index, pane] of saved.panes.entries()) {
+        const info = await createSession({ name: index ? `${saved.title} (split)` : saved.title, cwd: pane.cwd })
+        if (info) panes.push(info.id)
+      }
+      if (!panes.length) continue
+      const created: Tab = { id: newId(), title: saved.title, private: false, panes }
+      first ??= created
+      setTabs((t) => [...t, created])
+    }
+    if (first) {
+      setActiveTab(first.id)
+      setFocusedPane(first.panes[0])
+    }
+  }, [createSession])
 
   const closePane = useCallback((sessionId: string) => {
     bridge?.host.request({ t: 'kill', id: sessionId }).catch(() => {})
@@ -276,6 +298,7 @@ export default function App() {
       case 'find': handle?.find(); break
       case 'history': setShowHistory(true); break
       case 'settings': setShowSettings(true); break
+      case 'workspaces': setShowWorkspaces(true); break
       case 'toggle-panel': setPanel((p) => (p ? null : 'processes')); break
       case 'assistant': setPanel('assistant'); break
       case 'changes': setPanel('changes'); break
@@ -463,6 +486,15 @@ export default function App() {
           home={home}
           onClose={() => { setShowHistory(false); if (paneId) handles.current.get(paneId)?.focus() }}
           onPick={(command) => { setShowHistory(false); putOnLine(command) }}
+        />
+      )}
+      {showWorkspaces && (
+        <WorkspacesDialog
+          home={home}
+          current={tabs.map((t) => ({ title: t.title, private: t.private, panes: t.panes.map((p) => ({ cwd: cwds[p] ?? sessions[p]?.cwd ?? null })) }))}
+          syncing={Boolean(settings?.sync.enabled && settings.sync.kinds.workspaces)}
+          onOpen={(w) => { setShowWorkspaces(false); openWorkspace(w) }}
+          onClose={() => setShowWorkspaces(false)}
         />
       )}
       {showSettings && settings && <SettingsDialog settings={settings} onClose={() => setShowSettings(false)} />}

@@ -1,9 +1,9 @@
 # RFC 0009: Sync and Sessions Across Devices
 
-- **Status**: Accepted; built (25 December 2026; saved workspaces do not sync yet)
+- **Status**: Accepted; built (25 December 2026)
 - **Module**: Orbit service (sync, continuing sessions on another device)
 - **Needs**: RFC 0005 (an account), RFC 0006 (history), RFC 0010 (encryption)
-- **Updated**: 25 December 2026 (built)
+- **Updated**: 25 December 2026 (saved workspaces sync)
 
 ## 1. Summary
 
@@ -50,10 +50,12 @@ A running shell lives on one machine. "Continue on another device" means reachin
   the recovery key or a **pairing code** from *Add a device* (one use, ten minutes). A wrong key is refused before use.
 - What syncs, each with its own switch: settings and themes (not the workspace, *keep sessions running*, the server
   address, shell-integration consent or the AI folder), command history (without output, secrets masked again before
-  sending), AI conversations, personal skills. Never: keys, tokens, passwords.
+  sending), AI conversations, personal skills, saved workspaces (names, tab titles and folders; RFC 0003). Never: keys,
+  tokens, passwords.
 - Items are AES-256-GCM encrypted on the device with their kind and id as additional data; the server stores
   ciphertext and a version number. Each round pulls, then pushes; it runs shortly after commands, every two minutes and
-  on *Sync now*. Last writer wins; a deleted history entry stays deleted everywhere.
+  on *Sync now*. Last writer wins; a deleted history entry or saved workspace stays deleted everywhere (a deleted
+  workspace travels as an encrypted marker, so the server cannot tell a deletion from an edit).
 
 *Built (25 December 2026), part B, live sessions:*
 
@@ -68,7 +70,7 @@ A running shell lives on one machine. "Continue on another device" means reachin
   start or end sessions, run commands or read output tails. Sessions keep running while the window is closed.
 - **Web client**: sign in, pick a machine, open its terminals in the browser.
 
-*Not yet:* syncing saved workspaces; merging settings field by field (the whole settings item is last writer wins);
+*Not yet:* merging settings field by field (the whole settings item is last writer wins);
 phone layouts for the web client; opening another machine's sessions from the desktop app (only the web client does
 today); cloud workspaces; self-hosting guide beyond [running the server](../operations/server.md).
 
@@ -93,6 +95,7 @@ today); cloud workspaces; self-hosting guide beyond [running the server](../oper
 | Own machine as the first host for live sessions (25 December 2026) | Avoids running people's code on our servers. |
 | One sync key per account; recovery key and pairing codes (25 December 2026) | The recovery key is the key itself in a typable form with a checksum; a pairing code is stretched with scrypt into a lookup id and a wrapping key, so the server learns neither. |
 | Command output does not sync (25 December 2026) | Output can hold anything; it stays on the device that ran it, as with remote devices. |
+| Saved workspaces sync; the current layout does not (25 December 2026) | A saved workspace is titles and folders, useful on any machine; the current layout points at this machine's running sessions. |
 | Per-device settings stay local (25 December 2026) | The workspace, server address, keep-running and consent describe this machine, not the person. |
 | Long-term identity keys pinned after the first approval (25 December 2026) | Throwaway keys per connection would let a dishonest relay sit in the middle unnoticed; pinned keys plus fingerprints on both screens catch it. |
 | Remote devices view and type, but cannot start, end or run (25 December 2026) | Keeps the blast radius of a stolen device small; the person on the machine stays in charge. |

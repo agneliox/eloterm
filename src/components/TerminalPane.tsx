@@ -38,7 +38,7 @@ function appShortcut(event: KeyboardEvent, ctrlR: boolean): string | null {
   if (event.type !== 'keydown') return null
   const key = event.key.toLowerCase()
   if (event.ctrlKey && event.shiftKey) {
-    const map: Record<string, string> = { t: 'new-tab', w: 'close-tab', d: 'split', c: 'copy', v: 'paste', f: 'find', b: 'toggle-panel', a: 'assistant', g: 'changes', p: 'new-private-tab', r: 'history' }
+    const map: Record<string, string> = { t: 'new-tab', w: 'close-tab', d: 'split', c: 'copy', v: 'paste', f: 'find', b: 'toggle-panel', a: 'assistant', g: 'changes', p: 'new-private-tab', r: 'history', o: 'workspaces' }
     if (map[key]) return map[key]
   }
   if (event.ctrlKey && key === 'tab') return event.shiftKey ? 'previous-tab' : 'next-tab'

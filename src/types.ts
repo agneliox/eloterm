@@ -91,6 +91,9 @@ export type Settings = {
   workspace: Workspace | null
 }
 
+// A named layout that can be opened again, on this or another device (RFC 0003, RFC 0009).
+export type SavedWorkspace = { id: string; name: string; updatedAt: number; tabs: { title: string; panes: { cwd: string | null }[] }[] }
+
 export type Tab = {
   id: string
   title: string
@@ -171,6 +174,12 @@ export type OrbitBridge = {
   host: { request: <T = unknown>(message: Record<string, unknown>) => Promise<T>; onEvent: (cb: (e: HostEvent) => void) => Unsubscribe }
   settings: { get: () => Promise<Settings>; update: (patch: unknown) => Promise<Settings>; onChange: (cb: (s: Settings) => void) => Unsubscribe }
   workspace: { save: (w: Workspace) => Promise<boolean> }
+  workspaces: {
+    list: () => Promise<SavedWorkspace[]>
+    save: (name: string, tabs: { title: string; private: boolean; panes: { cwd: string | null }[] }[]) => Promise<SavedWorkspace>
+    delete: (id: string) => Promise<boolean>
+    onChange: (cb: (list: SavedWorkspace[]) => void) => Unsubscribe
+  }
   secrets: { set: (name: string, value: string | null) => Promise<boolean>; has: (name: string) => Promise<boolean> }
   app: {
     info: () => Promise<{ platform: string; version: string; dark: boolean; home: string }>

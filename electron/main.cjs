@@ -121,7 +121,7 @@ function registerCore() {
 }
 
 function loadFeatures() {
-  for (const name of ['git', 'ai', 'account', 'sync']) {
+  for (const name of ['git', 'ai', 'account', 'workspaces', 'sync']) {
     try {
       require(`./features/${name}.cjs`).register(context)
     } catch (error) {
@@ -140,6 +140,8 @@ function buildMenu() {
         { label: 'New Private Terminal', accelerator: 'Ctrl+Shift+P', click: run('new-private-tab') },
         { label: 'Split Terminal', accelerator: 'Ctrl+Shift+D', click: run('split') },
         { label: 'Close Terminal', accelerator: 'Ctrl+Shift+W', click: run('close-tab') },
+        { type: 'separator' },
+        { label: 'Workspaces…', accelerator: 'Ctrl+Shift+O', click: run('workspaces') },
         { type: 'separator' },
         { label: 'Settings', accelerator: 'Ctrl+,', click: run('settings') },
         { type: 'separator' },

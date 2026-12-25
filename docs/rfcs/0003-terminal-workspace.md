@@ -3,7 +3,7 @@
 - **Status**: Accepted; built with real shells (25 December 2026)
 - **Module**: Terminal workspace (tabs, panes, process panel, status bar, shortcuts)
 - **Needs**: RFC 0002 (the Orbit host and its pseudo-terminals)
-- **Updated**: 25 December 2026
+- **Updated**: 25 December 2026 (saved workspaces)
 
 ## 1. Summary
 
@@ -35,6 +35,7 @@ with copy and put-on-the-line buttons.
 | Ctrl+Shift+T / Ctrl+Shift+P | New terminal / new private terminal |
 | Ctrl+Shift+D | Split terminal |
 | Ctrl+Shift+W | Close terminal |
+| Ctrl+Shift+O | Workspaces (save the open tabs, open a saved set) |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |
 | Ctrl+Shift+C / Ctrl+Shift+V | Copy / paste |
 | Ctrl+Shift+F | Find in the pane |
@@ -50,6 +51,10 @@ All other keys go to the shell.
 - When a tab closes, the selection moves to its neighbour.
 - Tabs, splits and the active tab are saved; reopening the window reattaches to the sessions still running in the host
   and replays their output. Sessions started outside the window (an agent, RFC 0008) get a tab of their own.
+- **Saved workspaces** (File → **Workspaces…**): **Save open tabs** stores the tabs, their splits and each pane's folder
+  under a name (the same name replaces the earlier one). **Open** adds them next to the open tabs, each terminal started
+  in its saved folder; a folder that no longer exists falls back to the home folder. Private tabs are never saved
+  (RFC 0010). Saved workspaces sync to the person's other devices when sync is on (RFC 0009).
 - If the connection to the host drops, a banner says so and the window reconnects (restarting the host if needed).
 - Output is announced to screen readers by xterm.js's own accessibility layer.
 
@@ -60,10 +65,15 @@ All other keys go to the shell.
   the processes panel from `/proc`, the status bar, find, shortcuts and menus, saved layout and reattach after the window
   closes, command marks (RFC 0006). Checked with `npm run test:host` and the smoke check (screenshots of the real
   window). *Not yet:* SSH sessions in the tab model; renaming a tab; dragging tabs.
+- *Built (25 December 2026):* saved workspaces: the Workspaces dialog, saving and opening, and sync (RFC 0009). Checked
+  with `tests/unit.test.cjs`, `tests/service.unit.test.cjs` and in the real window (Ctrl+Shift+O, **Open** started each
+  terminal in its saved folder).
 
 **Where the code lives**
 
 - Window and workspace state (`src/App.tsx`): tabs, panes, side panel, shortcuts, saved layout.
+- Saved workspaces: store `electron/features/workspaces.cjs` (`workspaces.json` in the data folder), dialog
+  `src/components/WorkspacesDialog.tsx`, opening in `src/App.tsx` (`openWorkspace`).
 - Terminal pane (`src/components/TerminalPane.tsx`): xterm.js, find, command marks, which keys go to the window.
 - Processes panel (`src/components/ProcessPanel.tsx`), status bar (`src/components/StatusBar.tsx`).
 - Session figures from `/proc` (`electron/lib/procstats.cjs`); sessions and scrollback (`electron/host/`).
@@ -79,6 +89,7 @@ All other keys go to the shell.
 | The split pane is a second shell (25 December 2026) | Answers the open question: the secondary pane is a real shell in the same folder, not a fixed view. |
 | Session restoration through the host (25 December 2026) | Answers the open question: sessions keep running in the host (RFC 0002) and the layout is saved in settings, so reopening reattaches. |
 | One side panel switched from the rail (25 December 2026) | Answers the open question: Processes, Changes, Assistant and Account share the right panel. |
+| Saved workspaces are named layouts, kept apart from the current layout (25 December 2026) | The current layout belongs to this machine and reattaches to running sessions; a saved workspace is a recipe (titles and folders) that starts new shells anywhere, so it can sync. Opening adds tabs rather than replacing the open ones, so nothing running is closed. |
 | The status bar shows the folder instead of the cursor position (25 December 2026) | A line and column mean nothing in a shell; the folder does. |
 
 ## 5. Open questions

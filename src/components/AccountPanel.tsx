@@ -167,7 +167,7 @@ export function AccountPanel({ settings }: Props) {
             </label>
             {settings.sync.enabled && (
               <>
-                {(Object.keys(KIND_LABELS) as (keyof Settings['sync']['kinds'])[]).filter((k) => k !== 'workspaces').map((k) => (
+                {(Object.keys(KIND_LABELS) as (keyof Settings['sync']['kinds'])[]).map((k) => (
                   <label className="check sub" key={k}>
                     <input type="checkbox" checked={settings.sync.kinds[k]} onChange={(e) => bridge.settings.update({ sync: { kinds: { [k]: e.target.checked } } })} /> {KIND_LABELS[k]}
                   </label>

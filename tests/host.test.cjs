@@ -94,6 +94,13 @@ test('a private session records nothing', { timeout: 15000 }, async () => {
   assert.equal(host.history.search({ sessionId: session.id }).length, 0)
 })
 
+test('a folder that no longer exists starts the shell in the home folder', { timeout: 15000 }, async () => {
+  const session = await newSession({ cwd: path.join(root, 'gone-away') })
+  assert.equal(session.cwd, process.env.HOME)
+  const result = await client.request({ t: 'run', id: session.id, command: 'pwd' })
+  assert.ok(result.outputTail.includes(process.env.HOME))
+})
+
 test('runs a command visibly and returns its result', { timeout: 15000 }, async () => {
   const session = await newSession()
   const result = await client.request({ t: 'run', id: session.id, command: 'printf "run-ok\\n"; exit_code_test() { return 3; }; exit_code_test' })

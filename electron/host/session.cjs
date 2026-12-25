@@ -2,6 +2,7 @@
 // reattaching from the window or another device (RFC 0009), and the command records that shell
 // integration produces (RFC 0006).
 const { EventEmitter } = require('node:events')
+const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const crypto = require('node:crypto')
@@ -52,7 +53,8 @@ class Session extends EventEmitter {
     this.id = options.id || crypto.randomUUID()
     this.name = options.name || 'shell'
     this.shell = options.shell || defaultShell()
-    this.cwd = options.cwd || os.homedir()
+    // a saved folder may be gone, or belong to another machine (RFC 0003): start in the home folder instead
+    this.cwd = isDirectory(options.cwd) ? options.cwd : os.homedir()
     this.cols = options.cols || 80
     this.rows = options.rows || 24
     this.privateSession = Boolean(options.private)
@@ -210,6 +212,14 @@ class Session extends EventEmitter {
       running: Boolean(this.current),
       agent: this.agent,
     }
+  }
+}
+
+function isDirectory(folder) {
+  try {
+    return typeof folder === 'string' && folder !== '' && fs.statSync(folder).isDirectory()
+  } catch {
+    return false
   }
 }
 

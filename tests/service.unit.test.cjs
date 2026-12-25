@@ -195,6 +195,10 @@ test('sync: end-to-end encrypted history, settings, conversations and skills bet
   fs.writeFileSync(path.join(a.dir, 'ai-conversations.json'), JSON.stringify([{ id: 'c1', title: 'why', updatedAt: Date.now(), messages: [{ role: 'user', content: 'zebra question' }] }]))
   fs.mkdirSync(path.join(a.dir, 'skills', 'deploy'), { recursive: true })
   fs.writeFileSync(path.join(a.dir, 'skills', 'deploy', 'SKILL.md'), '---\nname: deploy\ndescription: d\n---\nSteps.')
+  a.sync.workspaces.save('api project', [
+    { title: 'api', private: false, panes: [{ cwd: '/srv/api' }, { cwd: '/srv/api/tests' }] },
+    { title: 'private 2', private: true, panes: [{ cwd: '/home/grace/diary' }] },
+  ])
 
   const enabled = await a.sync.enable()
   assert.match(enabled.recoveryKey, /^ORBIT-/)
@@ -204,7 +208,7 @@ test('sync: end-to-end encrypted history, settings, conversations and skills bet
   const rows = server.store.db.prepare('SELECT kind, blob FROM sync_items').all()
   assert.ok(rows.length >= 4)
   const raw = JSON.stringify(rows)
-  for (const plain of ['make deploy', '/srv', 'light', 'Steps.', 'secret output', 'zebra question']) assert.ok(!raw.includes(plain), `server saw ${plain}`)
+  for (const plain of ['make deploy', '/srv', 'light', 'Steps.', 'secret output', 'zebra question', 'api project']) assert.ok(!raw.includes(plain), `server saw ${plain}`)
 
   // the second device needs the key: a wrong one is refused, a pairing code works
   const needs = await b.sync.enable()
@@ -226,11 +230,17 @@ test('sync: end-to-end encrypted history, settings, conversations and skills bet
   assert.equal(JSON.parse(fs.readFileSync(path.join(b.dir, 'ai-conversations.json'), 'utf8'))[0].id, 'c1')
   assert.match(fs.readFileSync(path.join(b.dir, 'skills', 'deploy', 'SKILL.md'), 'utf8'), /Steps\./)
 
-  // a deletion on B reaches A
+  const [workspace] = b.sync.workspaces.list()
+  assert.equal(workspace.name, 'api project')
+  assert.deepEqual(workspace.tabs, [{ title: 'api', panes: [{ cwd: '/srv/api' }, { cwd: '/srv/api/tests' }] }], 'private tabs are never saved')
+
+  // deletions on B reach A
   b.history.delete(got[0].id)
+  b.sync.workspaces.delete(workspace.id)
   await b.sync.now()
   await a.sync.now()
   assert.equal(a.history.search({}).length, 0)
+  assert.equal(a.sync.workspaces.list().length, 0)
 
   // the recovery key restores on a third device
   const c = device('sync-c', 'Grace')

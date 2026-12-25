@@ -76,12 +76,14 @@ The app uses `http://127.0.0.1:8787` by default (**Settings → General → Orbi
 5. Press Ctrl+Shift+P for a private terminal: nothing run there is recorded.
 6. Press Ctrl+Shift+D to split; run `sleep 60` in one pane and watch **Processes** on the right.
 7. Close the window, start it again: the same tabs and output come back.
-8. Make the window narrower than 820 px, then 560 px, to see what hides ([RFC 0004](../rfcs/0004-design-themes-and-layout.md)).
-9. **AI**: in **Settings → AI** choose a provider (for a local model, Ollama and a model from `ollama list`). Open the
-   assistant (the robot in the rail), run `false`, then **Why did it fail?**; try **Suggest next** and the **Agent** tab.
-10. **Account and sync**, with `npm run server:dev` running: open **Account** (the person in the rail), **Sign in with
+8. **Workspaces** (Ctrl+Shift+O): open two tabs in different folders, split one, type a name and **Save open tabs**.
+   Close them, then **Open** the workspace: each terminal starts again in its folder.
+9. Make the window narrower than 820 px, then 560 px, to see what hides ([RFC 0004](../rfcs/0004-design-themes-and-layout.md)).
+10. **AI**: in **Settings → AI** choose a provider (for a local model, Ollama and a model from `ollama list`). Open the
+    assistant (the robot in the rail), run `false`, then **Why did it fail?**; try **Suggest next** and the **Agent** tab.
+11. **Account and sync**, with `npm run server:dev` running: open **Account** (the person in the rail), **Sign in with
     Development sign-in**, type a name in the browser. Turn on **Sync this device** and keep the recovery key.
-11. **Live sessions**: in **Account**, turn on **Share running sessions**. Open `http://127.0.0.1:8787/web/` in a
+12. **Live sessions**: in **Account**, turn on **Share running sessions**. Open `http://127.0.0.1:8787/web/` in a
     browser, sign in with the same name, pick this machine, **Allow** the browser in the Account panel after comparing
     fingerprints, and type in your terminal from the browser.
 
