@@ -3,7 +3,7 @@
 - **Status**: Accepted; built (25 December 2026)
 - **Module**: Command history (record, search, reuse)
 - **Needs**: RFC 0002 (a real shell), RFC 0010 (secret filtering)
-- **Updated**: 25 December 2026
+- **Updated**: 25 December 2026 (Zsh tested)
 
 ## 1. Summary
 
@@ -61,11 +61,13 @@ own files through `ZDOTDIR`), once the person turns it on: the first window show
 
 ## 3. Implementation
 
-- *Built (25 December 2026):* shell integration for Bash (tested) and Zsh (written, not yet tested: no Zsh on the
-  development machine); the consent banner; recording in the host with folder, exit code, duration, tab, device, host
+- *Built (25 December 2026):* shell integration for Bash and Zsh; the consent banner; recording in the host with folder, exit code, duration, tab, device, host
   and git branch; secret masking or dropping; optional tail of failed commands; private tabs; **Search history** with
   filters, delete and **Clear history**; command marks; Ctrl+R setting. Checked by `tests/unit.test.cjs` (marks parser,
-  secret filters, store) and `tests/host.test.cjs` (real Bash: recording, leading space, masking, private tab).
+  secret filters, store), `tests/host.test.cjs` (real Bash: recording, leading space, masking, private tab) and
+  `tests/zsh.test.cjs` (real Zsh 5.9: the person's own files still load, recording, exit codes, leading space, folders
+  with spaces, escaping; skipped where no Zsh is installed). The output kept for a command stops at its end mark, so
+  the next prompt (and Zsh's end-of-line `%`) is not part of it.
   *Not yet:* Fish; importing existing shell history; a retention limit.
 
 **Where the code lives**
@@ -86,6 +88,7 @@ own files through `ZDOTDIR`), once the person turns it on: the first window show
 | Ask before turning shell integration on (25 December 2026) | It changes what runs in the person's shell, so it starts off and the first window asks. |
 | Output not kept by default (25 December 2026) | Size and secrets. |
 | Ctrl+R opens Orbit's search, with a setting to give it back (25 December 2026) | Follows the specification; people who rely on the shell's reverse search can switch it off. |
+| Zsh tested with an unpacked Debian package (25 December 2026) | The development machine has no Zsh installed; the test takes `ORBIT_TEST_ZSH` so an unpacked copy can be used, and runs by itself wherever Zsh is installed. |
 | Recording happens in the host (25 December 2026) | The host sees every command, even with the window closed. |
 | Sync off by default, end-to-end encrypted (25 December 2026) | History is among the most sensitive data on a machine (RFC 0009). |
 

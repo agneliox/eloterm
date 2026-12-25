@@ -134,7 +134,11 @@ class Session extends EventEmitter {
         if (!this.current) break
         const finished = this.current
         this.current = null
-        const outputTail = stripAnsi(finished.output).slice(-OUTPUT_TAIL_LIMIT)
+        // The next prompt often arrives in the same chunk as the end mark: keep only what came before it. Zsh also
+        // prints its end-of-line mark (a % or #, spaces, then a carriage return) just before the end mark (RFC 0006).
+        const end = finished.output.lastIndexOf('\x1b]133;D')
+        const raw = end === -1 ? finished.output : finished.output.slice(0, end)
+        const outputTail = stripAnsi(raw).replace(/[%#] *\r \r\r?$/, '').slice(-OUTPUT_TAIL_LIMIT)
         const entry = {
           id: crypto.randomUUID(),
           command: finished.recorded ? finished.command : null,

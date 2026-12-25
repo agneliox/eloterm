@@ -105,7 +105,7 @@ test('runs a command visibly and returns its result', { timeout: 15000 }, async 
   const session = await newSession()
   const result = await client.request({ t: 'run', id: session.id, command: 'printf "run-ok\\n"; exit_code_test() { return 3; }; exit_code_test' })
   assert.equal(result.exitCode, 3)
-  assert.ok(result.outputTail.includes('run-ok'))
+  assert.equal(result.outputTail.trim(), 'run-ok', 'the output only, without the next prompt')
 })
 
 test('reports processes, memory and the foreground process', { timeout: 15000 }, async () => {

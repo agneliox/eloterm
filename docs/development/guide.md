@@ -110,7 +110,13 @@ npm test
 `tests/host.test.cjs`, `tests/remote.test.cjs` and `tests/agents.test.cjs` with Electron's Node (node-pty is built for
 Electron). The host tests start real Bash sessions in a temporary home folder. `tests/service.unit.test.cjs` runs an
 Orbit server in the test process (sign-in, devices, sync between simulated devices); `tests/remote.test.cjs` attaches a
-second device through its relay; `tests/agents.test.cjs` drives Orbit's MCP server with a real MCP client. The AI tests use local fakes of the Anthropic and OpenAI APIs and need no key; to add a round
+second device through its relay; `tests/agents.test.cjs` drives Orbit's MCP server with a real MCP client;
+`tests/zsh.test.cjs` checks the Zsh integration and is skipped when Zsh is not installed. Without installing Zsh, an
+unpacked Debian package works (`apt-get download zsh`, then `dpkg -x zsh_*.deb <folder>`):
+
+```bash
+ORBIT_TEST_ZSH=<folder>/usr/bin/zsh ORBIT_TEST_ZSH_MODULES=<folder>/usr/lib/x86_64-linux-gnu/zsh/5.9 FPATH=<folder>/usr/share/zsh/functions/Misc ELECTRON_RUN_AS_NODE=1 npx electron tests/zsh.test.cjs
+``` The AI tests use local fakes of the Anthropic and OpenAI APIs and need no key; to add a round
 trip with a real local model, run Ollama and name a model that supports tools:
 
 ```bash
