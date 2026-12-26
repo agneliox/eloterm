@@ -40,7 +40,7 @@ December 2026. See [development/guide.md](development/guide.md#4-checks).
 - The 0.1.0 Linux packages only run where glibc is 2.42 or newer (Ubuntu 26.04): elsewhere the window opens with no
   shell. Fixed in 0.1.1 (26 December 2026), whose native modules need glibc 2.34 ([RFC 0002](rfcs/0002-architecture-and-technology.md)).
 - Installed builds 0.1.0 and 0.1.1 record no history: bash cannot read the shell-integration script inside the app's
-  archive ("Not a directory" when a terminal opens). Fixed for the next release ([RFC 0006](rfcs/0006-command-history.md)).
+  archive ("Not a directory" when a terminal opens). Fixed in 0.1.2 (26 December 2026) ([RFC 0006](rfcs/0006-command-history.md)).
 - A real update from one published release to the next: 0.1.0 was published on 26 December 2026 (unsigned), so the
   first update can be tried with 0.1.1. macOS updates also need the app signed.
 - The macOS and Windows builds: written and unit-tested on Linux, not yet built or run on those systems.
