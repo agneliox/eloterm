@@ -30,6 +30,8 @@ Each phase ships complete pieces. Struck-through items are built; the rest is op
    - **Eloterm for VS Code** ([RFC 0012](rfcs/0012-eloterm-for-vs-code.md)): history and `@eloterm` in VS Code's terminal, then
      sign-in, sync and attaching to live sessions; needs the shared packages. Starts after the desktop app (decided
      25 December 2026).
+   - **Eloterm command line** ([RFC 0013](rfcs/0013-command-line.md)): `eloterm share`, `attach`, `ls` and `login` in
+     any terminal, approval in text; with the desktop app first, then a Node.js package for servers. Proposed 26 December 2026.
 5. **Eloterm service**: ~~account service and sign-in with GitHub, Google and Microsoft
    ([RFC 0005](rfcs/0005-accounts-and-sign-in.md)), then Apple, company sign-in, passkeys and the `eloterm://` link; end-to-end encrypted sync ([RFC 0009](rfcs/0009-sync-and-sessions-across-devices.md)
    part A); live sessions through the Eloterm host and relay, and a web client (RFC 0009 part B); settings merged field by
