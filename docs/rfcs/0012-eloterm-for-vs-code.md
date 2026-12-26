@@ -2,7 +2,8 @@
 
 - **Status**: Accepted; built (26 December 2026): history, sync, `@eloterm` (with VS Code's models or the person's
   Eloterm AI settings), the history and skills tools, MCP servers, sign-in (with VS Code's GitHub or Microsoft account,
-  or a code) and live sessions; runs in VS Code 1.144; not yet published
+  or a code) and live sessions; runs in VS Code 1.144; published on Open VSX as `agneliox.eloterm` 0.1.0 (26 December 2026);
+  not yet on the Visual Studio Marketplace
 - **Module**: Eloterm for VS Code (an extension that brings Eloterm's services into VS Code's terminal)
 - **Needs**: RFC 0005, 0006, 0008, 0009 (the features it carries); RFC 0010 (rules)
 - **Updated**: 26 December 2026
@@ -123,9 +124,10 @@ Built on 26 December 2026, in `apps/vscode/`:
 *Not yet:*
 
 - Running it in the editors built from VS Code (VSCodium, Cursor, Windsurf, Theia); macOS and Windows.
-- Publishing on the Visual Studio Marketplace and Open VSX: waits for the owner's publisher accounts and tokens
-  (decided 26 December 2026). The package is ready: `npm run vscode:package` makes `eloterm-0.1.0.vsix` with the MIT
-  licence, and it installs in VS Code.
+- Publishing on the Visual Studio Marketplace: waits for the owner's `agneliox` publisher and an Azure DevOps token.
+  Azure DevOps's sign-up does not list Mozambique, so the owner is finding another way (26 December 2026). Until then
+  VS Code users install the `.vsix` from `npm run vscode:package` by hand. Open VSX is done: `agneliox.eloterm` 0.1.0
+  was published on 26 December 2026 (https://open-vsx.org/extension/agneliox/eloterm).
 - Sign-in with VS Code's GitHub and Microsoft accounts against the real GitHub and Microsoft (tested against fakes).
 - Starting a session from VS Code (`eloterm new` or the app starts one).
 
@@ -164,6 +166,7 @@ tests/vscode.unit.test.cjs        the tests
 
 | MIT licence for the extension (26 December 2026) | Chosen by the owner; `apps/vscode/LICENSE`. The rest of the repository has no licence yet. |
 | Publish on both the Visual Studio Marketplace and Open VSX, once the owner's accounts exist (26 December 2026) | Reaches VS Code and the editors built from it. The owner sets up the publisher accounts and tokens; until then the `.vsix` can be installed by hand. |
+| Open VSX first (26 December 2026) | Published `agneliox.eloterm` 0.1.0 on Open VSX while the Visual Studio Marketplace waits for an Azure DevOps account; Open VSX needs none. |
 
 ## 5. Open questions
 

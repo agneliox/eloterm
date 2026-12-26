@@ -29,8 +29,8 @@ Each phase ships complete pieces. Struck-through items are built; the rest is op
      terminal and AI extensions, from Open VSX~~ built 26 December 2026; checking Open VSX signatures, link providers,
      icon themes.
    - **Eloterm for VS Code** ([RFC 0012](rfcs/0012-eloterm-for-vs-code.md)): ~~history, sync and `@eloterm` in VS Code's
-     terminal, sign-in with VS Code's accounts and attaching to live sessions~~ built 26 December 2026; publishing on
-     the Visual Studio Marketplace and Open VSX.
+     terminal, sign-in with VS Code's accounts and attaching to live sessions~~ built 26 December 2026; ~~publishing on
+     Open VSX~~ published 26 December 2026; publishing on the Visual Studio Marketplace.
    - **Eloterm command line** ([RFC 0013](rfcs/0013-command-line.md)): ~~`eloterm share`, `attach`, `ls` and `login` in
      any terminal, approval in text, with the desktop app~~ built 26 December 2026; then a Node.js package for servers
      and Windows.

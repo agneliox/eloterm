@@ -52,16 +52,21 @@ npm run vscode:package
 Tests: `tests/vscode.unit.test.cjs`, run by `npm test`; `npm run test:vscode` runs the extension in the VS Code
 installed on this computer, as a separate instance with temporary folders.
 
-## Install by hand
+## Install
 
-Until it is published, install the package with **Extensions → … → Install from VSIX…** and pick
+In VSCodium, Cursor, Windsurf, Theia and other editors that use Open VSX, search for **Eloterm** in Extensions, or
+open https://open-vsx.org/extension/agneliox/eloterm.
+
+In VS Code, until it is on the Visual Studio Marketplace, install the package with **Extensions → … → Install from VSIX…** and pick
 `apps/vscode/eloterm-0.1.0.vsix` (made by `npm run vscode:package`), or:
 
 ```bash
 code --install-extension apps/vscode/eloterm-0.1.0.vsix
 ```
 
-## Publishing (not done yet)
+## Publishing
+
+Open VSX: published (0.1.0, 26 December 2026). Visual Studio Marketplace: not yet.
 
 Both need a publisher account named `agneliox` and its token: a personal access token from Azure DevOps for the
 Visual Studio Marketplace, and an access token from open-vsx.org for Open VSX. Run them from `apps/vscode/` after

@@ -35,7 +35,7 @@ for unsigned builds: [docs/install.md](docs/install.md).
 | Version control | Git status and Changes panel; GitHub and GitLab pull requests | `electron/features/git.cjs`, `src/components/ChangesPanel.tsx` | [0007](docs/rfcs/0007-version-control.md) |
 | AI | Providers and local models, assistant, agents, MCP client and server, skills | `electron/ai/`, `electron/features/ai.cjs`, `electron/mcp-server.cjs`, `src/components/AssistantPanel.tsx` | [0008](docs/rfcs/0008-ai-assistant-agents-and-mcp.md) |
 | VS Code extensions | Themes, terminal and AI extensions from Open VSX, run in their own process | `electron/extensions/`, `src/components/ExtensionsPanel.tsx` | [0011](docs/rfcs/0011-vs-code-extensions.md) |
-| Eloterm for VS Code | History, `@eloterm` in chat, sign-in and live sessions inside VS Code's terminal (an extension, not yet published) | `apps/vscode/` | [0012](docs/rfcs/0012-eloterm-for-vs-code.md) |
+| Eloterm for VS Code | History, `@eloterm` in chat, sign-in and live sessions inside VS Code's terminal (an extension, on Open VSX) | `apps/vscode/` | [0012](docs/rfcs/0012-eloterm-for-vs-code.md) |
 | Command line | `eloterm share`, `attach`, `ls`, `new`, `login`, `devices`, `pair`: the host's sessions in any terminal | `cli/` | [0013](docs/rfcs/0013-command-line.md) |
 | Eloterm service | End-to-end encrypted sync, live sessions through the relay, web client | `server/`, `electron/features/sync.cjs`, `electron/host/remote.cjs`, `src/web/` | [0009](docs/rfcs/0009-sync-and-sessions-across-devices.md) |
 | Security and privacy | Keychain, secret filters, data leaving the device, AI permissions | `electron/lib/keychain.cjs`, `electron/lib/secrets.cjs` | [0010](docs/rfcs/0010-security-and-privacy.md) |
@@ -93,7 +93,7 @@ CLAUDE.md              # working rules for Claude and developers
 
 RFCs 0001 to 0013 are built and tested: the real terminal, workspace, themes, command history, version control, AI,
 accounts, end-to-end encrypted sync and live sessions with a web client, VS Code extensions inside Eloterm, the Eloterm
-extension for VS Code (not yet published) and the `eloterm` command line. Details: [`docs/status.md`](docs/status.md); next:
+extension for VS Code (on Open VSX; the Visual Studio Marketplace is next) and the `eloterm` command line. Details: [`docs/status.md`](docs/status.md); next:
 [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Development

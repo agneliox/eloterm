@@ -33,7 +33,7 @@ built) · **Future** (waits for something outside our control).
 | --- | --- | --- | --- |
 | [0005](0005-accounts-and-sign-in.md) | Accounts and Sign-in (GitHub, Google, Microsoft, GitLab, Apple, company OpenID Connect, passkeys) | RFC 0010 | Accepted; built 25 Dec 2026 (no real provider tried yet) |
 | [0009](0009-sync-and-sessions-across-devices.md) | Sync and Sessions Across Devices | RFC 0005, 0006, 0010 | Accepted; built 25 Dec 2026 |
-| [0012](0012-eloterm-for-vs-code.md) | Eloterm for VS Code (history, AI, sign-in, sync and live sessions in VS Code's terminal) | RFC 0005, 0006, 0008, 0009 | Accepted; built 26 Dec 2026 (history, sync, `@eloterm`, sign-in with VS Code's accounts, live sessions; checked in VS Code 1.144; not yet published) |
+| [0012](0012-eloterm-for-vs-code.md) | Eloterm for VS Code (history, AI, sign-in, sync and live sessions in VS Code's terminal) | RFC 0005, 0006, 0008, 0009 | Accepted; built 26 Dec 2026 (history, sync, `@eloterm`, sign-in with VS Code's accounts, live sessions; checked in VS Code 1.144; on Open VSX, not yet on the Visual Studio Marketplace) |
 
 ## Open questions across RFCs
 

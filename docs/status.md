@@ -60,7 +60,7 @@ December 2026. See [development/guide.md](development/guide.md#4-checks).
 ## Gaps
 
 - An outside security review of sync encryption and the relay before the service opens (RFC 0010).
-- Eloterm for VS Code (RFC 0012): not yet published (waits for the owner's publisher accounts; the MIT-licensed `.vsix`
-  is built and installs); sign-in with VS Code's
+- Eloterm for VS Code (RFC 0012): published on Open VSX (0.1.0, 26 December 2026), not yet on the Visual Studio
+  Marketplace (waits for the owner's publisher account; the `.vsix` installs by hand); sign-in with VS Code's
   GitHub and Microsoft accounts tested against fakes only. Extensions: Open VSX signatures are not checked yet, only the published SHA-256 (RFC 0011).
 - The command line without the desktop app (a Node.js package) and on Windows (RFC 0013).
