@@ -72,6 +72,7 @@ contextBridge.exposeInMainWorld('orbit', {
     ask: invoke('ai:ask'),
     cancel: invoke('ai:cancel'),
     testProvider: invoke('ai:test-provider'),
+    detectLocal: invoke('ai:detect-local'),
     startAgent: invoke('ai:agent-start'),
     approve: invoke('ai:agent-approve'),
     stopAgent: invoke('ai:agent-stop'),

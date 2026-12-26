@@ -2,7 +2,7 @@
 
 - **Status**: Accepted; real terminal built (25 December 2026)
 - **Module**: Cross-cutting: stack, desktop shell, terminal backend
-- **Updated**: 25 December 2026
+- **Updated**: 26 December 2026 (the .deb depends on libsecret-tools)
 
 ## 1. Summary
 
@@ -48,7 +48,8 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
 - **Window**: 1180 × 760 by default, 720 × 480 minimum, hidden-inset title bar, background `#171b1d` (the dark canvas,
   so no white flash on start).
 - **Packaging**: `electron-builder`, app ID `com.orbit.terminal`, output in `release/`. Linux: AppImage and deb
-  (`npm run electron:build:linux`), or an unpacked folder for quick checks (`npm run electron:build`). macOS: dmg
+  (`npm run electron:build:linux`; the deb depends on `libsecret-tools`, which provides `secret-tool` for the keychain,
+  besides Electron's usual libraries; an AppImage cannot declare it, so a missing `secret-tool` says what to install), or an unpacked folder for quick checks (`npm run electron:build`). macOS: dmg
   (`npm run electron:build:mac`, built on a Mac). Windows: an NSIS installer for the current user
   (`npm run electron:build:win`, built on Windows). Each package registers the `orbit://` link (RFC 0005) and carries the app icon
   (`build/icon.svg`, the rail's brand mark; `build/icon.png` is rendered from it at 1024 px). A build is
@@ -102,12 +103,12 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
 | Built-in `node:sqlite` for local data (25 December 2026) | One native module (node-pty) instead of two. |
 | The window chooses session ids (25 December 2026) | The host announces new sessions before it replies; a known id stops the window opening a second tab for the same session. |
 | Mocked responses removed (25 December 2026) | Replaced by real shells; in a plain browser the page says the terminal needs the desktop app. |
-
 | An Orbit service on servers (25 December 2026) | Account service, end-to-end encrypted sync store and session relay (RFCs 0005, 0009). The first parts of the product not on the person's machine. |
 | Server stack: one Node.js process with `node:http`, `ws` and `node:sqlite` (25 December 2026) | Same language and database as the app, two dependencies, easy to self-host; answers the open question. Split into services only if load asks for it. |
 | Builds for macOS and Windows from the same code (25 December 2026) | System differences stay in a few small modules (folders, host socket or pipe, keychain, process stats, default shell), each with tests that run on Linux. Windows uses a named pipe because it has no Unix sockets with file permissions. |
 | Windows process list in the background (25 December 2026) | Starting PowerShell takes a moment, so the host keeps the latest list and refreshes it between samples instead of waiting. The foreground is the shell's newest program, since Windows has no process groups. |
 | Keep the interface runnable in a browser (25 December 2026) | The web client shares the theme, terminal colours and styles; system access stays behind the preload bridge or the relay. |
+| The .deb depends on libsecret-tools (26 December 2026) | The keychain on Linux runs `secret-tool` (RFC 0010); without it, keys and sign-in cannot be saved. electron-builder's own list replaced by the same list plus `libsecret-tools`. Checked with `dpkg-deb -f … Depends`. |
 
 *Proposed (25 December 2026):*
 

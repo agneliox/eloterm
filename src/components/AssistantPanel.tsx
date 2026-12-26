@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Bot, CornerDownLeft, Eye, Plus, Sparkles, Square, Wrench } from 'lucide-react'
 import { orbit } from '../bus'
 import { AgentHistory } from './AgentHistory'
+import { LocalModels } from './LocalModels'
 import type { AgentStep, AiContextLevel, AiEvent, CommandEntry, Settings, Tab } from '../types'
 
 type Props = {
@@ -201,7 +202,10 @@ export function AssistantPanel({ settings, tab, sessionId, cwd, lastFailure, see
       <aside className="side-panel assistant-panel">
         {header}
         <div className="panel-section">
-          <p>Choose an AI provider to use the assistant: your own key for Anthropic, OpenAI or Google, or a local model with Ollama.</p>
+          <LocalModels settings={settings} />
+        </div>
+        <div className="panel-section">
+          <p className="setting-note">Or use your own key for Anthropic, OpenAI or Google, or Orbit AI through your account.</p>
           <button className="text-button" onClick={onOpenSettings}>Open AI settings</button>
         </div>
       </aside>

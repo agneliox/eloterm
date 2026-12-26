@@ -295,6 +295,21 @@ function createConversation({ provider, key, model, baseUrl, system, tools }) {
 }
 
 // Checks that the provider answers with this key, and lists its models when it can.
+// Is Ollama running at its address (localhost unless the person changed it)? Asked only to offer local models when no
+// provider is chosen (RFC 0008); nothing is sent but the request for the model list, and a quiet second ends it.
+async function detectOllama(baseUrl, { timeoutMs = 1500 } = {}) {
+  const base = String(baseUrl || 'http://localhost:11434/v1').replace(/\/$/, '')
+  try {
+    const response = await fetch(`${base}/models`, { signal: AbortSignal.timeout(timeoutMs) })
+    if (!response.ok) return { running: false, baseUrl: base, models: [] }
+    const body = await response.json()
+    const models = (body.data || []).map((m) => String(m.id)).filter(Boolean).sort()
+    return { running: true, baseUrl: base, models }
+  } catch {
+    return { running: false, baseUrl: base, models: [] }
+  }
+}
+
 async function testProvider({ provider, key, baseUrl }) {
   try {
     if (provider === 'anthropic') {
@@ -343,4 +358,4 @@ function friendlyError(error) {
   return error?.message || String(error)
 }
 
-module.exports = { PROVIDERS, createConversation, testProvider, validateInput, friendlyError, sseJson }
+module.exports = { PROVIDERS, createConversation, detectOllama, testProvider, validateInput, friendlyError, sseJson }

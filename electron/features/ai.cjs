@@ -7,7 +7,7 @@ const crypto = require('node:crypto')
 const paths = require('../lib/paths.cjs')
 const { maskSecrets } = require('../lib/secrets.cjs')
 const { stripAnsi } = require('../lib/osc.cjs')
-const { createConversation, testProvider, friendlyError, PROVIDERS } = require('../ai/providers.cjs')
+const { createConversation, detectOllama, testProvider, friendlyError, PROVIDERS } = require('../ai/providers.cjs')
 const { MODES, wrapData, agentSystem, extractCommands } = require('../ai/prompts.cjs')
 const { McpManager } = require('../ai/mcp.cjs')
 const skills = require('../ai/skills.cjs')
@@ -193,6 +193,9 @@ function register({ ipcMain, settings, host, keychain, send, getHistory }) {
     const key = await keyFor(keychain, provider)
     return testProvider({ provider, key, baseUrl: provider === 'orbit' ? orbitServer(settings) : ai.baseUrls[provider] || '' })
   })
+
+  // local models on this computer, offered when no provider is chosen yet (RFC 0008)
+  ipcMain.handle('ai:detect-local', () => detectOllama(settings.get().ai.baseUrls.ollama))
 
   ipcMain.handle('ai:agent-start', async (_event, input = {}) => {
     const goal = String(input.goal || '').trim()

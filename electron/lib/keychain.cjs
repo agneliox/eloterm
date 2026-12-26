@@ -106,7 +106,9 @@ async function setSecret(name, value) {
   try {
     await keychain().set(name, value)
   } catch (error) {
-    const missing = error.code === 'ENOENT' ? `${{ darwin: 'security', win32: 'PowerShell' }[process.platform] || 'secret-tool'} is not installed` : error.message
+    // the .deb depends on libsecret-tools; an AppImage cannot, so say what to install (RFC 0002)
+    const linuxHint = 'secret-tool is not installed; install libsecret-tools (Debian, Ubuntu) or libsecret (Fedora, Arch)'
+    const missing = error.code === 'ENOENT' ? ({ darwin: 'security is not installed', win32: 'PowerShell is not installed' }[process.platform] || linuxHint) : error.message
     throw new Error(`Could not save to the system keychain (${missing}).`)
   }
 }

@@ -11,7 +11,7 @@ const http = require('node:http')
 const { tempDirs } = require('./helpers.cjs')
 
 tempDirs('ai')
-const { createConversation, testProvider } = require('../electron/ai/providers.cjs')
+const { createConversation, detectOllama, testProvider } = require('../electron/ai/providers.cjs')
 const { classify, splitCommands } = require('../electron/ai/policy.cjs')
 const { Agent, BUILT_IN_TOOLS } = require('../electron/ai/agent.cjs')
 const { wrapData, extractCommands } = require('../electron/ai/prompts.cjs')
@@ -135,6 +135,38 @@ test('OpenAI-compatible: streamed text and tool calls assembled from fragments',
   } finally {
     server.close()
   }
+})
+
+test('local models: Ollama is found with its models, and its absence or silence is reported quickly', async () => {
+  const { server, url } = await serve((req, res) => {
+    assert.equal(req.url, '/v1/models')
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ object: 'list', data: [{ id: 'qwen3.5:9b' }, { id: 'qwen3.5:2b' }] }))
+  })
+  assert.deepEqual(await detectOllama(`${url}/v1/`), { running: true, baseUrl: `${url}/v1`, models: ['qwen3.5:2b', 'qwen3.5:9b'] })
+  server.close()
+  // nothing listening there any more
+  assert.equal((await detectOllama(`${url}/v1`)).running, false)
+  // something else answers with an error
+  const other = await serve((_req, res) => { res.writeHead(404); res.end() })
+  assert.deepEqual(await detectOllama(`${other.url}/v1`), { running: false, baseUrl: `${other.url}/v1`, models: [] })
+  other.server.close()
+  // a server that never answers is given up on, so the panel never hangs
+  const silent = await serve(() => {})
+  const started = Date.now()
+  assert.equal((await detectOllama(`${silent.url}/v1`, { timeoutMs: 200 })).running, false)
+  assert.ok(Date.now() - started < 1500, 'gave up quickly')
+  silent.server.closeAllConnections()
+  silent.server.close()
+})
+
+test('local models: the first choice is the smallest of about 7B or more', () => {
+  const { pickModel } = require('../src/models.ts')
+  assert.equal(pickModel(['qwen3.5:27b', 'qwen3.5:2b', 'qwen3.5:9b']), 'qwen3.5:9b')
+  assert.equal(pickModel(['qwen3.5:2b', 'gemma3:12b', 'qwen3:8b']), 'qwen3:8b')
+  assert.equal(pickModel(['llama3.2:3b', 'phi4-mini:3.8b']), 'phi4-mini:3.8b', 'all small: the largest')
+  assert.equal(pickModel(['mistral', 'llama3']), 'mistral', 'no sizes: the first')
+  assert.equal(pickModel([]), '')
 })
 
 test('approval rules: safe commands run, risky ones always ask in every mode', () => {

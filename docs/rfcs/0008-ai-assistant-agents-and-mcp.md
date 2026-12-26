@@ -3,7 +3,7 @@
 - **Status**: Accepted; built (25 December 2026)
 - **Module**: AI (models and providers, assistant, agents, MCP, skills)
 - **Needs**: RFC 0002 (a real shell), RFC 0010 (what AI may see and do); RFC 0005 for hosted AI
-- **Updated**: 25 December 2026 (sandbox, Orbit AI, model per task, past agents)
+- **Updated**: 26 December 2026 (local models found on first use)
 
 ## 1. Summary
 
@@ -21,6 +21,10 @@ what AI wants to run before it runs.
 - Two ways to pay: **your own key** (kept in the system keychain, RFC 0010; works without an Orbit account) or
   **Orbit AI** through the account (RFC 0005), if offered.
 - The model can be chosen per task (a fast one for completions, a stronger one for agents) and per tab.
+- **Local models first**: while no provider is chosen, the assistant looks for Ollama at its address (localhost unless
+  changed) and, if it runs, offers its models in one step (**Use local models**), so nothing leaves the computer. If
+  Ollama runs without models it shows the `ollama pull` command; if it is not there, **Get Ollama**. Ollama is never
+  bundled or required: Orbit works without AI, and the person's own install is used when there is one.
 
 **What the assistant does**
 
@@ -76,6 +80,12 @@ folder. Commands the assistant suggests are only ever placed on the line, never 
   refusal fallbacks on the models that accept them); OpenAI and any OpenAI-compatible server, Ollama included, through
   the chat completions API; Google Gemini. Keys from the keychain; **Test** in Settings lists the provider's models.
   Default Claude model `claude-opus-5-5`; the model is set per provider.
+- *Built (26 December 2026):* local models on first use: `detectOllama` in `electron/ai/providers.cjs` asks Ollama's
+  model list (1.5 seconds at most) through `ai:detect-local`; the offer is `src/components/LocalModels.tsx`, and the
+  first choice comes from `pickModel` in `src/models.ts` (the smallest model of about 7B or more, quick and usually able
+  to call tools; otherwise the largest, or the first). Checked by `tests/ai.unit.test.cjs` (found with its models, nothing
+  listening, an error, a server that never answers; the first choice) and in the real window with a real Ollama
+  (`qwen3.5` 2B, 9B and 27B: 9B is offered).
 - **Assistant panel** (the robot in the rail): Ask (a saved conversation), Command (words to a command), Why did it
   fail? (the last failed command and its output), Suggest next (chips), Explain (from the mark menu and selections).
   Replies stream; commands in replies become chips that put the command on the line. Per tab: what it shares and
@@ -150,6 +160,7 @@ limit stands in). Conversations sync through RFC 0009.
 | A private tab shares at most its folder (25 December 2026) | Matches the promise that private tabs keep nothing (RFC 0010); selected text and explicit failures are still the person's choice. |
 | An agent runs in its own tab and host session (25 December 2026) | The person watches every command run and can type there; the agent never uses their working terminal. |
 | "Always" is scoped to one agent for commands, kept for MCP tools (25 December 2026) | A new agent starts cautious again; MCP tools are allowed one by one in Settings. |
+| Offer local models before any other provider, never bundle Ollama (26 December 2026) | A local model keeps everything on the computer, which suits a terminal best, and many people already run Ollama. Bundling it would add gigabytes and a second service for people who do not want AI; detecting the person's own install costs one local request, made only while no provider is chosen. |
 
 ## 5. Open questions
 

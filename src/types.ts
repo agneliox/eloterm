@@ -288,6 +288,7 @@ export type OrbitBridge = {
     ask: (input: Record<string, unknown>) => Promise<{ requestId: string }>
     cancel: (requestId: string) => Promise<boolean>
     testProvider: (provider: ProviderId) => Promise<{ ok: boolean; message: string; models?: string[] }>
+    detectLocal: () => Promise<{ running: boolean; baseUrl: string; models: string[] }>
     startAgent: (input: Record<string, unknown>) => Promise<{ agentId: string; sessionId: string }>
     approve: (agentId: string, approvalId: string, decision: 'run' | 'skip' | 'always') => Promise<boolean>
     stopAgent: (agentId: string) => Promise<boolean>
