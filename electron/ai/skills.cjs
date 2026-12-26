@@ -1,5 +1,5 @@
 // Skills in the open Agent Skills format (RFC 0008): a folder with a SKILL.md whose front matter gives a name and a
-// description. Personal skills live in ~/.config/orbit-terminal/skills, project skills in <folder>/.orbit/skills.
+// description. Personal skills live in ~/.config/eloterm/skills, project skills in <folder>/.eloterm/skills.
 // The assistant sees only names and descriptions until it loads a skill with the load_skill tool.
 const fs = require('node:fs')
 const path = require('node:path')
@@ -22,7 +22,7 @@ function projectDirs(cwd) {
   if (!cwd) return dirs
   let dir = path.resolve(cwd)
   for (let i = 0; i < 20; i++) {
-    dirs.push(path.join(dir, '.orbit', 'skills'))
+    dirs.push(path.join(dir, '.eloterm', 'skills'))
     const parent = path.dirname(dir)
     if (parent === dir || dir === require('node:os').homedir()) break
     dir = parent

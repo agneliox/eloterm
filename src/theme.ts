@@ -74,9 +74,9 @@ function fromPalette({ bg, fg, cursor, selection, ansi }: Palette): ITheme {
 }
 
 // Solarized by Ethan Schoonover, Gruvbox by Pavel Pertsev and Tomorrow by Chris Kempson are published under the MIT
-// licence; the high-contrast pair is Orbit's own.
+// licence; the high-contrast pair is Eloterm's own.
 export const SCHEMES: { id: string; name: string; dark: ITheme; light: ITheme }[] = [
-  { id: 'orbit', name: 'Orbit', dark: darkTerminal, light: lightTerminal },
+  { id: 'orbit', name: 'Eloterm', dark: darkTerminal, light: lightTerminal },
   {
     id: 'solarized',
     name: 'Solarized',

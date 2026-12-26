@@ -1,5 +1,5 @@
-// Where Orbit Terminal keeps its files: XDG folders on Linux, Application Support on macOS, AppData on Windows
-// (RFC 0002). Tests point these at temporary folders through ORBIT_CONFIG_DIR, ORBIT_DATA_DIR and ORBIT_RUNTIME_DIR.
+// Where Eloterm keeps its files: XDG folders on Linux, Application Support on macOS, AppData on Windows
+// (RFC 0002). Tests point these at temporary folders through ELOTERM_CONFIG_DIR, ELOTERM_DATA_DIR and ELOTERM_RUNTIME_DIR.
 const os = require('node:os')
 const path = require('node:path')
 const fs = require('node:fs')
@@ -8,24 +8,37 @@ const home = os.homedir()
 
 // The folder each system expects for an app's own files, when no XDG folder or override says otherwise.
 function systemDir(kind, platform = process.platform, env = process.env) {
-  if (platform === 'darwin') return path.join(home, 'Library', 'Application Support', 'Orbit Terminal')
-  if (platform === 'win32') return path.join(kind === 'config' ? env.APPDATA || path.join(home, 'AppData', 'Roaming') : env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'), 'Orbit Terminal')
+  if (platform === 'darwin') return path.join(home, 'Library', 'Application Support', 'Eloterm')
+  if (platform === 'win32') return path.join(kind === 'config' ? env.APPDATA || path.join(home, 'AppData', 'Roaming') : env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'), 'Eloterm')
   return kind === 'config'
-    ? path.join(env.XDG_CONFIG_HOME || path.join(home, '.config'), 'orbit-terminal')
-    : path.join(env.XDG_DATA_HOME || path.join(home, '.local', 'share'), 'orbit-terminal')
+    ? path.join(env.XDG_CONFIG_HOME || path.join(home, '.config'), 'eloterm')
+    : path.join(env.XDG_DATA_HOME || path.join(home, '.local', 'share'), 'eloterm')
+}
+
+// The folders of the app's old name, Orbit Terminal (RFC 0001), moved to the new ones on first start.
+function oldDirs(platform = process.platform, env = process.env) {
+  const rename = (dir) => (platform === 'darwin' || platform === 'win32' ? dir.replace(/Eloterm$/, 'Orbit Terminal') : dir.replace(/eloterm$/, 'orbit-terminal'))
+  const pairs = []
+  if (!env.ELOTERM_CONFIG_DIR) pairs.push([rename(systemDir('config', platform, env)), systemDir('config', platform, env)])
+  if (!env.ELOTERM_DATA_DIR && !(platform === 'darwin')) pairs.push([rename(systemDir('data', platform, env)), systemDir('data', platform, env)])
+  return pairs
+}
+
+function adoptOldFolders() {
+  return require('./legacy.cjs').adoptOldFolders(oldDirs())
 }
 
 function configDir() {
-  return process.env.ORBIT_CONFIG_DIR || systemDir('config')
+  return process.env.ELOTERM_CONFIG_DIR || systemDir('config')
 }
 
 function dataDir() {
-  return process.env.ORBIT_DATA_DIR || systemDir('data')
+  return process.env.ELOTERM_DATA_DIR || systemDir('data')
 }
 
 function runtimeDir() {
-  if (process.env.ORBIT_RUNTIME_DIR) return process.env.ORBIT_RUNTIME_DIR
-  if (process.env.XDG_RUNTIME_DIR) return path.join(process.env.XDG_RUNTIME_DIR, 'orbit-terminal')
+  if (process.env.ELOTERM_RUNTIME_DIR) return process.env.ELOTERM_RUNTIME_DIR
+  if (process.env.XDG_RUNTIME_DIR) return path.join(process.env.XDG_RUNTIME_DIR, 'eloterm')
   return path.join(dataDir(), 'run')
 }
 
@@ -39,13 +52,15 @@ function ensure(dir) {
 function socketPath(platform = process.platform) {
   if (platform === 'win32') {
     const id = require('node:crypto').createHash('sha256').update(runtimeDir()).digest('hex').slice(0, 16)
-    return `\\\\.\\pipe\\orbit-terminal-${id}`
+    return `\\\\.\\pipe\\eloterm-${id}`
   }
   return path.join(ensure(runtimeDir()), 'host.sock')
 }
 
 module.exports = {
   systemDir,
+  oldDirs,
+  adoptOldFolders,
   socketPath,
   configDir,
   dataDir,

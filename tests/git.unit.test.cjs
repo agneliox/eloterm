@@ -9,7 +9,7 @@ const http = require('node:http')
 const { execFileSync } = require('node:child_process')
 const gitFeature = require('../electron/features/git.cjs')
 
-const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-git-'))
+const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'eloterm-git-'))
 const run = (...args) => execFileSync('git', ['-C', repo, ...args], { env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' } }).toString()
 
 test.before(() => {
@@ -86,7 +86,7 @@ test('pull request, reviews and checks come from GitHub; creating one posts the 
     })
   })
   await new Promise((r) => server.listen(0, r))
-  process.env.ORBIT_GITHUB_API = `http://127.0.0.1:${server.address().port}`
+  process.env.ELOTERM_GITHUB_API = `http://127.0.0.1:${server.address().port}`
   const settings = { git: { codeHost: { github: { clientId: '' }, gitlab: { clientId: '', baseUrl: '' } } } }
   const getToken = async () => 'tok'
   assert.deepEqual(await gitFeature.pullRequest(repo, settings, getToken), { host: 'github', connected: true })
@@ -97,7 +97,7 @@ test('pull request, reviews and checks come from GitHub; creating one posts the 
   assert.deepEqual(pr.checks, { total: 2, passed: 1, failed: 0, pending: 1 })
   server.close()
   // without a token: canConnect tells the panel whether an OAuth app is set up (RFC 0007)
-  delete process.env.ORBIT_GITHUB_CLIENT_ID
+  delete process.env.ELOTERM_GITHUB_CLIENT_ID
   assert.deepEqual(await gitFeature.pullRequest(repo, settings, async () => null), { host: 'github', connected: false, canConnect: false })
   const withApp = { git: { codeHost: { ...settings.git.codeHost, github: { clientId: 'Iv1.test' } } } }
   assert.deepEqual(await gitFeature.pullRequest(repo, withApp, async () => null), { host: 'github', connected: false, canConnect: true })
@@ -121,7 +121,7 @@ test('device sign-in polls until the person approves, then returns the token', a
     })
   })
   await new Promise((r) => server.listen(0, r))
-  process.env.ORBIT_GITHUB_OAUTH = `http://127.0.0.1:${server.address().port}`
+  process.env.ELOTERM_GITHUB_OAUTH = `http://127.0.0.1:${server.address().port}`
   const codes = []
   const token = await gitFeature.deviceSignIn('github', { git: { codeHost: { github: { clientId: 'client-1' } } } }, (info) => codes.push(info), { sleep: async () => {} })
   assert.equal(token, 'gho_token')
@@ -131,7 +131,7 @@ test('device sign-in polls until the person approves, then returns the token', a
 })
 
 test('merge conflicts: the operation, the blocks, keeping a side, and the commands to finish', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-conflict-'))
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'eloterm-conflict-'))
   const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' }
   const g = (...args) => execFileSync('git', ['-C', dir, ...args], { env, stdio: ['ignore', 'pipe', 'ignore'] }).toString()
   g('init', '-q', '-b', 'main')

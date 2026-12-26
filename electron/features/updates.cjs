@@ -2,7 +2,7 @@
 // electron-updater, only after the person agrees (asked once, like shell integration) or when they choose Help → Check
 // for Updates. The AppImage, the macOS app and the Windows installer download the update and install it on restart;
 // a .deb (or any other install) is updated by the system's package manager, so it only says a new version exists.
-const RELEASES = 'https://github.com/agneliox/eterminal/releases'
+const RELEASES = 'https://github.com/agneliox/eloterm/releases'
 const FIRST_CHECK_MS = 30 * 1000
 const EVERY_MS = 6 * 60 * 60 * 1000
 
@@ -42,7 +42,7 @@ class UpdateManager {
       this.set({ phase: 'ready', next: info.version })
       if (this.told !== info.version) {
         this.told = info.version
-        this.notify(`Orbit Terminal ${info.version} is ready`, 'Restart Orbit Terminal to finish updating.')
+        this.notify(`Eloterm ${info.version} is ready`, 'Restart Eloterm to finish updating.')
       }
     })
     updater.on('error', (error) => this.set({ phase: 'error', message: friendly(error) }))

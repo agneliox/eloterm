@@ -17,7 +17,7 @@ const integrationDir = path.join(__dirname, '..', 'shell-integration')
 
 // The person's own shell (RFC 0001); on Windows, PowerShell.
 function defaultShell(platform = process.platform) {
-  if (platform === 'win32') return process.env.ORBIT_WINDOWS_SHELL || 'powershell.exe'
+  if (platform === 'win32') return process.env.ELOTERM_WINDOWS_SHELL || 'powershell.exe'
   return process.env.SHELL || os.userInfo().shell || '/bin/bash'
 }
 
@@ -28,26 +28,26 @@ function shellLaunch(shell, { integration, privateSession }) {
     ...process.env,
     TERM: 'xterm-256color',
     COLORTERM: 'truecolor',
-    TERM_PROGRAM: 'OrbitTerminal',
+    TERM_PROGRAM: 'Eloterm',
   }
   delete env.ELECTRON_RUN_AS_NODE
   if (privateSession) {
-    // A private tab records nothing: not in Orbit's history, not in the shell's own history file.
+    // A private tab records nothing: not in Eloterm's history, not in the shell's own history file.
     env.HISTFILE = '/dev/null'
-    env.ORBIT_PRIVATE = '1'
+    env.ELOTERM_PRIVATE = '1'
   }
   let args = []
   let integrated = false
   if (integration && name === 'bash') {
-    args = ['--rcfile', path.join(integrationDir, 'orbit.bash'), '-i']
+    args = ['--rcfile', path.join(integrationDir, 'eloterm.bash'), '-i']
     integrated = true
   } else if (integration && name === 'zsh') {
-    env.ORBIT_USER_ZDOTDIR = process.env.ZDOTDIR || os.homedir()
+    env.ELOTERM_USER_ZDOTDIR = process.env.ZDOTDIR || os.homedir()
     env.ZDOTDIR = path.join(integrationDir, 'zsh')
     args = ['-i']
     integrated = true
   } else if (integration && name === 'fish') {
-    const script = path.join(integrationDir, 'orbit.fish').replace(/'/g, "\\'")
+    const script = path.join(integrationDir, 'eloterm.fish').replace(/'/g, "\\'")
     args = ['--init-command', `source '${script}'`]
     integrated = true
   }
@@ -88,7 +88,7 @@ class Session extends EventEmitter {
     this.sandboxed = Boolean(options.sandbox)
 
     const launch = shellLaunch(this.shell, {
-      // the remote shell of an SSH session, and a shell started with its own arguments, are not Orbit's to set up
+      // the remote shell of an SSH session, and a shell started with its own arguments, are not Eloterm's to set up
       integration: options.integration !== false && !ssh && !profile?.args?.length,
       privateSession: this.privateSession,
     })
@@ -261,7 +261,7 @@ function onPath(program) {
 }
 
 // Agents in a sandbox (RFC 0008, RFC 0010): the agent's shell runs under bubblewrap. The whole system is read-only;
-// only the agent's folder and a private /tmp can be written; there is no network; folders that hold keys and Orbit's
+// only the agent's folder and a private /tmp can be written; there is no network; folders that hold keys and Eloterm's
 // own data are hidden, and so are the host's socket and the session's runtime sockets (ssh-agent, D-Bus, keyring),
 // so the agent cannot reach outside through them.
 function sandboxLaunch(shell, args, env, folder) {
@@ -279,7 +279,7 @@ function sandboxLaunch(shell, args, env, folder) {
   // the folder first, then the hiding mounts, so a folder that contains ~/.ssh (the home folder) still hides it
   const mounts = ['--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '--tmpfs', '/tmp', '--bind', folder, folder]
   for (const p of hide) mounts.push(...(isDirectory(p) ? ['--tmpfs', p] : ['--ro-bind', '/dev/null', p]))
-  const clean = { ...env, HISTFILE: '/dev/null', ORBIT_SANDBOX: '1' }
+  const clean = { ...env, HISTFILE: '/dev/null', ELOTERM_SANDBOX: '1' }
   for (const name of ['SSH_AUTH_SOCK', 'DBUS_SESSION_BUS_ADDRESS', 'GNOME_KEYRING_CONTROL', 'GPG_AGENT_INFO']) delete clean[name]
   return { file: bwrap, args: [...mounts, '--unshare-net', '--unshare-ipc', '--die-with-parent', '--chdir', folder, '--', shell, ...args], env: clean }
 }

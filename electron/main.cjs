@@ -1,6 +1,7 @@
-// Electron main process (RFC 0002): the window, the connection to the Orbit host, settings, and the
+// Electron main process (RFC 0002): the window, the connection to the Eloterm host, settings, and the
 // feature modules (history, git, AI, accounts, sync). The page reaches all of this only through the
 // narrow bridge in preload.cjs; every channel here checks what it is given.
+require('./lib/legacy.cjs') // ORBIT_* settings from before the rename (RFC 0001)
 const { app, BrowserWindow, ipcMain, Menu, nativeTheme, shell, Notification } = require('electron')
 const path = require('node:path')
 const { HostClient } = require('./lib/host-client.cjs')
@@ -15,6 +16,7 @@ const HOST_REQUESTS = new Set(['list', 'create', 'attach', 'detach', 'input', 't
 const SECRET_NAMES = /^(ai\.(anthropic|openai|google|ollama)|mcp\.[A-Za-z0-9_.-]+|github\.token|gitlab\.token)$/
 
 let mainWindow = null
+paths.adoptOldFolders() // folders made under the old name, Orbit Terminal (RFC 0001)
 const settings = new Settings()
 const host = new HostClient()
 let history = null
@@ -39,7 +41,7 @@ function hostConfigFromSettings(values) {
 }
 
 // The host says which app version started it: after an update it may still be the old one (RFC 0002).
-process.env.ORBIT_APP_VERSION = app.getVersion()
+process.env.ELOTERM_APP_VERSION = app.getVersion()
 let hostVersion = null
 
 async function connectHost() {
@@ -163,7 +165,7 @@ function registerCore() {
   ipcMain.handle('history:import-sources', () => shellHistory.sources().map((s) => ({ ...s, imported: history.getMeta(`imported:${s.path}`) })))
   ipcMain.handle('history:import', (_event, file) => {
     const source = shellHistory.sources().find((s) => s.path === file)
-    if (!source) throw new Error('That history file is not one Orbit knows.')
+    if (!source) throw new Error('That history file is not one Eloterm knows.')
     const fs = require('node:fs')
     const found = shellHistory.parse(source.shell, fs.readFileSync(source.path, 'utf8'), fs.statSync(source.path).mtimeMs)
     const { secretAction } = settings.get().history
@@ -283,7 +285,7 @@ function buildMenu() {
       submenu: [
         { label: 'Check for Updates…', click: run('check-updates') },
         { type: 'separator' },
-        { label: 'Documentation', click: () => shell.openExternal('https://github.com/agneliox/eterminal/tree/main/docs') },
+        { label: 'Documentation', click: () => shell.openExternal('https://github.com/agneliox/eloterm/tree/main/docs') },
       ],
     },
   ]
@@ -296,7 +298,7 @@ function createWindow() {
     height: 760,
     minWidth: 720,
     minHeight: 480,
-    title: 'Orbit Terminal',
+    title: 'Eloterm',
     backgroundColor: '#171b1d',
     // no menu bar in the window: the menu opens from the button at the top of the rail, as in code editors (RFC 0004)
     autoHideMenuBar: false,
@@ -323,42 +325,42 @@ function createWindow() {
   if (devUrl) mainWindow.loadURL(devUrl)
   else mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'))
 
-  if (process.env.ORBIT_SMOKE_SCREENSHOT) {
+  if (process.env.ELOTERM_SMOKE_SCREENSHOT) {
     mainWindow.webContents.on('console-message', (event) => {
       if (event.level === 'error' || event.level === 'warning') console.log(`[page ${event.level}] ${event.message}`)
     })
     // Used by the smoke check (docs/development/guide.md): capture the window, then quit.
     mainWindow.webContents.once('did-finish-load', () => {
-      if (process.env.ORBIT_SMOKE_INPUT) {
+      if (process.env.ELOTERM_SMOKE_INPUT) {
         setTimeout(async () => {
           const [first] = await host.request({ t: 'list' })
-          if (first) await host.request({ t: 'input', id: first.id, data: process.env.ORBIT_SMOKE_INPUT.replace(/\\r/g, '\r') })
+          if (first) await host.request({ t: 'input', id: first.id, data: process.env.ELOTERM_SMOKE_INPUT.replace(/\\r/g, '\r') })
         }, 1500)
       }
       // one menu action, or several separated by commas (split-right,split-down), a moment apart
-      if (process.env.ORBIT_SMOKE_MENU) process.env.ORBIT_SMOKE_MENU.split(',').forEach((action, i) => setTimeout(() => send('menu:action', action.trim()), 2500 + i * 700))
+      if (process.env.ELOTERM_SMOKE_MENU) process.env.ELOTERM_SMOKE_MENU.split(',').forEach((action, i) => setTimeout(() => send('menu:action', action.trim()), 2500 + i * 700))
       setTimeout(async () => {
         const image = await mainWindow.webContents.capturePage()
-        require('node:fs').writeFileSync(process.env.ORBIT_SMOKE_SCREENSHOT, image.toPNG())
+        require('node:fs').writeFileSync(process.env.ELOTERM_SMOKE_SCREENSHOT, image.toPNG())
         app.quit()
-      }, Number(process.env.ORBIT_SMOKE_DELAY || 4000))
+      }, Number(process.env.ELOTERM_SMOKE_DELAY || 4000))
     })
   }
 }
 
-// orbit:// links (RFC 0005): an installed build registers the scheme and keeps one window, so a link opened by the
+// eloterm:// links (RFC 0005): an installed build registers the scheme and keeps one window, so a link opened by the
 // browser (the end of a sign-in) reaches the running app. Development builds use the loopback address instead, and
 // skip the single-window lock so test and scratch windows can run beside a dev window.
 function openLink(link) {
-  if (typeof link === 'string' && link.startsWith('orbit://')) features.account?.handleLink(link)
+  if (typeof link === 'string' && link.startsWith('eloterm://')) features.account?.handleLink(link)
 }
-if (app.isPackaged || process.env.ORBIT_PROTOCOL === '1') {
+if (app.isPackaged || process.env.ELOTERM_PROTOCOL === '1') {
   if (!app.requestSingleInstanceLock()) {
     app.quit()
   } else {
-    app.setAsDefaultProtocolClient('orbit')
+    app.setAsDefaultProtocolClient('eloterm')
     app.on('second-instance', (_event, argv) => {
-      openLink(argv.find((a) => a.startsWith('orbit://')))
+      openLink(argv.find((a) => a.startsWith('eloterm://')))
       if (mainWindow) {
         if (mainWindow.isMinimized()) mainWindow.restore()
         mainWindow.focus()

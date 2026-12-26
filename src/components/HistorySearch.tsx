@@ -2,7 +2,7 @@
 // command on the line without running it.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Trash2, X } from 'lucide-react'
-import { orbit, formatDate, formatDuration, shortPath } from '../bus'
+import { eloterm, formatDate, formatDuration, shortPath } from '../bus'
 import type { CommandEntry } from '../types'
 
 type Props = {
@@ -35,7 +35,7 @@ export function HistorySearch({ sessionId, cwd, home, onPick, onClose }: Props) 
   }), [text, scope, sessionId, cwd, failedOnly])
 
   useEffect(() => {
-    const bridge = orbit()
+    const bridge = eloterm()
     if (!bridge) return
     let alive = true
     const since = RANGES[range] ? Date.now() - RANGES[range] : undefined
@@ -97,7 +97,7 @@ export function HistorySearch({ sessionId, cwd, home, onPick, onClose }: Props) 
           {confirmClear ? (
             <>
               <span className="warning-text">Delete all history{''} on this device?</span>
-              <button className="text-button danger" onClick={() => orbit()?.history.clear().then(() => { setConfirmClear(false); setVersion((v) => v + 1) })}>Clear history</button>
+              <button className="text-button danger" onClick={() => eloterm()?.history.clear().then(() => { setConfirmClear(false); setVersion((v) => v + 1) })}>Clear history</button>
               <button className="text-button" onClick={() => setConfirmClear(false)}>Cancel</button>
             </>
           ) : (
@@ -116,7 +116,7 @@ export function HistorySearch({ sessionId, cwd, home, onPick, onClose }: Props) 
               <span className={`process-dot ${entry.exitCode === 0 ? 'running' : 'failed'}`} />
               <code>{entry.command}</code>
               <span className="history-meta">{shortPath(entry.cwd, home)}{entry.branch ? ` · ${entry.branch}` : ''} · {formatDate(entry.startedAt)} · {formatDuration(entry.durationMs)}</span>
-              <button className="pane-action" aria-label="Delete entry" title="Delete" onClick={() => orbit()?.history.delete(entry.id).then(() => setVersion((v) => v + 1))}><Trash2 size={13} /></button>
+              <button className="pane-action" aria-label="Delete entry" title="Delete" onClick={() => eloterm()?.history.delete(entry.id).then(() => setVersion((v) => v + 1))}><Trash2 size={13} /></button>
             </div>
           ))}
         </div>

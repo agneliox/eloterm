@@ -1,4 +1,4 @@
-// The Orbit service and its clients (RFC 0005, RFC 0009, RFC 0010): sign-in through the browser flow (PKCE, loopback)
+// The Eloterm service and its clients (RFC 0005, RFC 0009, RFC 0010): sign-in through the browser flow (PKCE, loopback)
 // and the device code, linked providers, devices, sign-out and deletion against a real server in this process with the
 // development provider; GitHub sign-in against a local fake of GitHub; and end-to-end encrypted sync between two
 // simulated devices (the server only ever holds ciphertext). Each device has its own folders and keychain.
@@ -10,8 +10,8 @@ const http = require('node:http')
 const { tempDirs } = require('./helpers.cjs')
 
 const root = tempDirs('service')
-process.env.ORBIT_DEV_PROVIDER = '1'
-const { OrbitServer } = require('../server/index.cjs')
+process.env.ELOTERM_DEV_PROVIDER = '1'
+const { ElotermServer } = require('../server/index.cjs')
 const { AccountClient } = require('../electron/features/account.cjs')
 const { SyncEngine } = require('../electron/features/sync.cjs')
 const { Settings } = require('../electron/lib/settings.cjs')
@@ -21,7 +21,7 @@ let server
 let url
 
 test.before(async () => {
-  server = new OrbitServer({ dbFile: path.join(root, 'server.sqlite') })
+  server = new ElotermServer({ dbFile: path.join(root, 'server.sqlite') })
   const port = await server.listen(0)
   url = `http://127.0.0.1:${port}`
 })
@@ -165,7 +165,7 @@ test('GitHub sign-in and linking through the service, against a fake GitHub', as
   })
   await new Promise((r) => fake.listen(0, '127.0.0.1', r))
   const base = `http://127.0.0.1:${fake.address().port}`
-  Object.assign(process.env, { ORBIT_GITHUB_CLIENT_ID: 'id', ORBIT_GITHUB_CLIENT_SECRET: 'secret', ORBIT_GITHUB_OAUTH: base, ORBIT_GITHUB_API: base })
+  Object.assign(process.env, { ELOTERM_GITHUB_CLIENT_ID: 'id', ELOTERM_GITHUB_CLIENT_SECRET: 'secret', ELOTERM_GITHUB_OAUTH: base, ELOTERM_GITHUB_API: base })
   try {
     const d = device('gh', 'Octo')
     const follow = async (start) => {
@@ -197,7 +197,7 @@ test('GitHub sign-in and linking through the service, against a fake GitHub', as
     assert.equal(fresh.account.name, 'Octo Cat')
     assert.equal(fresh.account.email, 'octo@example.com')
   } finally {
-    for (const k of ['ORBIT_GITHUB_CLIENT_ID', 'ORBIT_GITHUB_CLIENT_SECRET', 'ORBIT_GITHUB_OAUTH', 'ORBIT_GITHUB_API']) delete process.env[k]
+    for (const k of ['ELOTERM_GITHUB_CLIENT_ID', 'ELOTERM_GITHUB_CLIENT_SECRET', 'ELOTERM_GITHUB_OAUTH', 'ELOTERM_GITHUB_API']) delete process.env[k]
     fake.close()
   }
 })
@@ -220,7 +220,7 @@ test('sync: end-to-end encrypted history, settings, conversations and skills bet
   ])
 
   const enabled = await a.sync.enable()
-  assert.match(enabled.recoveryKey, /^ORBIT-/)
+  assert.match(enabled.recoveryKey, /^ELOTERM-/)
   assert.equal(enabled.status.error, null)
 
   // the server holds only ciphertext

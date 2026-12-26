@@ -4,10 +4,10 @@ const os = require('node:os')
 const path = require('node:path')
 
 function tempDirs(label) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), `orbit-${label}-`))
-  process.env.ORBIT_CONFIG_DIR = path.join(root, 'config')
-  process.env.ORBIT_DATA_DIR = path.join(root, 'data')
-  process.env.ORBIT_RUNTIME_DIR = path.join(root, 'run')
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), `eloterm-${label}-`))
+  process.env.ELOTERM_CONFIG_DIR = path.join(root, 'config')
+  process.env.ELOTERM_DATA_DIR = path.join(root, 'data')
+  process.env.ELOTERM_RUNTIME_DIR = path.join(root, 'run')
   return root
 }
 

@@ -1,13 +1,13 @@
-// Sign-in providers the Orbit account service brokers (RFC 0005). The service holds each provider's client ID and
+// Sign-in providers the Eloterm account service brokers (RFC 0005). The service holds each provider's client ID and
 // secret (from the environment) and only learns who the person is: a stable subject, a name and an email. Tokens to use
 // a provider's own API (for example GitHub pull requests, RFC 0007) are asked for separately by the app.
 //
-// Environment: ORBIT_<PROVIDER>_CLIENT_ID and ORBIT_<PROVIDER>_CLIENT_SECRET for GITHUB, GOOGLE, MICROSOFT and GITLAB;
-// ORBIT_MICROSOFT_TENANT (default "common"); ORBIT_GITLAB_URL (default https://gitlab.com); ORBIT_GITHUB_OAUTH and
-// ORBIT_GITHUB_API to point GitHub at a test server. Company sign-in (any OpenID Connect provider: Okta, Entra ID,
-// Keycloak, Authentik…): ORBIT_OIDC_ISSUER, ORBIT_OIDC_CLIENT_ID, ORBIT_OIDC_CLIENT_SECRET and ORBIT_OIDC_NAME. Apple:
-// ORBIT_APPLE_CLIENT_ID (a Services ID), ORBIT_APPLE_TEAM_ID, ORBIT_APPLE_KEY_ID and ORBIT_APPLE_PRIVATE_KEY (the .p8
-// key); ORBIT_APPLE_AUTH points it at a test server. ORBIT_DEV_PROVIDER=1 adds "dev", a sign-in by name for development
+// Environment: ELOTERM_<PROVIDER>_CLIENT_ID and ELOTERM_<PROVIDER>_CLIENT_SECRET for GITHUB, GOOGLE, MICROSOFT and GITLAB;
+// ELOTERM_MICROSOFT_TENANT (default "common"); ELOTERM_GITLAB_URL (default https://gitlab.com); ELOTERM_GITHUB_OAUTH and
+// ELOTERM_GITHUB_API to point GitHub at a test server. Company sign-in (any OpenID Connect provider: Okta, Entra ID,
+// Keycloak, Authentik…): ELOTERM_OIDC_ISSUER, ELOTERM_OIDC_CLIENT_ID, ELOTERM_OIDC_CLIENT_SECRET and ELOTERM_OIDC_NAME. Apple:
+// ELOTERM_APPLE_CLIENT_ID (a Services ID), ELOTERM_APPLE_TEAM_ID, ELOTERM_APPLE_KEY_ID and ELOTERM_APPLE_PRIVATE_KEY (the .p8
+// key); ELOTERM_APPLE_AUTH points it at a test server. ELOTERM_DEV_PROVIDER=1 adds "dev", a sign-in by name for development
 // and tests only.
 const crypto = require('node:crypto')
 
@@ -16,7 +16,7 @@ function env(name) {
 }
 
 async function getJson(url, token, extra = {}) {
-  const response = await fetch(url, { headers: { authorization: `Bearer ${token}`, accept: 'application/json', 'user-agent': 'orbit-terminal', ...extra } })
+  const response = await fetch(url, { headers: { authorization: `Bearer ${token}`, accept: 'application/json', 'user-agent': 'eloterm', ...extra } })
   if (!response.ok) throw new Error(`The provider answered ${response.status} for the profile.`)
   return response.json()
 }
@@ -36,22 +36,22 @@ function idTokenClaims(idToken, { issuer, audience }) {
 
 // Apple's client secret is a short-lived JWT signed with the team's key (ES256).
 function appleClientSecret() {
-  const header = { alg: 'ES256', kid: env('ORBIT_APPLE_KEY_ID') }
+  const header = { alg: 'ES256', kid: env('ELOTERM_APPLE_KEY_ID') }
   const now = Math.floor(Date.now() / 1000)
-  const claims = { iss: env('ORBIT_APPLE_TEAM_ID'), iat: now, exp: now + 300, aud: 'https://appleid.apple.com', sub: env('ORBIT_APPLE_CLIENT_ID') }
+  const claims = { iss: env('ELOTERM_APPLE_TEAM_ID'), iat: now, exp: now + 300, aud: 'https://appleid.apple.com', sub: env('ELOTERM_APPLE_CLIENT_ID') }
   const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url')
   const signingInput = `${encode(header)}.${encode(claims)}`
-  const key = crypto.createPrivateKey(env('ORBIT_APPLE_PRIVATE_KEY').replace(/\\n/g, '\n'))
+  const key = crypto.createPrivateKey(env('ELOTERM_APPLE_PRIVATE_KEY').replace(/\\n/g, '\n'))
   const signature = crypto.sign('sha256', Buffer.from(signingInput), { key, dsaEncoding: 'ieee-p1363' })
   return `${signingInput}.${signature.toString('base64url')}`
 }
 
-const appleBase = () => env('ORBIT_APPLE_AUTH') || 'https://appleid.apple.com'
+const appleBase = () => env('ELOTERM_APPLE_AUTH') || 'https://appleid.apple.com'
 
 // Company sign-in reads the provider's endpoints from its discovery document once.
 let discovery = null
 async function oidcEndpoints() {
-  const issuer = env('ORBIT_OIDC_ISSUER').replace(/\/$/, '')
+  const issuer = env('ELOTERM_OIDC_ISSUER').replace(/\/$/, '')
   if (discovery?.issuer === issuer) return discovery.config
   const response = await fetch(`${issuer}/.well-known/openid-configuration`, { headers: { accept: 'application/json' } })
   if (!response.ok) throw new Error(`The company sign-in provider answered ${response.status} for its configuration.`)
@@ -64,12 +64,12 @@ async function oidcEndpoints() {
 const DEFINITIONS = {
   github: {
     name: 'GitHub',
-    authorize: () => `${env('ORBIT_GITHUB_OAUTH') || 'https://github.com'}/login/oauth/authorize`,
-    token: () => `${env('ORBIT_GITHUB_OAUTH') || 'https://github.com'}/login/oauth/access_token`,
+    authorize: () => `${env('ELOTERM_GITHUB_OAUTH') || 'https://github.com'}/login/oauth/authorize`,
+    token: () => `${env('ELOTERM_GITHUB_OAUTH') || 'https://github.com'}/login/oauth/access_token`,
     scope: 'read:user user:email',
     pkce: false,
     async profile(token) {
-      const api = env('ORBIT_GITHUB_API') || 'https://api.github.com'
+      const api = env('ELOTERM_GITHUB_API') || 'https://api.github.com'
       const user = await getJson(`${api}/user`, token)
       let email = user.email
       if (!email) {
@@ -92,8 +92,8 @@ const DEFINITIONS = {
   },
   microsoft: {
     name: 'Microsoft',
-    authorize: () => `https://login.microsoftonline.com/${env('ORBIT_MICROSOFT_TENANT') || 'common'}/oauth2/v2.0/authorize`,
-    token: () => `https://login.microsoftonline.com/${env('ORBIT_MICROSOFT_TENANT') || 'common'}/oauth2/v2.0/token`,
+    authorize: () => `https://login.microsoftonline.com/${env('ELOTERM_MICROSOFT_TENANT') || 'common'}/oauth2/v2.0/authorize`,
+    token: () => `https://login.microsoftonline.com/${env('ELOTERM_MICROSOFT_TENANT') || 'common'}/oauth2/v2.0/token`,
     scope: 'openid email profile User.Read',
     pkce: true,
     async profile(token) {
@@ -103,26 +103,26 @@ const DEFINITIONS = {
   },
   gitlab: {
     name: 'GitLab',
-    authorize: () => `${env('ORBIT_GITLAB_URL') || 'https://gitlab.com'}/oauth/authorize`,
-    token: () => `${env('ORBIT_GITLAB_URL') || 'https://gitlab.com'}/oauth/token`,
+    authorize: () => `${env('ELOTERM_GITLAB_URL') || 'https://gitlab.com'}/oauth/authorize`,
+    token: () => `${env('ELOTERM_GITLAB_URL') || 'https://gitlab.com'}/oauth/token`,
     scope: 'read_user',
     pkce: true,
     async profile(token) {
-      const user = await getJson(`${env('ORBIT_GITLAB_URL') || 'https://gitlab.com'}/api/v4/user`, token)
+      const user = await getJson(`${env('ELOTERM_GITLAB_URL') || 'https://gitlab.com'}/api/v4/user`, token)
       return { subject: String(user.id), name: user.name || user.username, email: user.email ?? null }
     },
   },
   oidc: {
-    name: env('ORBIT_OIDC_NAME') || 'Company sign-in',
+    name: env('ELOTERM_OIDC_NAME') || 'Company sign-in',
     authorize: async () => (await oidcEndpoints()).authorization_endpoint,
     token: async () => (await oidcEndpoints()).token_endpoint,
     scope: 'openid email profile',
     pkce: true,
-    configured: () => Boolean(env('ORBIT_OIDC_ISSUER') && env('ORBIT_OIDC_CLIENT_ID') && env('ORBIT_OIDC_CLIENT_SECRET')),
+    configured: () => Boolean(env('ELOTERM_OIDC_ISSUER') && env('ELOTERM_OIDC_CLIENT_ID') && env('ELOTERM_OIDC_CLIENT_SECRET')),
     async profile(token, result) {
-      const issuer = env('ORBIT_OIDC_ISSUER').replace(/\/$/, '')
+      const issuer = env('ELOTERM_OIDC_ISSUER').replace(/\/$/, '')
       const config = await oidcEndpoints()
-      const claims = result.id_token ? idTokenClaims(result.id_token, { issuer: config.issuer, audience: env('ORBIT_OIDC_CLIENT_ID') }) : {}
+      const claims = result.id_token ? idTokenClaims(result.id_token, { issuer: config.issuer, audience: env('ELOTERM_OIDC_CLIENT_ID') }) : {}
       const user = config.userinfo_endpoint ? await getJson(config.userinfo_endpoint, token) : claims
       if (claims.sub && user.sub !== claims.sub) throw new Error('The company sign-in provider gave two different people.')
       // the issuer is part of the subject, so moving to another provider never mixes up accounts
@@ -137,9 +137,9 @@ const DEFINITIONS = {
     pkce: false,
     formPost: true, // Apple returns to the callback with a form POST when name or email is asked for
     clientSecret: appleClientSecret,
-    configured: () => Boolean(env('ORBIT_APPLE_CLIENT_ID') && env('ORBIT_APPLE_TEAM_ID') && env('ORBIT_APPLE_KEY_ID') && env('ORBIT_APPLE_PRIVATE_KEY')),
+    configured: () => Boolean(env('ELOTERM_APPLE_CLIENT_ID') && env('ELOTERM_APPLE_TEAM_ID') && env('ELOTERM_APPLE_KEY_ID') && env('ELOTERM_APPLE_PRIVATE_KEY')),
     async profile(_token, result, extra) {
-      const claims = idTokenClaims(result.id_token, { issuer: 'https://appleid.apple.com', audience: env('ORBIT_APPLE_CLIENT_ID') })
+      const claims = idTokenClaims(result.id_token, { issuer: 'https://appleid.apple.com', audience: env('ELOTERM_APPLE_CLIENT_ID') })
       // Apple sends the name only the first time, in the form, never in the token
       let name = null
       try {
@@ -156,9 +156,9 @@ const DEFINITIONS = {
 
 function configured() {
   const list = Object.entries(DEFINITIONS)
-    .filter(([id, d]) => (d.configured ? d.configured() : env(`ORBIT_${id.toUpperCase()}_CLIENT_ID`) && env(`ORBIT_${id.toUpperCase()}_CLIENT_SECRET`)))
-    .map(([id, d]) => ({ id, name: id === 'oidc' ? env('ORBIT_OIDC_NAME') || d.name : d.name }))
-  if (env('ORBIT_DEV_PROVIDER') === '1') list.push({ id: 'dev', name: 'Development sign-in' })
+    .filter(([id, d]) => (d.configured ? d.configured() : env(`ELOTERM_${id.toUpperCase()}_CLIENT_ID`) && env(`ELOTERM_${id.toUpperCase()}_CLIENT_SECRET`)))
+    .map(([id, d]) => ({ id, name: id === 'oidc' ? env('ELOTERM_OIDC_NAME') || d.name : d.name }))
+  if (env('ELOTERM_DEV_PROVIDER') === '1') list.push({ id: 'dev', name: 'Development sign-in' })
   return list
 }
 
@@ -170,7 +170,7 @@ function isConfigured(id) {
 async function authorizeUrl(id, { state, redirectUri, challenge }) {
   const d = DEFINITIONS[id]
   const params = new URLSearchParams({
-    client_id: env(`ORBIT_${id.toUpperCase()}_CLIENT_ID`),
+    client_id: env(`ELOTERM_${id.toUpperCase()}_CLIENT_ID`),
     redirect_uri: redirectUri,
     response_type: 'code',
     scope: d.scope,
@@ -190,8 +190,8 @@ async function authorizeUrl(id, { state, redirectUri, challenge }) {
 async function finish(id, { code, redirectUri, verifier, extra }) {
   const d = DEFINITIONS[id]
   const body = new URLSearchParams({
-    client_id: env(`ORBIT_${id.toUpperCase()}_CLIENT_ID`),
-    client_secret: d.clientSecret ? d.clientSecret() : env(`ORBIT_${id.toUpperCase()}_CLIENT_SECRET`),
+    client_id: env(`ELOTERM_${id.toUpperCase()}_CLIENT_ID`),
+    client_secret: d.clientSecret ? d.clientSecret() : env(`ELOTERM_${id.toUpperCase()}_CLIENT_SECRET`),
     code,
     redirect_uri: redirectUri,
     grant_type: 'authorization_code',

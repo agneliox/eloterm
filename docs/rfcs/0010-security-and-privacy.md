@@ -26,10 +26,10 @@ other RFCs point to; the window's own rules are in [RFC 0002](0002-architecture-
 | --- | --- | --- |
 | Account identity | Signing in | Account service (RFC 0005) |
 | Settings, history, workspaces, AI conversations | Sync is on | Sync store, end-to-end encrypted (RFC 0009) |
-| Terminal context (commands, output, git state) | The person asks AI, within the tab's context setting | The chosen AI provider; nothing if a local model (RFC 0008). With Orbit AI, through the Orbit server, which passes it on without storing it; this path is not end-to-end encrypted, and Settings says so |
+| Terminal context (commands, output, git state) | The person asks AI, within the tab's context setting | The chosen AI provider; nothing if a local model (RFC 0008). With Eloterm AI, through the Eloterm server, which passes it on without storing it; this path is not end-to-end encrypted, and Settings says so |
 | Session traffic | Attaching from another device | Relay, end-to-end encrypted (RFC 0009) |
 | Update checks (the installed version, as any download from GitHub does) | Automatic checks are on (asked once in installed builds), or the person chooses Help → Check for Updates | GitHub Releases of the project (RFC 0002) |
-| Usage statistics and crash reports | Only if the person opts in | Orbit, without commands, paths or output |
+| Usage statistics and crash reports | Only if the person opts in | Eloterm, without commands, paths or output |
 
 - Before AI receives terminal output, the person can see exactly what will be sent. A tab can be marked **No AI**.
 - Private tabs record no history and share at most their folder with AI.
@@ -43,8 +43,8 @@ other RFCs point to; the window's own rules are in [RFC 0002](0002-architecture-
 - Every agent action is logged on the device.
 - MCP servers and skills are installed only by the person; each MCP tool needs its own approval.
 - With the agent sandbox on, an agent's shell runs under bubblewrap: read-only system, writes only in its folder, no
-  network, and keys (`~/.ssh`, cloud credentials), Orbit's own data and the host's socket hidden (RFC 0008).
-- Outside agents reach Orbit's terminals only when the person turns it on and allows each agent; they can read (secrets
+  network, and keys (`~/.ssh`, cloud credentials), Eloterm's own data and the host's socket hidden (RFC 0008).
+- Outside agents reach Eloterm's terminals only when the person turns it on and allows each agent; they can read (secrets
   masked) and propose a command, never run or type, and never see private tabs (RFC 0008).
 
 **Extensions** ([RFC 0011](0011-vs-code-extensions.md)): run in their own process with the person's permissions;
@@ -70,7 +70,7 @@ same, so the panel says to show it only to one's own phone, names the device tha
   or crash reports are collected at all; the host socket and data folders readable only by the person; a sandboxed page
   with a fixed list of calls.
 - *Built (25 December 2026), the service (RFCs 0005, 0009):* sign-in in the system browser with PKCE and a loopback
-  return address (or the `orbit://` link of an installed build, still bound to the PKCE verifier); passkeys stored as
+  return address (or the `eloterm://` link of an installed build, still bound to the PKCE verifier); passkeys stored as
   public keys only, bound to the server's address, with replayed or copied answers refused; the server's pages carry no
   script except the passkey page, which loads only its own file; device tokens in the keychain and only as hashes on the server; devices listed and revocable; account
   deletion removes everything; sync end-to-end encrypted with a key the server never has (recovery key, scrypt-stretched

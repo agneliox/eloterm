@@ -2,7 +2,7 @@
 // straight to the system keychain; the settings file never holds them.
 import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
-import { orbit } from '../bus'
+import { eloterm } from '../bus'
 import { SCHEMES, fontStack, terminalTheme } from '../theme'
 import type { AgentsStatus, AiTask, McpServerConfig, Profile, ProviderId, Settings, UpdateState } from '../types'
 
@@ -14,7 +14,7 @@ const PROVIDERS: { id: ProviderId; name: string; keyed: boolean; hint: string }[
   { id: 'openai', name: 'OpenAI, or any OpenAI-compatible server', keyed: true, hint: 'The model name your account offers' },
   { id: 'google', name: 'Google (Gemini)', keyed: true, hint: 'The Gemini model name your account offers' },
   { id: 'ollama', name: 'Local model (Ollama)', keyed: false, hint: 'A model you pulled, for example qwen3.5:9b' },
-  { id: 'orbit', name: 'Orbit AI (with your Orbit account, no key needed)', keyed: false, hint: 'Questions go through the Orbit server to Anthropic; they are not stored, but they are not end-to-end encrypted.' },
+  { id: 'orbit', name: 'Eloterm AI (with your Eloterm account, no key needed)', keyed: false, hint: 'Questions go through the Eloterm server to Anthropic; they are not stored, but they are not end-to-end encrypted.' },
 ]
 
 const TASKS: [AiTask, string][] = [
@@ -40,7 +40,7 @@ function Toggle({ label, checked, onChange, hint }: { label: string; checked: bo
 }
 
 function ProviderKey({ provider }: { provider: ProviderId }) {
-  const bridge = orbit()!
+  const bridge = eloterm()!
   const [has, setHas] = useState(false)
   const [value, setValue] = useState('')
   const [test, setTest] = useState<string | null>(null)
@@ -66,7 +66,7 @@ function ProviderKey({ provider }: { provider: ProviderId }) {
 }
 
 function McpSettings({ settings }: { settings: Settings }) {
-  const bridge = orbit()!
+  const bridge = eloterm()!
   const [status, setStatus] = useState<{ name: string; connected: boolean; tools: string[]; error?: string }[]>([])
   const [draft, setDraft] = useState({ name: '', command: '', url: '' })
   useEffect(() => {
@@ -110,7 +110,7 @@ function McpSettings({ settings }: { settings: Settings }) {
 
 // Importing the shell's own history once (RFC 0006); secrets are masked or dropped as for new commands.
 function ImportHistory() {
-  const bridge = orbit()!
+  const bridge = eloterm()!
   const [list, setList] = useState<{ shell: string; path: string; imported: string | null }[]>([])
   const [result, setResult] = useState<Record<string, string>>({})
   useEffect(() => {
@@ -140,15 +140,15 @@ function ImportHistory() {
   )
 }
 
-// Orbit as an MCP server (RFC 0008): off by default; each agent is allowed by name the first time it connects.
+// Eloterm as an MCP server (RFC 0008): off by default; each agent is allowed by name the first time it connects.
 function OutsideAgents() {
-  const bridge = orbit()!
+  const bridge = eloterm()!
   const [status, setStatus] = useState<AgentsStatus | null>(null)
   const [config, setConfig] = useState('')
   const [copied, setCopied] = useState(false)
   useEffect(() => {
     bridge.ai.agents('status').then(setStatus).catch(() => setStatus(null))
-    bridge.ai.mcpServerCommand().then((c) => setConfig(JSON.stringify({ mcpServers: { orbit: c } }, null, 2)))
+    bridge.ai.mcpServerCommand().then((c) => setConfig(JSON.stringify({ mcpServers: { eloterm: c } }, null, 2)))
     return bridge.host.onEvent((e) => {
       if (e.t === 'agents') setStatus(e.status)
     })
@@ -158,14 +158,14 @@ function OutsideAgents() {
     <>
       <h3 className="setting-heading">Outside agents</h3>
       <Toggle
-        label="Let outside agents use Orbit's terminals"
+        label="Let outside agents use Eloterm's terminals"
         hint="Agents such as Claude Code or Codex can list your terminals, read what they show (secrets masked), open a terminal and put a command on its line. They never run or type anything, and never see private tabs. You allow each agent the first time."
         checked={status.enabled}
         onChange={(v) => bridge.ai.agents('configure', v).then(setStatus)}
       />
       {status.enabled && (
         <>
-          <p className="setting-note">Add Orbit to the agent's MCP servers with this entry (the same for Claude Code, Codex and other MCP clients):</p>
+          <p className="setting-note">Add Eloterm to the agent's MCP servers with this entry (the same for Claude Code, Codex and other MCP clients):</p>
           <pre className="setting-code">{config}</pre>
           <div>
             <button className="text-button" onClick={() => navigator.clipboard.writeText(config).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) })}>{copied ? 'Copied' : 'Copy'}</button>
@@ -211,9 +211,9 @@ type Draft = { kind: 'shell' | 'ssh'; name: string; shell: string; cwd: string; 
 const EMPTY_DRAFT: Draft = { kind: 'ssh', name: '', shell: '', cwd: '', host: '', user: '', port: '', identityFile: '' }
 
 // Terminal profiles (RFC 0003): shells of their own and SSH hosts, opened from the arrow next to New terminal. SSH runs
-// the person's own ssh, which asks for passwords and passphrases in the terminal; Orbit keeps none.
+// the person's own ssh, which asks for passwords and passphrases in the terminal; Eloterm keeps none.
 function Profiles({ settings }: { settings: Settings }) {
-  const bridge = orbit()!
+  const bridge = eloterm()!
   const [draft, setDraft] = useState<Draft | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [found, setFound] = useState<{ alias: string; host: string; user: string | null }[] | null>(null)
@@ -313,7 +313,7 @@ function Profiles({ settings }: { settings: Settings }) {
 
 // Updates (RFC 0002): the automatic check is off until the person agrees; "Check now" always works.
 function Updates({ settings }: { settings: Settings }) {
-  const bridge = orbit()!
+  const bridge = eloterm()!
   const [state, setState] = useState<UpdateState | null>(null)
   useEffect(() => {
     bridge.updates.state().then(setState).catch(() => {})
@@ -347,7 +347,7 @@ function Updates({ settings }: { settings: Settings }) {
 }
 
 export function SettingsDialog({ settings, initialSection = 'general', onClose }: Props) {
-  const bridge = orbit()!
+  const bridge = eloterm()!
   const [section, setSection] = useState<Section>(initialSection)
   const update = (patch: unknown) => bridge.settings.update(patch)
   const ai = settings.ai
@@ -418,7 +418,7 @@ export function SettingsDialog({ settings, initialSection = 'general', onClose }
                 <Toggle label="Shell integration" hint="Needed for history, command marks and AI. Applies to new terminals." checked={settings.shellIntegration === true} onChange={(v) => update({ shellIntegration: v })} />
                 <Toggle label="Keep sessions running when the window closes" hint="Reopening the window brings back the same tabs and output." checked={settings.keepSessionsRunning} onChange={(v) => update({ keepSessionsRunning: v })} />
                 <label className="setting-row">
-                  <span>Orbit service<small>For sign-in, sync and opening terminals from other devices (RFC 0005).</small></span>
+                  <span>Eloterm service<small>For sign-in, sync and opening terminals from other devices (RFC 0005).</small></span>
                   <input className="text-input" value={settings.account.server} onChange={(e) => update({ account: { server: e.target.value.trim() } })} />
                 </label>
                 <button className="text-button danger" onClick={() => bridge.app.endAllSessions()}>End all sessions now</button>
@@ -437,7 +437,7 @@ export function SettingsDialog({ settings, initialSection = 'general', onClose }
                   </select>
                 </label>
                 <Toggle label="Keep the last lines of failed commands" hint="Lets the assistant explain an error later. Off by default: output can hold secrets." checked={settings.history.keepFailedOutput} onChange={(v) => update({ history: { keepFailedOutput: v } })} />
-                <Toggle label="Ctrl+R opens Orbit's history search" hint="Turn off to give Ctrl+R back to the shell." checked={settings.history.ctrlR} onChange={(v) => update({ history: { ctrlR: v } })} />
+                <Toggle label="Ctrl+R opens Eloterm's history search" hint="Turn off to give Ctrl+R back to the shell." checked={settings.history.ctrlR} onChange={(v) => update({ history: { ctrlR: v } })} />
                 <label className="setting-row">
                   <span>Keep history for<small>Older commands are removed from this device; every synced device keeps the same limit.</small></span>
                   <select value={settings.history.keepDays} onChange={(e) => update({ history: { keepDays: Number(e.target.value) } })}>
@@ -509,7 +509,7 @@ export function SettingsDialog({ settings, initialSection = 'general', onClose }
                 </label>
                 <Toggle
                   label="Run agents in a sandbox"
-                  hint="The agent's terminal can write only in its folder, has no network, and cannot see ~/.ssh, cloud keys or Orbit's own data. Needs bubblewrap (bwrap). Approvals still apply."
+                  hint="The agent's terminal can write only in its folder, has no network, and cannot see ~/.ssh, cloud keys or Eloterm's own data. Needs bubblewrap (bwrap). Approvals still apply."
                   checked={ai.agentSandbox}
                   onChange={(v) => update({ ai: { agentSandbox: v } })}
                 />
@@ -567,7 +567,7 @@ export function SettingsDialog({ settings, initialSection = 'general', onClose }
                     <tr><td>Terminal context</td><td>When you ask the assistant, within the tab's setting</td><td>{ai.provider ?? 'No provider chosen'}</td></tr>
                     <tr><td>Session traffic</td><td>When another device attaches, end-to-end encrypted</td><td>Account panel</td></tr>
                     <tr><td>Update checks (the version number, to GitHub)</td><td>Only with automatic checks on, or when you choose Check for Updates</td><td>{settings.updates?.auto ? 'On' : 'Off'}</td></tr>
-                    <tr><td>Usage statistics and crash reports</td><td>Never: Orbit Terminal does not collect them</td><td>Off</td></tr>
+                    <tr><td>Usage statistics and crash reports</td><td>Never: Eloterm does not collect them</td><td>Off</td></tr>
                   </tbody>
                 </table>
                 <p className="setting-note">Secrets you type in settings are kept in the system keychain. Tokens, keys and passwords are masked before saving history, asking AI or syncing.</p>

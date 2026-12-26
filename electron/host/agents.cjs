@@ -1,4 +1,4 @@
-// Orbit as an MCP server (RFC 0008): outside agents (Claude Code, Codex and others) reach the person's terminals through
+// Eloterm as an MCP server (RFC 0008): outside agents (Claude Code, Codex and others) reach the person's terminals through
 // `electron/mcp-server.cjs`, which talks to this host. Off by default; each agent is approved by name in the window the
 // first time. An agent may list terminals, read recent output (secrets masked), open a terminal and put a command on
 // the line for the person to run. It never runs or types, and never sees private tabs (RFC 0010).
@@ -50,7 +50,7 @@ class AgentAccess {
       case 'agents:configure':
         this.save({ enabled: Boolean(message.enabled) })
         if (!message.enabled) {
-          this.settle(null, new Error('Orbit for outside agents was turned off.'))
+          this.settle(null, new Error('Eloterm for outside agents was turned off.'))
           for (const client of this.host.clients) if (client.kind === 'agent') client.close?.()
         }
         return this.status()
@@ -59,7 +59,7 @@ class AgentAccess {
         this.settle(name, null)
         return this.status()
       case 'agents:deny':
-        this.settle(name, new Error('The person declined this agent in Orbit Terminal.'))
+        this.settle(name, new Error('The person declined this agent in Eloterm.'))
         this.notify()
         return this.status()
       case 'agents:revoke':
@@ -88,7 +88,7 @@ class AgentAccess {
   async hello(client, message) {
     const name = String(message.agent || '').replace(/[^\w .@/-]/g, '').trim().slice(0, 60) || 'unnamed agent'
     const s = this.settings()
-    if (!s.enabled) throw new Error('Orbit Terminal does not let outside agents in. Turn it on in Settings → AI → Outside agents.')
+    if (!s.enabled) throw new Error('Eloterm does not let outside agents in. Turn it on in Settings → AI → Outside agents.')
     client.kind = 'agent' // from here on the client is limited, approved or not
     client.agent = name
     if (!s.approved.includes(name)) {
@@ -98,7 +98,7 @@ class AgentAccess {
           entry.waiters = entry.waiters.filter((w) => w.timer !== timer)
           if (!entry.waiters.length) this.pending.delete(name)
           this.notify()
-          reject(new Error('Nobody answered in Orbit Terminal. Try again and choose Allow in the window.'))
+          reject(new Error('Nobody answered in Eloterm. Try again and choose Allow in the window.'))
         }, APPROVAL_WAIT_MS)
         entry.waiters.push({ resolve, reject, timer })
         this.pending.set(name, entry)
@@ -112,7 +112,7 @@ class AgentAccess {
 
   // An approved agent's requests; anything else is refused.
   async handleAgent(client, message) {
-    if (!client.approved || !this.settings().enabled) throw new Error('This agent is not allowed in Orbit Terminal.')
+    if (!client.approved || !this.settings().enabled) throw new Error('This agent is not allowed in Eloterm.')
     if (!AGENT_REQUESTS.has(message.t)) throw new Error('Outside agents cannot do that.')
     const session = message.id ? this.host.sessions.get(message.id) : null
     const requireSession = () => {
@@ -139,7 +139,7 @@ class AgentAccess {
         // eslint-disable-next-line no-control-regex -- control characters are exactly what is refused
         if (!command.trim() || /[\x00-\x1f\x7f]/.test(command)) throw new Error('A proposed command must be one line, without control characters.')
         if (command.length > 4000) throw new Error('That command is too long.')
-        if (!s.integrated) throw new Error('This terminal has no shell integration, so Orbit cannot tell whether a program is running in it.')
+        if (!s.integrated) throw new Error('This terminal has no shell integration, so Eloterm cannot tell whether a program is running in it.')
         if (s.current) throw new Error('A command is running in this terminal; propose it when the prompt is back.')
         s.write(`\x05\x15${command}`) // end of line, clear it, then the text: on the line, not run
         return { placed: true, note: 'The command is on the line. The person decides whether to press Enter.' }

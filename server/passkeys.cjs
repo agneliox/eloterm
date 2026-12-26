@@ -1,9 +1,9 @@
 // Passkeys (WebAuthn) for people who sign in without GitHub, Google, Microsoft, GitLab or Apple (RFC 0005). The browser
-// and the person's authenticator (a phone, a security key, the computer's own) make a key pair for the Orbit server's
+// and the person's authenticator (a phone, a security key, the computer's own) make a key pair for the Eloterm server's
 // address; the server keeps only the public key and checks a signature over a fresh challenge at each sign-in. No
 // password exists to steal or phish, and a passkey made for one address does not work on another.
 //
-// Only "none" attestation is asked for: Orbit does not need to know the make of authenticator. Supported keys: ES256
+// Only "none" attestation is asked for: Eloterm does not need to know the make of authenticator. Supported keys: ES256
 // (P-256), EdDSA (Ed25519) and RS256.
 const crypto = require('node:crypto')
 

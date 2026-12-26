@@ -7,9 +7,9 @@
 
 ## 1. Summary
 
-Orbit Terminal accepts VS Code extensions, so people can bring the themes and tools they already use. VS Code is a code
+Eloterm accepts VS Code extensions, so people can bring the themes and tools they already use. VS Code is a code
 editor and its extension interface (the `vscode` API) is very large; most of it is about editing files, which a terminal
-does not do. Orbit Terminal therefore supports the **part of that interface that makes sense in a terminal**, says
+does not do. Eloterm therefore supports the **part of that interface that makes sense in a terminal**, says
 clearly which extensions work, and installs them from Open VSX.
 
 ## 2. Specification
@@ -25,7 +25,7 @@ clearly which extensions work, and installs them from Open VSX.
 
 - An extension that calls an unsupported part of the API gets a clear error, not a silent failure.
 - Each extension's page in **Extensions** shows its level: **Works**, **Works in part** (with what is missing) or
-  **Does not work in Orbit**, checked from its `package.json` before it is installed.
+  **Does not work in Eloterm**, checked from its `package.json` before it is installed.
 
 **Where extensions come from**
 
@@ -40,7 +40,7 @@ clearly which extensions work, and installs them from Open VSX.
 
 - In an **extension host**: a separate Node.js process started by the Electron main process, never in the window
   (RFC 0002). It provides a `vscode` module that implements the supported part of the API and talks to the rest of
-  Orbit Terminal through messages.
+  Eloterm through messages.
 - An extension starts only when one of its activation events happens (`onCommand`, `onStartupFinished`, …), as in VS Code.
 - A crashing extension takes down only the extension host, which restarts; the terminal keeps running.
 
@@ -75,5 +75,5 @@ RFC 0002's backend.
 | Topic | Proposal on the table |
 |---|---|
 | Webviews (extension panels with their own HTML) | Later, in a sandboxed frame, if popular terminal extensions need them. |
-| An Orbit extension format of our own | Not proposed: reuse VS Code's so the ecosystem comes for free. |
-| The other direction: Orbit inside VS Code | Proposed in [RFC 0012](0012-orbit-for-vs-code.md). |
+| An Eloterm extension format of our own | Not proposed: reuse VS Code's so the ecosystem comes for free. |
+| The other direction: Eloterm inside VS Code | Proposed in [RFC 0012](0012-eloterm-for-vs-code.md). |

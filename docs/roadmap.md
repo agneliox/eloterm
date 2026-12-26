@@ -19,23 +19,23 @@ Each phase ships complete pieces. Struck-through items are built; the rest is op
    - **Command history** ([RFC 0006](rfcs/0006-command-history.md)): ~~shell integration, local database, search,
      private tabs~~ built 25 December 2026; Fish, importing shell history.
    - **Git** ([RFC 0007](rfcs/0007-version-control.md)): ~~branch and changes in the status bar, the Changes panel;
-     GitHub and GitLab pull requests and checks; merge conflict help~~ built 25 December 2026; an Orbit OAuth app on
+     GitHub and GitLab pull requests and checks; merge conflict help~~ built 25 December 2026; an Eloterm OAuth app on
      both.
 4. **AI-first** ([RFC 0008](rfcs/0008-ai-assistant-agents-and-mcp.md)): ~~provider layer with your own key and local
    models; command from words, explain, fix a failure; agents with approval modes; MCP client; skills; MCP server for
-   outside agents; a model per task; agents in a sandbox; past agents; Orbit AI~~ built 25 December 2026; Orbit AI
+   outside agents; a model per task; agents in a sandbox; past agents; Eloterm AI~~ built 25 December 2026; Eloterm AI
    prices.
    - **VS Code extensions** ([RFC 0011](rfcs/0011-vs-code-extensions.md)): colour themes first (can start before the real
      terminal), then the extension host for terminal and AI extensions, from Open VSX.
-   - **Orbit for VS Code** ([RFC 0012](rfcs/0012-orbit-for-vs-code.md)): history and `@orbit` in VS Code's terminal, then
+   - **Eloterm for VS Code** ([RFC 0012](rfcs/0012-eloterm-for-vs-code.md)): history and `@eloterm` in VS Code's terminal, then
      sign-in, sync and attaching to live sessions; needs the shared packages. Starts after the desktop app (decided
      25 December 2026).
-5. **Orbit service**: ~~account service and sign-in with GitHub, Google and Microsoft
-   ([RFC 0005](rfcs/0005-accounts-and-sign-in.md)), then Apple, company sign-in, passkeys and the `orbit://` link; end-to-end encrypted sync ([RFC 0009](rfcs/0009-sync-and-sessions-across-devices.md)
-   part A); live sessions through the Orbit host and relay, and a web client (RFC 0009 part B); settings merged field by
+5. **Eloterm service**: ~~account service and sign-in with GitHub, Google and Microsoft
+   ([RFC 0005](rfcs/0005-accounts-and-sign-in.md)), then Apple, company sign-in, passkeys and the `eloterm://` link; end-to-end encrypted sync ([RFC 0009](rfcs/0009-sync-and-sessions-across-devices.md)
+   part A); live sessions through the Eloterm host and relay, and a web client (RFC 0009 part B); settings merged field by
    field, a phone layout for the web client, opening other machines from the desktop app, a
-   [self-hosting guide](operations/self-hosting.md)~~ built 25 December 2026; ~~Orbit AI through the server
-   ([RFC 0008](rfcs/0008-ai-assistant-agents-and-mcp.md))~~ built 25 December 2026; registered Orbit OAuth apps and a production
+   [self-hosting guide](operations/self-hosting.md)~~ built 25 December 2026; ~~Eloterm AI through the server
+   ([RFC 0008](rfcs/0008-ai-assistant-agents-and-mcp.md))~~ built 25 December 2026; registered Eloterm OAuth apps and a production
    server ([running it](operations/server.md)).
 6. **Quality**: ~~automated checks for narrow layouts~~ built 25 December 2026; ~~an end-to-end test of sign-in and
    the relay with the real app and a real browser~~ built 25 December 2026; automated tests for other interactions; a

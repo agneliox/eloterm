@@ -82,7 +82,7 @@ jobs:
       - name: Keep the packages with the run
         uses: actions/upload-artifact@v4
         with:
-          name: orbit-terminal-${{ runner.os }}
+          name: eloterm-${{ runner.os }}
           path: |
             release/*.AppImage
             release/*.deb

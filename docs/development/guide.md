@@ -1,6 +1,6 @@
 # Development guide
 
-How to run, try and check Orbit Terminal on a Linux workstation. Product rules: the RFCs ([index](../rfcs/README.md))
+How to run, try and check Eloterm on a Linux workstation. Product rules: the RFCs ([index](../rfcs/README.md))
 and [`CLAUDE.md`](../../CLAUDE.md).
 
 ## 1. Set up
@@ -49,7 +49,7 @@ npm run electron:build
 Run it:
 
 ```bash
-release/linux-unpacked/orbit-terminal
+release/linux-unpacked/eloterm
 ```
 
 Linux packages (AppImage and deb) in `release/`:
@@ -73,10 +73,10 @@ npm run electron:build:win
 `npm run dev` serves the page alone in a browser; it says the terminal needs the desktop app, because only the desktop
 app can start shells.
 
-Sessions run in the **Orbit host**, a background process. It keeps running after the window closes while sessions
+Sessions run in the **Eloterm host**, a background process. It keeps running after the window closes while sessions
 exist. To stop it and every session: the menu (≡ at the top of the rail) → **File → End All Sessions and Quit**.
 
-The Orbit server, for sign-in, sync and live sessions, with the development sign-in (build first, so it can serve the
+The Eloterm server, for sign-in, sync and live sessions, with the development sign-in (build first, so it can serve the
 web client):
 
 ```bash
@@ -87,7 +87,7 @@ npm run build
 npm run server:dev
 ```
 
-The app uses `http://127.0.0.1:8787` by default (**Settings → General → Orbit service**). Production settings:
+The app uses `http://127.0.0.1:8787` by default (**Settings → General → Eloterm service**). Production settings:
 [running the server](../operations/server.md).
 
 ## 3. Try it
@@ -110,9 +110,9 @@ The app uses `http://127.0.0.1:8787` by default (**Settings → General → Orbi
 12. **Live sessions**: in **Account**, turn on **Share running sessions**. Open `http://127.0.0.1:8787/web/` in a
     browser, sign in with the same name, pick this machine, **Allow** the browser in the Account panel after comparing
     fingerprints, and type in your terminal from the browser.
-13. **Outside agents**: in **Settings → MCP servers**, turn on **Let outside agents use Orbit's terminals** and copy
+13. **Outside agents**: in **Settings → MCP servers**, turn on **Let outside agents use Eloterm's terminals** and copy
     the entry into an agent's MCP servers (for Claude Code, the `mcpServers` part of `.mcp.json`). Ask the agent to list
-    your terminals: Orbit shows a banner; **Allow** it. Ask it to propose a command: it appears on the line, unrun.
+    your terminals: Eloterm shows a banner; **Allow** it. Ask it to propose a command: it appears on the line, unrun.
 
 ## 4. Checks
 
@@ -132,40 +132,40 @@ npm test
 
 `npm test` runs the unit tests (`tests/unit.test.cjs` and every `tests/*.unit.test.cjs`) with Node, then
 the host tests with Electron's Node (node-pty is built for Electron), then the layout check. The host tests start real
-Bash sessions in a temporary home folder. `tests/service.unit.test.cjs` runs an Orbit server in the test process
+Bash sessions in a temporary home folder. `tests/service.unit.test.cjs` runs an Eloterm server in the test process
 (sign-in, devices, sync between simulated devices); `tests/remote.test.cjs` attaches a second device through its relay;
-`tests/viewer.test.cjs` opens that machine from the desktop app's side; `tests/agents.test.cjs` drives Orbit's MCP
+`tests/viewer.test.cjs` opens that machine from the desktop app's side; `tests/agents.test.cjs` drives Eloterm's MCP
 server with a real MCP client; `tests/sandbox.test.cjs` checks the agent sandbox and is skipped without `bwrap`;
 `tests/layout.test.cjs` opens the real window (from `dist/`, so run `npm run build` first) at four widths and checks the
 narrow-layout rules, and is skipped without a display (it uses XWayland when `DISPLAY` is set, so it also works
 while the screen is locked);
 `tests/zsh.test.cjs` and `tests/fish.test.cjs` check the Zsh and Fish integrations and are skipped when the shell is
-not installed (`ORBIT_TEST_FISH` names an unpacked Fish; it may also need `LD_LIBRARY_PATH` for its libraries). Without installing Zsh, an
+not installed (`ELOTERM_TEST_FISH` names an unpacked Fish; it may also need `LD_LIBRARY_PATH` for its libraries). Without installing Zsh, an
 unpacked Debian package works (`apt-get download zsh`, then `dpkg -x zsh_*.deb <folder>`):
 
 ```bash
-ORBIT_TEST_ZSH=<folder>/usr/bin/zsh ORBIT_TEST_ZSH_MODULES=<folder>/usr/lib/x86_64-linux-gnu/zsh/5.9 FPATH=<folder>/usr/share/zsh/functions/Misc ELECTRON_RUN_AS_NODE=1 npx electron tests/zsh.test.cjs
+ELOTERM_TEST_ZSH=<folder>/usr/bin/zsh ELOTERM_TEST_ZSH_MODULES=<folder>/usr/lib/x86_64-linux-gnu/zsh/5.9 FPATH=<folder>/usr/share/zsh/functions/Misc ELECTRON_RUN_AS_NODE=1 npx electron tests/zsh.test.cjs
 ```
 
 The AI tests use local fakes of the Anthropic and OpenAI APIs and need no key; to add a round
 trip with a real local model, run Ollama and name a model that supports tools:
 
 ```bash
-ORBIT_TEST_OLLAMA=qwen3.5:9b node --test tests/ai.unit.test.cjs
+ELOTERM_TEST_OLLAMA=qwen3.5:9b node --test tests/ai.unit.test.cjs
 ```
 
-To point the app at a fake or proxy API, `ORBIT_ANTHROPIC_URL` and `ORBIT_GEMINI_URL` replace the Anthropic and Gemini
+To point the app at a fake or proxy API, `ELOTERM_ANTHROPIC_URL` and `ELOTERM_GEMINI_URL` replace the Anthropic and Gemini
 addresses; OpenAI-compatible and Ollama addresses are set in **Settings → AI**.
 
 After changing the window, run the smoke check: it builds, opens the real window in temporary folders (your settings and
 history are not touched), and saves a screenshot.
 
 ```bash
-ORBIT_CONFIG_DIR=/tmp/orbit-smoke/config ORBIT_DATA_DIR=/tmp/orbit-smoke/data ORBIT_RUNTIME_DIR=/tmp/orbit-smoke/run npm run smoke
+ELOTERM_CONFIG_DIR=/tmp/eloterm-smoke/config ELOTERM_DATA_DIR=/tmp/eloterm-smoke/data ELOTERM_RUNTIME_DIR=/tmp/eloterm-smoke/run npm run smoke
 ```
 
-`ORBIT_SMOKE_INPUT='ls\r'` also types into the first terminal; `ORBIT_SMOKE_SCREENSHOT=/path/shot.png` chooses the file.
-`ORBIT_SMOKE_MENU` runs menu actions first, separated by commas, for example `ORBIT_SMOKE_MENU=split-right,split-down`
+`ELOTERM_SMOKE_INPUT='ls\r'` also types into the first terminal; `ELOTERM_SMOKE_SCREENSHOT=/path/shot.png` chooses the file.
+`ELOTERM_SMOKE_MENU` runs menu actions first, separated by commas, for example `ELOTERM_SMOKE_MENU=split-right,split-down`
 to look at a split tab (the action names are in `buildMenu` and `splitItems` in `electron/main.cjs`).
 
 After changing sign-in, the relay or the web client, run the end-to-end test. It needs a display, Chrome or Chromium
@@ -175,7 +175,7 @@ After changing sign-in, the relay or the web client, run the end-to-end test. It
 npm run test:e2e
 ```
 
-It starts its own Orbit server on `localhost` and opens two copies of the desktop app in temporary folders (a memory
+It starts its own Eloterm server on `localhost` and opens two copies of the desktop app in temporary folders (a memory
 keychain; your settings, sessions and browser are not touched: the app's sign-in pages go to a headless Chrome with a
 virtual passkey authenticator). It goes through both ways of signing in and opening a terminal from the web, and pairing by QR code:
 
@@ -209,8 +209,8 @@ npm run test:e2e -- https://orbit.nkuvu.com
   and Quit**, then start again.
 - **No history and "shell integration off" in the status bar**: turn it on in **Settings → General**, then open a new
   terminal.
-- **The Account panel offers no sign-in**: the Orbit server is not running or not reachable at the address in
-  **Settings → General → Orbit service**; start it with `npm run server:dev`.
+- **The Account panel offers no sign-in**: the Eloterm server is not running or not reachable at the address in
+  **Settings → General → Eloterm service**; start it with `npm run server:dev`.
 - **The assistant says "Choose a model for this provider"**: fill in the model in **Settings → AI** (for Ollama, a model
   from `ollama list`). **Test** lists the models the provider offers.
 - **"Could not save to the system keychain"**: install `libsecret-tools` and make sure a keyring (GNOME Keyring, KWallet)

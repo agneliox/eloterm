@@ -1,4 +1,4 @@
-# Orbit Terminal: rules for working on this project
+# Eloterm: rules for working on this project
 
 Read these before changing anything:
 - **`docs/README.md`**: the documentation map and how we document.
@@ -20,15 +20,15 @@ Never let the code silently contradict an RFC. If they disagree, ask which one i
 Code comments cite the RFC (`(RFC 0003)`), not section numbers.
 
 ## Principles
-- **Sessions live in the host.** Shells run in the Orbit host (`electron/host/`), never in the window; the window asks
+- **Sessions live in the host.** Shells run in the Eloterm host (`electron/host/`), never in the window; the window asks
   the host through the allowed list in `electron/main.cjs` (RFC 0002).
-- **Emulator, not shell.** Orbit Terminal is the window; it runs the person's own shell (RFC 0001).
+- **Emulator, not shell.** Eloterm is the window; it runs the person's own shell (RFC 0001).
 - **Locked-down window.** `contextIsolation: true`, `nodeIntegration: false`; the page reaches the system only through a
   narrow preload bridge (RFC 0002).
 - **One colour system.** Components use the colour names in `src/App.css`, never raw colours; both themes define every
   name (RFC 0004).
 - **The server never reads people's data.** Synced data and live-session traffic are end-to-end encrypted on the
-  devices; the Orbit server (`server/`) stores and passes on ciphertext only, and secrets never sync (RFC 0009, RFC 0010).
+  devices; the Eloterm server (`server/`) stores and passes on ciphertext only, and secrets never sync (RFC 0009, RFC 0010).
 - **Hide, don't overlap.** Narrow windows remove secondary information instead of covering the terminal (RFC 0004).
 
 ## Checks

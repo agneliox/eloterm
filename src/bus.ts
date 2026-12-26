@@ -6,9 +6,9 @@ const listeners = new Set<Listener>()
 let started = false
 
 export function onHostEvent(listener: Listener) {
-  if (!started && window.orbit) {
+  if (!started && window.eloterm) {
     started = true
-    window.orbit.host.onEvent((event) => {
+    window.eloterm.host.onEvent((event) => {
       for (const l of listeners) l(event)
     })
   }
@@ -18,7 +18,7 @@ export function onHostEvent(listener: Listener) {
   }
 }
 
-export const orbit = () => window.orbit
+export const eloterm = () => window.eloterm
 
 // Electron wraps errors from the main process in "Error invoking remote method 'x': Error: …"; show only the message.
 export function errorText(error: unknown) {

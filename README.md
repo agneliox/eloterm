@@ -1,9 +1,9 @@
-# Orbit Terminal (working name)
+# Eloterm
 
-Orbit Terminal is a redesigned desktop terminal emulator for Linux, with builds for macOS and Windows: one dense workspace with tabs, split panes and a
+Eloterm is a redesigned desktop terminal emulator for Linux, with builds for macOS and Windows: one dense workspace with tabs, split panes and a
 panel showing what runs in the session. It is built with React, Vite, Electron, node-pty and xterm.js. Real shells run
-in a background process, the Orbit host, so sessions survive closing the window. It is AI-first (assistant, agents,
-MCP, skills, with your own key or a local model) and, with an optional account on the Orbit service, syncs end-to-end
+in a background process, the Eloterm host, so sessions survive closing the window. It is AI-first (assistant, agents,
+MCP, skills, with your own key or a local model) and, with an optional account on the Eloterm service, syncs end-to-end
 encrypted and lets you open your running terminals from another device or a browser. Scope and phases:
 [RFC 0001](docs/rfcs/0001-product-vision-and-scope.md).
 
@@ -13,14 +13,14 @@ encrypted and lets you open your running terminals from another device or a brow
 | --- | --- | --- | --- |
 | Terminal workspace | Tabs, split panes, private tabs, processes panel, status bar, find, shortcuts | `src/App.tsx`, `src/components/` | [0003](docs/rfcs/0003-terminal-workspace.md) |
 | Design, themes and layout | Dark and light themes, colour names, narrow-window rules, accessibility | `src/App.css`, `src/index.css` | [0004](docs/rfcs/0004-design-themes-and-layout.md) |
-| Desktop shell and host | Electron window, preload bridge, Orbit host with node-pty sessions, packages for Linux, macOS and Windows, updates from GitHub Releases | `electron/` | [0002](docs/rfcs/0002-architecture-and-technology.md) |
+| Desktop shell and host | Electron window, preload bridge, Eloterm host with node-pty sessions, packages for Linux, macOS and Windows, updates from GitHub Releases | `electron/` | [0002](docs/rfcs/0002-architecture-and-technology.md) |
 | Accounts and sign-in | GitHub, Google, Microsoft, GitLab sign-in; optional; devices | `server/`, `electron/features/account.cjs`, `src/components/AccountPanel.tsx` | [0005](docs/rfcs/0005-accounts-and-sign-in.md) |
 | Command history | Shell integration, record, search, rerun; secret filtering | `electron/shell-integration/`, `electron/lib/history.cjs` | [0006](docs/rfcs/0006-command-history.md) |
 | Version control | Git status and Changes panel; GitHub and GitLab pull requests | `electron/features/git.cjs`, `src/components/ChangesPanel.tsx` | [0007](docs/rfcs/0007-version-control.md) |
 | AI | Providers and local models, assistant, agents, MCP client and server, skills | `electron/ai/`, `electron/features/ai.cjs`, `electron/mcp-server.cjs`, `src/components/AssistantPanel.tsx` | [0008](docs/rfcs/0008-ai-assistant-agents-and-mcp.md) |
 | VS Code extensions *(proposed)* | Themes, terminal and AI extensions from Open VSX | — | [0011](docs/rfcs/0011-vs-code-extensions.md) |
-| Orbit for VS Code *(proposed)* | History, AI, sign-in, sync and live sessions inside VS Code's terminal | — | [0012](docs/rfcs/0012-orbit-for-vs-code.md) |
-| Orbit service | End-to-end encrypted sync, live sessions through the relay, web client | `server/`, `electron/features/sync.cjs`, `electron/host/remote.cjs`, `src/web/` | [0009](docs/rfcs/0009-sync-and-sessions-across-devices.md) |
+| Eloterm for VS Code *(proposed)* | History, AI, sign-in, sync and live sessions inside VS Code's terminal | — | [0012](docs/rfcs/0012-eloterm-for-vs-code.md) |
+| Eloterm service | End-to-end encrypted sync, live sessions through the relay, web client | `server/`, `electron/features/sync.cjs`, `electron/host/remote.cjs`, `src/web/` | [0009](docs/rfcs/0009-sync-and-sessions-across-devices.md) |
 | Security and privacy | Keychain, secret filters, data leaving the device, AI permissions | `electron/lib/keychain.cjs`, `electron/lib/secrets.cjs` | [0010](docs/rfcs/0010-security-and-privacy.md) |
 
 ## Architecture
@@ -28,14 +28,14 @@ encrypted and lets you open your running terminals from another device or a brow
 ```text
 Electron main ── window (React + xterm.js, sandboxed, preload bridge only)
      │ Unix socket
-Orbit host ── node-pty ──► your shell (bash, zsh, fish), one per pane
+Eloterm host ── node-pty ──► your shell (bash, zsh, fish), one per pane
      ├─ history database (SQLite)
-     └─ (optional) WebSocket ──► Orbit server: accounts, encrypted sync store, relay ◄── web client, other devices
+     └─ (optional) WebSocket ──► Eloterm server: accounts, encrypted sync store, relay ◄── web client, other devices
 ```
 
 - React 19 and TypeScript, built by Vite; icons from `lucide-react`; xterm.js draws the terminal.
-- The Orbit host keeps sessions running when the window closes.
-- The Orbit server (`npm run server`) is one Node.js process with SQLite; it never sees synced data or session traffic
+- The Eloterm host keeps sessions running when the window closes.
+- The Eloterm server (`npm run server`) is one Node.js process with SQLite; it never sees synced data or session traffic
   in plain text ([running it](docs/operations/server.md), [self-hosting](docs/operations/self-hosting.md)).
 - Details: [RFC 0002](docs/rfcs/0002-architecture-and-technology.md).
 
@@ -54,16 +54,16 @@ src/                   # React interface: App.tsx (workspace), components/, App.
 public/                # favicon and static files
 electron/main.cjs      # Electron main process; electron/features/ adds git, AI, account and sync
 electron/preload.cjs   # preload bridge exposed to the page
-electron/mcp-server.cjs # Orbit as an MCP server for outside agents (stdio)
-electron/host/         # Orbit host: sessions on pseudo-terminals
+electron/mcp-server.cjs # Eloterm as an MCP server for outside agents (stdio)
+electron/host/         # Eloterm host: sessions on pseudo-terminals
 electron/ai/           # AI providers, prompts, agent approval rules, agents, MCP client, skills
 electron/lib/          # history, settings, keychain, secret filters, shell-integration marks
 electron/shell-integration/  # Bash, Zsh and Fish scripts loaded into each shell
-server/                # Orbit server: account service, sync store, relay, serves the web client
+server/                # Eloterm server: account service, sync store, relay, serves the web client
 web.html, src/web/     # web client for opening your terminals from a browser
 build/                 # app icon for the packages (icon.svg, rendered to icon.png)
 tests/                 # unit tests, host and live-session tests (real Bash), service tests, end-to-end (npm run test:e2e)
-deploy/server/          # the Orbit server in a container (Dockerfile, Compose file)
+deploy/server/          # the Eloterm server in a container (Dockerfile, Compose file)
 .github/workflows/     # release: a v* tag builds every system's packages into a draft release
 docs/                  # RFCs, status, roadmap, guides (see docs/README.md)
 CLAUDE.md              # working rules for Claude and developers

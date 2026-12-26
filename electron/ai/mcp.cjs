@@ -40,7 +40,7 @@ class McpManager {
         }
         transport = new StdioClientTransport({ command: config.command, args: config.args || [], env, stderr: 'ignore' })
       }
-      const client = new Client({ name: 'orbit-terminal', version: '0.1.0' })
+      const client = new Client({ name: 'eloterm', version: '0.1.0' })
       await withTimeout(client.connect(transport), 15000, 'The MCP server did not answer in time.')
       const listed = await withTimeout(client.listTools(), 15000, 'The MCP server did not list its tools in time.')
       entry.client = client

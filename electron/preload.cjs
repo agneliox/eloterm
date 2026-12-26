@@ -11,7 +11,7 @@ function listen(channel) {
 
 const invoke = (channel) => (...args) => ipcRenderer.invoke(channel, ...args)
 
-contextBridge.exposeInMainWorld('orbit', {
+contextBridge.exposeInMainWorld('eloterm', {
   platform: process.platform,
   host: {
     request: invoke('host:request'),

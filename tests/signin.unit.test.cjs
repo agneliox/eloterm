@@ -1,6 +1,6 @@
 // Sign-in providers beyond phase 1 (RFC 0005), against local fakes: company sign-in through any OpenID Connect
 // provider (discovery, PKCE, ID token checks) and Apple (a signed client secret, the form-post return, the name given
-// only once). Each runs a real Orbit server in this process and the app's own sign-in client.
+// only once). Each runs a real Eloterm server in this process and the app's own sign-in client.
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -10,7 +10,7 @@ const crypto = require('node:crypto')
 const { tempDirs } = require('./helpers.cjs')
 
 const root = tempDirs('signin')
-const { OrbitServer } = require('../server/index.cjs')
+const { ElotermServer } = require('../server/index.cjs')
 const { AccountClient } = require('../electron/features/account.cjs')
 const { Settings } = require('../electron/lib/settings.cjs')
 
@@ -18,7 +18,7 @@ let server
 let url
 
 test.before(async () => {
-  server = new OrbitServer({ dbFile: path.join(root, 'server.sqlite') })
+  server = new ElotermServer({ dbFile: path.join(root, 'server.sqlite') })
   url = `http://127.0.0.1:${await server.listen(0)}`
 })
 
@@ -89,7 +89,7 @@ test('company sign-in through an OpenID Connect provider', async () => {
   })
   await new Promise((r) => fake.listen(0, '127.0.0.1', r))
   base = `http://127.0.0.1:${fake.address().port}`
-  Object.assign(process.env, { ORBIT_OIDC_ISSUER: base, ORBIT_OIDC_CLIENT_ID: 'orbit', ORBIT_OIDC_CLIENT_SECRET: 'company-secret', ORBIT_OIDC_NAME: 'Acme' })
+  Object.assign(process.env, { ELOTERM_OIDC_ISSUER: base, ELOTERM_OIDC_CLIENT_ID: 'orbit', ELOTERM_OIDC_CLIENT_SECRET: 'company-secret', ELOTERM_OIDC_NAME: 'Acme' })
   try {
     const offered = await (await fetch(`${url}/auth/providers`)).json()
     assert.ok(offered.some((p) => p.id === 'oidc' && p.name === 'Acme'), 'offered under the company name')
@@ -105,7 +105,7 @@ test('company sign-in through an OpenID Connect provider', async () => {
     assert.throws(() => idTokenClaims(jwt({ iss: base, aud: 'other', sub: 'x', exp: Date.now() / 1000 + 60 }), { issuer: base, audience: 'orbit' }), /another application/)
     assert.throws(() => idTokenClaims(jwt({ iss: base, aud: 'orbit', sub: 'x', exp: 1 }), { issuer: base, audience: 'orbit' }), /expired/)
   } finally {
-    for (const k of ['ORBIT_OIDC_ISSUER', 'ORBIT_OIDC_CLIENT_ID', 'ORBIT_OIDC_CLIENT_SECRET', 'ORBIT_OIDC_NAME']) delete process.env[k]
+    for (const k of ['ELOTERM_OIDC_ISSUER', 'ELOTERM_OIDC_CLIENT_ID', 'ELOTERM_OIDC_CLIENT_SECRET', 'ELOTERM_OIDC_NAME']) delete process.env[k]
     fake.close()
   }
 })
@@ -122,9 +122,9 @@ test('Sign in with Apple: a signed client secret and the form-post return', asyn
       assert.ok(crypto.verify('sha256', Buffer.from(`${h}.${c}`), { key: publicKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(sig, 'base64url')))
       const header = JSON.parse(Buffer.from(h, 'base64url'))
       const claims = JSON.parse(Buffer.from(c, 'base64url'))
-      assert.deepEqual([header.alg, header.kid, claims.iss, claims.sub, claims.aud], ['ES256', 'KEY123', 'TEAM9', 'com.example.orbit', 'https://appleid.apple.com'])
+      assert.deepEqual([header.alg, header.kid, claims.iss, claims.sub, claims.aud], ['ES256', 'KEY123', 'TEAM9', 'com.example.eloterm', 'https://appleid.apple.com'])
       assert.equal(form.get('code'), 'apple-code')
-      return json(res, 200, { access_token: 'a', id_token: jwt({ iss: 'https://appleid.apple.com', aud: 'com.example.orbit', sub: '001234.abcd', email: 'lin@privaterelay.appleid.com', email_verified: 'true', exp: Math.floor(Date.now() / 1000) + 60 }) })
+      return json(res, 200, { access_token: 'a', id_token: jwt({ iss: 'https://appleid.apple.com', aud: 'com.example.eloterm', sub: '001234.abcd', email: 'lin@privaterelay.appleid.com', email_verified: 'true', exp: Math.floor(Date.now() / 1000) + 60 }) })
     }
     res.writeHead(404)
     res.end()
@@ -132,9 +132,9 @@ test('Sign in with Apple: a signed client secret and the form-post return', asyn
   await new Promise((r) => fake.listen(0, '127.0.0.1', r))
   base = `http://127.0.0.1:${fake.address().port}`
   Object.assign(process.env, {
-    ORBIT_APPLE_CLIENT_ID: 'com.example.orbit', ORBIT_APPLE_TEAM_ID: 'TEAM9', ORBIT_APPLE_KEY_ID: 'KEY123', ORBIT_APPLE_AUTH: base,
+    ELOTERM_APPLE_CLIENT_ID: 'com.example.eloterm', ELOTERM_APPLE_TEAM_ID: 'TEAM9', ELOTERM_APPLE_KEY_ID: 'KEY123', ELOTERM_APPLE_AUTH: base,
     // keys are often pasted into an environment file with escaped line breaks
-    ORBIT_APPLE_PRIVATE_KEY: privateKey.export({ type: 'pkcs8', format: 'pem' }).replace(/\n/g, '\\n'),
+    ELOTERM_APPLE_PRIVATE_KEY: privateKey.export({ type: 'pkcs8', format: 'pem' }).replace(/\n/g, '\\n'),
   })
   // Apple's page posts a form back to the server; this browser does what that form does
   const apple = async (start) => {
@@ -159,7 +159,7 @@ test('Sign in with Apple: a signed client secret and the form-post return', asyn
     const stray = await fetch(`${url}/auth/callback/github`, { method: 'POST', body: 'state=x' })
     assert.equal(stray.status, 404)
   } finally {
-    for (const k of ['ORBIT_APPLE_CLIENT_ID', 'ORBIT_APPLE_TEAM_ID', 'ORBIT_APPLE_KEY_ID', 'ORBIT_APPLE_AUTH', 'ORBIT_APPLE_PRIVATE_KEY']) delete process.env[k]
+    for (const k of ['ELOTERM_APPLE_CLIENT_ID', 'ELOTERM_APPLE_TEAM_ID', 'ELOTERM_APPLE_KEY_ID', 'ELOTERM_APPLE_AUTH', 'ELOTERM_APPLE_PRIVATE_KEY']) delete process.env[k]
     fake.close()
   }
 })
@@ -210,7 +210,7 @@ function authenticator() {
 }
 
 test('passkeys: create an account, sign in on another device, refuse replays and other sites', async () => {
-  const site = new OrbitServer({ dbFile: path.join(root, 'passkeys.sqlite') })
+  const site = new ElotermServer({ dbFile: path.join(root, 'passkeys.sqlite') })
   const port = await site.listen(0)
   site.publicUrl = `http://localhost:${port}` // passkeys need a name, not an IP address
   const direct = `http://127.0.0.1:${port}`
@@ -236,7 +236,7 @@ test('passkeys: create an account, sign in on another device, refuse replays and
       if (tamper) credential = tamper(credential, options.body)
       const done = await post('/auth/passkey/verify', { state, mode, credential })
       if (done.status !== 200) throw new Error(done.body.error)
-      if (done.body.next.startsWith('orbit://')) linkTo(done.body.next) // the system hands the link to the app
+      if (done.body.next.startsWith('eloterm://')) linkTo(done.body.next) // the system hands the link to the app
       else await fetch(done.body.next.replace(origin, direct))
     }
     let linkTo = () => {}
@@ -290,17 +290,17 @@ test('passkeys: create an account, sign in on another device, refuse replays and
     assert.equal(site.store.db.prepare('SELECT COUNT(*) AS n FROM passkeys WHERE account_id = ?').get(created.account.id).n, 2)
     await assert.rejects(owner.unlink('passkey'), /only way/)
 
-    // an installed app is sent back by its orbit:// link instead of a loopback address
+    // an installed app is sent back by its eloterm:// link instead of a loopback address
     const installed = client('pk7', browser('get'))
     installed.useLink = () => true
     linkTo = (link) => {
-      assert.match(link, /^orbit:\/\/auth\/callback\?code=/)
+      assert.match(link, /^eloterm:\/\/auth\/callback\?code=/)
       assert.equal(installed.handleLink(link.replace(/state=[^&]+/, 'state=wrong')), false, 'a link for another sign-in is ignored')
       assert.equal(installed.handleLink(link), true)
     }
     assert.equal((await installed.signIn('passkey')).account.id, created.account.id)
     // only that exact link is accepted as a return address
-    const stray = await fetch(`${direct}/auth/start?${new URLSearchParams({ provider: 'passkey', code_challenge: 'c'.repeat(43), redirect_uri: 'orbit://evil/callback', state: 's' })}`)
+    const stray = await fetch(`${direct}/auth/start?${new URLSearchParams({ provider: 'passkey', code_challenge: 'c'.repeat(43), redirect_uri: 'eloterm://evil/callback', state: 's' })}`)
     assert.equal(stray.status, 400)
   } finally {
     site.close()

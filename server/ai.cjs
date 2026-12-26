@@ -1,16 +1,16 @@
-// Orbit AI (RFC 0008, RFC 0005): for signed-in devices, the server passes Anthropic Messages API requests on with the
-// operator's own key, so people can use AI without a key of their own. Off unless ORBIT_AI_ANTHROPIC_KEY is set.
+// Eloterm AI (RFC 0008, RFC 0005): for signed-in devices, the server passes Anthropic Messages API requests on with the
+// operator's own key, so people can use AI without a key of their own. Off unless ELOTERM_AI_ANTHROPIC_KEY is set.
 // Requests and replies pass through and are never stored or logged; only a per-account count of requests per day is
 // kept, for the daily limit. Unlike sync and live sessions this is not end-to-end encrypted: the model provider has to
-// read the question, so the app says so before anyone chooses Orbit AI (RFC 0010).
+// read the question, so the app says so before anyone chooses Eloterm AI (RFC 0010).
 const UPSTREAM_TIMEOUT_MS = 10 * 60 * 1000
 
 function config(env = process.env) {
   return {
-    key: env.ORBIT_AI_ANTHROPIC_KEY || null,
-    upstream: (env.ORBIT_AI_UPSTREAM || 'https://api.anthropic.com').replace(/\/$/, ''),
-    models: (env.ORBIT_AI_MODELS || 'claude-opus-5-5,claude-sonnet-5-5,claude-haiku-5-5').split(',').map((m) => m.trim()).filter(Boolean),
-    dailyRequests: Number(env.ORBIT_AI_DAILY_REQUESTS) || 300,
+    key: env.ELOTERM_AI_ANTHROPIC_KEY || null,
+    upstream: (env.ELOTERM_AI_UPSTREAM || 'https://api.anthropic.com').replace(/\/$/, ''),
+    models: (env.ELOTERM_AI_MODELS || 'claude-opus-5-5,claude-sonnet-5-5,claude-haiku-5-5').split(',').map((m) => m.trim()).filter(Boolean),
+    dailyRequests: Number(env.ELOTERM_AI_DAILY_REQUESTS) || 300,
   }
 }
 
@@ -26,8 +26,8 @@ function tokenOf(req) {
 async function handle(server, req, res, p, search) {
   const ai = config()
   const device = server.store.deviceByToken(tokenOf(req))
-  if (!device) return server.json(res, 401, { type: 'error', error: { type: 'authentication_error', message: 'Sign in to your Orbit account to use Orbit AI.' } })
-  if (!ai.key) return server.json(res, 404, { type: 'error', error: { type: 'not_found_error', message: 'This Orbit server does not offer Orbit AI.' } })
+  if (!device) return server.json(res, 401, { type: 'error', error: { type: 'authentication_error', message: 'Sign in to your Eloterm account to use Eloterm AI.' } })
+  if (!ai.key) return server.json(res, 404, { type: 'error', error: { type: 'not_found_error', message: 'This Eloterm server does not offer Eloterm AI.' } })
   const used = server.store.aiUsage(device.accountId, today())
 
   if (req.method === 'GET' && p === '/ai') {
@@ -40,10 +40,10 @@ async function handle(server, req, res, p, search) {
   if (req.method === 'POST' && p === '/ai/v1/messages') {
     const body = await server.body(req)
     if (!ai.models.includes(body.model)) {
-      return server.json(res, 400, { type: 'error', error: { type: 'invalid_request_error', message: `Orbit AI offers ${ai.models.join(', ')}.` } })
+      return server.json(res, 400, { type: 'error', error: { type: 'invalid_request_error', message: `Eloterm AI offers ${ai.models.join(', ')}.` } })
     }
     if (used >= ai.dailyRequests) {
-      return server.json(res, 429, { type: 'error', error: { type: 'rate_limit_error', message: `You have used today's ${ai.dailyRequests} Orbit AI requests. They reset at midnight UTC.` } })
+      return server.json(res, 429, { type: 'error', error: { type: 'rate_limit_error', message: `You have used today's ${ai.dailyRequests} Eloterm AI requests. They reset at midnight UTC.` } })
     }
     server.store.countAiRequest(device.accountId, today())
     const headers = { 'content-type': 'application/json', 'x-api-key': ai.key, 'anthropic-version': req.headers['anthropic-version'] || '2023-06-01' }
@@ -57,9 +57,9 @@ async function handle(server, req, res, p, search) {
       for await (const chunk of upstream.body) res.write(chunk)
       res.end()
     } catch (error) {
-      if (!res.headersSent) server.json(res, 502, { type: 'error', error: { type: 'api_error', message: 'Orbit AI could not reach the model provider.' } })
+      if (!res.headersSent) server.json(res, 502, { type: 'error', error: { type: 'api_error', message: 'Eloterm AI could not reach the model provider.' } })
       else res.end()
-      if (error.name !== 'AbortError') process.stderr.write(`orbit ai: ${error.message}\n`) // never the request itself
+      if (error.name !== 'AbortError') process.stderr.write(`eloterm ai: ${error.message}\n`) // never the request itself
     } finally {
       clearTimeout(timer)
     }

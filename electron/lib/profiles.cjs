@@ -1,5 +1,5 @@
 // Terminal profiles (RFC 0003): a named way to start a terminal, either a shell (a program, its arguments and a folder)
-// or an SSH connection run by the person's own `ssh`. Orbit never holds SSH passwords or keys: `ssh` asks for them in
+// or an SSH connection run by the person's own `ssh`. Eloterm never holds SSH passwords or keys: `ssh` asks for them in
 // the terminal, and a key file is only a path. Profiles sync with the settings (RFC 0009); nothing in them is secret.
 const fs = require('node:fs')
 const os = require('node:os')

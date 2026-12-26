@@ -1,6 +1,6 @@
-# Running the Orbit server
+# Running the Eloterm server
 
-The Orbit server is one Node.js process with the account service (RFC 0005), the end-to-end encrypted sync store and
+The Eloterm server is one Node.js process with the account service (RFC 0005), the end-to-end encrypted sync store and
 the session relay (RFC 0009), and the web client. It needs Node.js 24 or newer (for `node:sqlite`) and the project's
 `node_modules`. It stores everything in one SQLite file. Synced data arrives already encrypted; the server cannot read
 it ([RFC 0010](../rfcs/0010-security-and-privacy.md)).
@@ -20,7 +20,7 @@ npm run server:dev
 ```
 
 It listens on `http://127.0.0.1:8787`, the address the app uses by default. To use another server, change **Settings →
-General → Orbit service** (or set `ORBIT_SERVER_URL` when starting the app).
+General → Eloterm service** (or set `ELOTERM_SERVER_URL` when starting the app).
 
 ## Settings
 
@@ -28,21 +28,21 @@ All settings come from the environment.
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `ORBIT_SERVER_PORT` | `8787` | Port to listen on. |
-| `ORBIT_SERVER_HOST` | `127.0.0.1` | Address to listen on. Keep it local and put an HTTPS proxy in front. |
-| `ORBIT_SERVER_URL` | `http://<host>:<port>` | The public address people reach, for example `https://orbit.example.com`. Sign-in providers send people back to `<this>/auth/callback/<provider>`. |
-| `ORBIT_SERVER_DB` | `./orbit-server.sqlite` | The database file. |
-| `ORBIT_DEV_PROVIDER` | off | `1` turns on the development sign-in. Never in production. |
-| `ORBIT_<PROVIDER>_CLIENT_ID`, `ORBIT_<PROVIDER>_CLIENT_SECRET` | none | Turns on GITHUB, GOOGLE, MICROSOFT or GITLAB sign-in. See [sign-in providers](../integrations/sign-in-providers.md). |
-| `ORBIT_MICROSOFT_TENANT` | `common` | Microsoft tenant: `common`, `consumers`, `organizations` or a tenant id. |
-| `ORBIT_GITLAB_URL` | `https://gitlab.com` | A self-hosted GitLab. |
-| `ORBIT_OIDC_ISSUER`, `ORBIT_OIDC_CLIENT_ID`, `ORBIT_OIDC_CLIENT_SECRET`, `ORBIT_OIDC_NAME` | none | Turns on company sign-in through an OpenID Connect provider, shown under `ORBIT_OIDC_NAME`. |
-| `ORBIT_APPLE_CLIENT_ID`, `ORBIT_APPLE_TEAM_ID`, `ORBIT_APPLE_KEY_ID`, `ORBIT_APPLE_PRIVATE_KEY` | none | Turns on Sign in with Apple. |
-| `ORBIT_PASSKEYS` | on | `0` turns passkeys off. They are offered only when `ORBIT_SERVER_URL` is https with a host name, or `localhost`. |
-| `ORBIT_AI_ANTHROPIC_KEY` | none | Turns on Orbit AI: signed-in devices use AI through this server with this Anthropic key (RFC 0008). |
-| `ORBIT_AI_MODELS` | `claude-opus-5-5,claude-sonnet-5-5,claude-haiku-5-5` | Models Orbit AI offers. |
-| `ORBIT_AI_DAILY_REQUESTS` | `300` | Orbit AI requests per account per day (UTC). |
-| `ORBIT_AI_UPSTREAM` | `https://api.anthropic.com` | Where Orbit AI requests go (a proxy or a test fake). |
+| `ELOTERM_SERVER_PORT` | `8787` | Port to listen on. |
+| `ELOTERM_SERVER_HOST` | `127.0.0.1` | Address to listen on. Keep it local and put an HTTPS proxy in front. |
+| `ELOTERM_SERVER_URL` | `http://<host>:<port>` | The public address people reach, for example `https://eloterm.example.com`. Sign-in providers send people back to `<this>/auth/callback/<provider>`. |
+| `ELOTERM_SERVER_DB` | `./orbit-server.sqlite` | The database file. |
+| `ELOTERM_DEV_PROVIDER` | off | `1` turns on the development sign-in. Never in production. |
+| `ELOTERM_<PROVIDER>_CLIENT_ID`, `ELOTERM_<PROVIDER>_CLIENT_SECRET` | none | Turns on GITHUB, GOOGLE, MICROSOFT or GITLAB sign-in. See [sign-in providers](../integrations/sign-in-providers.md). |
+| `ELOTERM_MICROSOFT_TENANT` | `common` | Microsoft tenant: `common`, `consumers`, `organizations` or a tenant id. |
+| `ELOTERM_GITLAB_URL` | `https://gitlab.com` | A self-hosted GitLab. |
+| `ELOTERM_OIDC_ISSUER`, `ELOTERM_OIDC_CLIENT_ID`, `ELOTERM_OIDC_CLIENT_SECRET`, `ELOTERM_OIDC_NAME` | none | Turns on company sign-in through an OpenID Connect provider, shown under `ELOTERM_OIDC_NAME`. |
+| `ELOTERM_APPLE_CLIENT_ID`, `ELOTERM_APPLE_TEAM_ID`, `ELOTERM_APPLE_KEY_ID`, `ELOTERM_APPLE_PRIVATE_KEY` | none | Turns on Sign in with Apple. |
+| `ELOTERM_PASSKEYS` | on | `0` turns passkeys off. They are offered only when `ELOTERM_SERVER_URL` is https with a host name, or `localhost`. |
+| `ELOTERM_AI_ANTHROPIC_KEY` | none | Turns on Eloterm AI: signed-in devices use AI through this server with this Anthropic key (RFC 0008). |
+| `ELOTERM_AI_MODELS` | `claude-opus-5-5,claude-sonnet-5-5,claude-haiku-5-5` | Models Eloterm AI offers. |
+| `ELOTERM_AI_DAILY_REQUESTS` | `300` | Eloterm AI requests per account per day (UTC). |
+| `ELOTERM_AI_UPSTREAM` | `https://api.anthropic.com` | Where Eloterm AI requests go (a proxy or a test fake). |
 
 ## Production
 
@@ -50,18 +50,18 @@ All settings come from the environment.
   and the relay must never travel over plain HTTP outside the machine.
 - Run it as its own system user with the database in a folder only that user can read; back up the SQLite file (with
   `sqlite3 orbit-server.sqlite ".backup backup.sqlite"` while it runs).
-- Keep `ORBIT_DEV_PROVIDER` unset.
+- Keep `ELOTERM_DEV_PROVIDER` unset.
 - Health check: `GET /health` answers `{"ok":true}`.
 
 Example Caddy site:
 
 ```text
-orbit.example.com {
+eloterm.example.com {
   reverse_proxy 127.0.0.1:8787
 }
 ```
 
-## Orbit's test server
+## Eloterm's test server
 
 A test server runs at `https://orbit.nkuvu.com` (since 25 December 2026), for trying the relay and sync between real
 devices. Sign-in is by passkey only; no OAuth app is registered and the development sign-in is off.
@@ -69,8 +69,8 @@ devices. Sign-in is by passkey only; no OAuth app is registered and the developm
 - It runs in the container from `deploy/server/` (Compose project `orbit`, folder `~/orbit-server`) on a VM shared
   with another service, whose Caddy also serves this address.
 - That Caddy runs a small wrapper config, `orbit/Caddyfile` in the other service's deploy folder: it imports the
-  service's own Caddyfile and adds the Orbit site. `docker-compose.override.yml` there mounts it. Deleting both and
-  recreating that Caddy container removes Orbit's site; the other service's own files are untouched.
+  service's own Caddyfile and adds the Eloterm site. `docker-compose.override.yml` there mounts it. Deleting both and
+  recreating that Caddy container removes Eloterm's site; the other service's own files are untouched.
 - To update: build the web client, copy `server/`, `dist/` and `deploy/server/` into `~/orbit-server`, then run
   `sudo docker compose -p orbit up -d --build` in `~/orbit-server/deploy/server`.
 - After an update, check the whole workflow against it with `npm run test:e2e -- https://orbit.nkuvu.com` (a throwaway
@@ -84,14 +84,14 @@ and the approved devices, each with a way to remove it.
 
 **Opening your terminal from another device** through this server, step by step:
 
-1. In Orbit Terminal, set **Settings → General → Orbit service** to `https://orbit.nkuvu.com`. A host started before
-   the relay existed must be restarted: the menu (≡ at the top of the rail) → **File → End All Sessions and Quit**, then start Orbit again.
+1. In Eloterm, set **Settings → General → Eloterm service** to `https://orbit.nkuvu.com`. A host started before
+   the relay existed must be restarted: the menu (≡ at the top of the rail) → **File → End All Sessions and Quit**, then start Eloterm again.
 2. Open **Account** (the person in the rail) and sign in, either way:
    - **Sign in with Passkey**: the browser opens the passkey page. The first time, type a name and **Create an account
      with a passkey**; after that, **Sign in with a passkey**. The browser says *Signed in* and the app shows the account.
    - **Sign in with a code**: the app shows a code such as `BCDF-GHJK` and the address `https://orbit.nkuvu.com/device`.
      Open it on any device, enter the code, choose **Passkey** and sign in. The app continues on its own.
-3. Turn on **Share running sessions through the Orbit relay**. The panel says *Connected.* and shows this device's
+3. Turn on **Share running sessions through the Eloterm relay**. The panel says *Connected.* and shows this device's
    fingerprint.
 4. On the other device, open `https://orbit.nkuvu.com/web/`, **Sign in with Passkey** (the same passkey, synced by the
    browser or password manager) and choose this machine. The page shows two fingerprints.
@@ -103,6 +103,6 @@ and the approved devices, each with a way to remove it.
 
 Accounts (name, email from the provider), linked providers (provider and its user id), passkeys (public key and signature counter only), devices (name, times, a SHA-256
 hash of the token), short-lived sign-in and pairing records, sync items as ciphertext with a version number, and with
-Orbit AI on, a count of AI requests per account per day (kept a week). Orbit AI questions and answers pass through and
+Eloterm AI on, a count of AI requests per account per day (kept a week). Eloterm AI questions and answers pass through and
 are never stored or logged.
 Deleting an account deletes all of it.

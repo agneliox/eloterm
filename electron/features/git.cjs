@@ -248,18 +248,18 @@ function parseRemote(url) {
 }
 
 function apiBase(kind, settings) {
-  if (kind === 'github') return process.env.ORBIT_GITHUB_API || 'https://api.github.com'
-  return `${process.env.ORBIT_GITLAB_URL || settings.git.codeHost.gitlab.baseUrl || 'https://gitlab.com'}/api/v4`
+  if (kind === 'github') return process.env.ELOTERM_GITHUB_API || 'https://api.github.com'
+  return `${process.env.ELOTERM_GITLAB_URL || settings.git.codeHost.gitlab.baseUrl || 'https://gitlab.com'}/api/v4`
 }
 
 function oauthBase(kind, settings) {
-  if (kind === 'github') return process.env.ORBIT_GITHUB_OAUTH || 'https://github.com'
-  return process.env.ORBIT_GITLAB_URL || settings.git.codeHost.gitlab.baseUrl || 'https://gitlab.com'
+  if (kind === 'github') return process.env.ELOTERM_GITHUB_OAUTH || 'https://github.com'
+  return process.env.ELOTERM_GITLAB_URL || settings.git.codeHost.gitlab.baseUrl || 'https://gitlab.com'
 }
 
 function clientId(kind, settings) {
-  if (kind === 'github') return process.env.ORBIT_GITHUB_CLIENT_ID || settings.git.codeHost.github.clientId
-  return process.env.ORBIT_GITLAB_CLIENT_ID || settings.git.codeHost.gitlab.clientId
+  if (kind === 'github') return process.env.ELOTERM_GITHUB_CLIENT_ID || settings.git.codeHost.github.clientId
+  return process.env.ELOTERM_GITLAB_CLIENT_ID || settings.git.codeHost.gitlab.clientId
 }
 
 async function api(kind, settings, token, path, options = {}) {
@@ -279,7 +279,7 @@ async function api(kind, settings, token, path, options = {}) {
 // OAuth device authorization (RFC 8628): works without a browser inside the app and needs no client secret.
 async function deviceSignIn(kind, settings, onCode, { sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const id = clientId(kind, settings)
-  if (!id) throw new Error(`No ${kind === 'github' ? 'GitHub' : 'GitLab'} OAuth app is set up. Add its client ID in Settings, or set ORBIT_${kind.toUpperCase()}_CLIENT_ID.`)
+  if (!id) throw new Error(`No ${kind === 'github' ? 'GitHub' : 'GitLab'} OAuth app is set up. Add its client ID in Settings, or set ELOTERM_${kind.toUpperCase()}_CLIENT_ID.`)
   const base = oauthBase(kind, settings)
   const codeUrl = kind === 'github' ? `${base}/login/device/code` : `${base}/oauth/authorize_device`
   const tokenUrl = kind === 'github' ? `${base}/login/oauth/access_token` : `${base}/oauth/token`

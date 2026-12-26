@@ -10,7 +10,7 @@ const root = tempDirs('host')
 process.env.HOME = path.join(root, 'home') // no personal ~/.bashrc in tests
 fs.mkdirSync(process.env.HOME, { recursive: true })
 process.env.SHELL = '/bin/bash'
-process.env.ORBIT_HOST_IDLE_MS = '600000'
+process.env.ELOTERM_HOST_IDLE_MS = '600000'
 
 const paths = require('../electron/lib/paths.cjs')
 const { Host, serveLocal } = require('../electron/host/host.cjs')
@@ -56,7 +56,7 @@ test('connects and creates a bash session with shell integration', { timeout: 15
 
 test('records commands with exit code, folder and duration; ignores a leading space', { timeout: 15000 }, async () => {
   const session = await newSession()
-  await client.request({ t: 'input', id: session.id, data: 'echo hello-orbit\r' })
+  await client.request({ t: 'input', id: session.id, data: 'echo hello-eloterm\r' })
   await waitFor(() => commandsFor(session.id).length >= 1)
   await client.request({ t: 'input', id: session.id, data: 'false\r' })
   await waitFor(() => commandsFor(session.id).length >= 2)
@@ -66,17 +66,17 @@ test('records commands with exit code, folder and duration; ignores a leading sp
   await waitFor(() => events.some((e) => e.t === 'cwd' && e.id === session.id && e.cwd.endsWith('/sub')))
 
   const [first, second, third] = commandsFor(session.id)
-  assert.equal(first.command, 'echo hello-orbit')
+  assert.equal(first.command, 'echo hello-eloterm')
   assert.equal(first.exitCode, 0)
   assert.equal(first.cwd, process.env.HOME)
-  assert.ok(first.outputTail.includes('hello-orbit'))
+  assert.ok(first.outputTail.includes('hello-eloterm'))
   assert.equal(second.command, 'false')
   assert.equal(second.exitCode, 1)
   assert.equal(third.recorded, false)
   assert.equal(third.command, null)
 
   const saved = host.history.search({ sessionId: session.id })
-  assert.deepEqual(saved.map((e) => e.command).sort(), ['echo hello-orbit', 'false', 'mkdir -p sub && cd sub'])
+  assert.deepEqual(saved.map((e) => e.command).sort(), ['echo hello-eloterm', 'false', 'mkdir -p sub && cd sub'])
 })
 
 test('masks secrets before saving to history', { timeout: 15000 }, async () => {

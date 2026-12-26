@@ -1,7 +1,7 @@
 // The process panel (RFC 0003): what runs in the focused session, its figures, and its recent commands.
 import { useEffect, useState } from 'react'
 import { Copy, Play } from 'lucide-react'
-import { orbit, formatBytes, formatDuration } from '../bus'
+import { eloterm, formatBytes, formatDuration } from '../bus'
 import type { CommandEntry, SessionStats } from '../types'
 
 type Props = {
@@ -14,7 +14,7 @@ export function ProcessPanel({ sessionId, commands, onRun }: Props) {
   const [stats, setStats] = useState<SessionStats | null>(null)
 
   useEffect(() => {
-    const bridge = orbit()
+    const bridge = eloterm()
     if (!bridge || !sessionId) return
     let alive = true
     const load = () => {

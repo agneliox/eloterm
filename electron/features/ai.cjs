@@ -116,9 +116,9 @@ function resolveModel(ai, task) {
   return { provider: ai.provider, model: ai.provider ? ai.models[ai.provider] : '' }
 }
 
-// Orbit AI uses the account's server and this device's token instead of a key of its own (RFC 0008).
-function orbitServer(settings) {
-  return (process.env.ORBIT_SERVER_URL || settings.get().account.server).replace(/\/$/, '')
+// Eloterm AI uses the account's server and this device's token instead of a key of its own (RFC 0008).
+function elotermServer(settings) {
+  return (process.env.ELOTERM_SERVER_URL || settings.get().account.server).replace(/\/$/, '')
 }
 const keyFor = (keychain, id) => keychain.getSecret(id === 'orbit' ? 'account.token' : `ai.${id}`)
 
@@ -134,7 +134,7 @@ function register({ ipcMain, settings, host, keychain, send, getHistory }) {
     const id = provider || choice.provider
     if (!id) throw new Error('Choose an AI provider in Settings, AI.')
     const key = await keyFor(keychain, id)
-    const baseUrl = id === 'orbit' ? orbitServer(settings) : ai.baseUrls[id] || ''
+    const baseUrl = id === 'orbit' ? elotermServer(settings) : ai.baseUrls[id] || ''
     return createConversation({ provider: id, key, model: provider ? ai.models[id] : choice.model, baseUrl, system, tools })
   }
 
@@ -191,7 +191,7 @@ function register({ ipcMain, settings, host, keychain, send, getHistory }) {
   ipcMain.handle('ai:test-provider', async (_event, provider) => {
     const ai = settings.get().ai
     const key = await keyFor(keychain, provider)
-    return testProvider({ provider, key, baseUrl: provider === 'orbit' ? orbitServer(settings) : ai.baseUrls[provider] || '' })
+    return testProvider({ provider, key, baseUrl: provider === 'orbit' ? elotermServer(settings) : ai.baseUrls[provider] || '' })
   })
 
   // local models on this computer, offered when no provider is chosen yet (RFC 0008)
@@ -237,7 +237,7 @@ function register({ ipcMain, settings, host, keychain, send, getHistory }) {
   ipcMain.handle('ai:mcp-status', () => mcp.status())
   ipcMain.handle('ai:agent-history', () => readAgentLog())
 
-  // Orbit as an MCP server for outside agents (RFC 0008): the host keeps the switch and the approved names.
+  // Eloterm as an MCP server for outside agents (RFC 0008): the host keeps the switch and the approved names.
   const AGENT_ACTIONS = new Set(['status', 'configure', 'approve', 'deny', 'revoke'])
   ipcMain.handle('ai:agents', (_event, action, value) => {
     if (!AGENT_ACTIONS.has(action)) throw new Error('Unknown action.')

@@ -2,7 +2,7 @@
 // here or on another signed-in device. Private tabs are never saved (RFC 0010).
 import { useEffect, useState } from 'react'
 import { FolderOpen, Trash2, X } from 'lucide-react'
-import { errorText, orbit, formatDate, shortPath } from '../bus'
+import { errorText, eloterm, formatDate, shortPath } from '../bus'
 import type { SavedWorkspace } from '../types'
 import type { SavedLayout } from '../layout'
 
@@ -25,7 +25,7 @@ export function WorkspacesDialog({ home, current, syncing, onOpen, onClose }: Pr
   const terminalCount = saveable.reduce((n, t) => n + t.panes.length, 0)
 
   useEffect(() => {
-    const bridge = orbit()
+    const bridge = eloterm()
     if (!bridge) return
     bridge.workspaces.list().then(setList)
     return bridge.workspaces.onChange(setList)
@@ -33,7 +33,7 @@ export function WorkspacesDialog({ home, current, syncing, onOpen, onClose }: Pr
 
   const save = () => {
     setError(null)
-    orbit()?.workspaces.save(name, current).then(() => setName('')).catch((e: Error) => setError(errorText(e)))
+    eloterm()?.workspaces.save(name, current).then(() => setName('')).catch((e: Error) => setError(errorText(e)))
   }
 
   return (
@@ -75,7 +75,7 @@ export function WorkspacesDialog({ home, current, syncing, onOpen, onClose }: Pr
               </span>
               {confirmDelete === w.id ? (
                 <>
-                  <button className="text-button danger" onClick={() => orbit()?.workspaces.delete(w.id).then(() => setConfirmDelete(null))}>Delete</button>
+                  <button className="text-button danger" onClick={() => eloterm()?.workspaces.delete(w.id).then(() => setConfirmDelete(null))}>Delete</button>
                   <button className="text-button" onClick={() => setConfirmDelete(null)}>Cancel</button>
                 </>
               ) : (

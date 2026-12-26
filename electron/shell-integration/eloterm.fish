@@ -1,15 +1,15 @@
-# Orbit Terminal shell integration for Fish (RFC 0006).
+# Eloterm shell integration for Fish (RFC 0006).
 # Loaded with `fish --init-command 'source <this file>'`, which runs after the person's own config.fish. It adds marks
 # that tell the terminal where each command starts and ends, its exit code and the current folder. Fish itself never
-# saves a command typed with a leading space; the same rule applies to Orbit's history.
-if set -q __orbit_loaded; or not status is-interactive
+# saves a command typed with a leading space; the same rule applies to Eloterm's history.
+if set -q __eloterm_loaded; or not status is-interactive
     return 0
 end
-set -g __orbit_loaded 1
-set -g __orbit_running 0
-set -g __orbit_status 0
+set -g __eloterm_loaded 1
+set -g __eloterm_running 0
+set -g __eloterm_status 0
 
-function __orbit_escape
+function __eloterm_escape
     set -l s (string replace -a -- '\\' '\\\\' $argv[1] | string collect)
     set s (string replace -a -- ';' '\\x3b' $s | string collect)
     set s (string replace -a -- \n '\\x0a' $s | string collect)
@@ -18,24 +18,24 @@ function __orbit_escape
     printf '%s' $s
 end
 
-function __orbit_preexec --on-event fish_preexec
+function __eloterm_preexec --on-event fish_preexec
     if string match -q -- ' *' $argv[1]
         printf '\e]633;U\a'
     else
-        printf '\e]633;E;%s\a' (__orbit_escape $argv[1])
+        printf '\e]633;E;%s\a' (__eloterm_escape $argv[1])
     end
     printf '\e]133;C\a'
-    set -g __orbit_running 1
+    set -g __eloterm_running 1
 end
 
-function __orbit_postexec --on-event fish_postexec
-    set -g __orbit_status $status
+function __eloterm_postexec --on-event fish_postexec
+    set -g __eloterm_status $status
 end
 
-function __orbit_prompt --on-event fish_prompt
-    if test $__orbit_running = 1
-        printf '\e]133;D;%s\a' $__orbit_status
-        set -g __orbit_running 0
+function __eloterm_prompt --on-event fish_prompt
+    if test $__eloterm_running = 1
+        printf '\e]133;D;%s\a' $__eloterm_status
+        set -g __eloterm_running 0
     end
     printf '\e]7;file://%s%s\a' $hostname (string escape --style=url -- $PWD)
     printf '\e]133;A\a'

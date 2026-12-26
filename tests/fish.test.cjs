@@ -1,7 +1,7 @@
 // Fish shell integration (RFC 0006), end to end with a real Fish on a pseudo-terminal: the person's own config.fish
 // still loads; commands are recorded with exit code and folder; a leading space keeps a command out; folders with
 // spaces and commands with semicolons survive the escaping; a private terminal leaves no Fish history file.
-// Runs when Fish is on PATH, or ORBIT_TEST_FISH names one. Run under Electron's Node (npm run test:host).
+// Runs when Fish is on PATH, or ELOTERM_TEST_FISH names one. Run under Electron's Node (npm run test:host).
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -10,7 +10,7 @@ const { execFileSync } = require('node:child_process')
 const { tempDirs, waitFor } = require('./helpers.cjs')
 
 function findFish() {
-  if (process.env.ORBIT_TEST_FISH) return process.env.ORBIT_TEST_FISH
+  if (process.env.ELOTERM_TEST_FISH) return process.env.ELOTERM_TEST_FISH
   try {
     return execFileSync('sh', ['-c', 'command -v fish'], { encoding: 'utf8' }).trim() || null
   } catch {
@@ -27,7 +27,7 @@ fs.mkdirSync(path.join(process.env.HOME, 'sub dir'), { recursive: true })
 fs.mkdirSync(path.join(process.env.XDG_CONFIG_HOME, 'fish'), { recursive: true })
 fs.writeFileSync(path.join(process.env.XDG_CONFIG_HOME, 'fish', 'config.fish'), 'set -gx FROM_USER_CONFIG 1\nfunction fish_prompt; printf "fish-prompt> "; end\n')
 if (fish) process.env.SHELL = fish
-process.env.ORBIT_HOST_IDLE_MS = '600000'
+process.env.ELOTERM_HOST_IDLE_MS = '600000'
 
 const paths = require('../electron/lib/paths.cjs')
 const { Host, serveLocal } = require('../electron/host/host.cjs')
@@ -48,7 +48,7 @@ test.after(async () => {
   host.history.close()
 })
 
-test('fish: history, exit codes, hidden commands, folders, run and private mode', { timeout: 30000, skip: fish ? false : 'no fish on this machine (set ORBIT_TEST_FISH)' }, async (t) => {
+test('fish: history, exit codes, hidden commands, folders, run and private mode', { timeout: 30000, skip: fish ? false : 'no fish on this machine (set ELOTERM_TEST_FISH)' }, async (t) => {
   host = new Host()
   serveLocal(host, paths.socketPath())
   client = new HostClient()
@@ -73,7 +73,7 @@ test('fish: history, exit codes, hidden commands, folders, run and private mode'
 
   const c = commandsFor(s.id)
   assert.equal(c[0].command, 'echo user=$FROM_USER_CONFIG')
-  // An unpacked copy of Fish that cannot find its own files refuses to read any config.fish; that is Fish, not Orbit.
+  // An unpacked copy of Fish that cannot find its own files refuses to read any config.fish; that is Fish, not Eloterm.
   const fishReadsConfig = !host.sessions.get(s.id).snapshot().includes('cannot find its asset files')
   if (fishReadsConfig) assert.ok(host.sessions.get(s.id).snapshot().includes('user=1'), "the person's own config.fish loads")
   else t.diagnostic('this Fish cannot find its asset files, so config.fish loading was not checked')
@@ -84,7 +84,7 @@ test('fish: history, exit codes, hidden commands, folders, run and private mode'
   assert.equal(result.exitCode, 1)
   assert.equal(result.outputTail.trim(), 'run-ok')
 
-  // a private terminal: nothing in Orbit's history, nothing in Fish's own history file
+  // a private terminal: nothing in Eloterm's history, nothing in Fish's own history file
   const historyFile = path.join(process.env.XDG_DATA_HOME, 'fish', 'fish_history')
   const before = fs.existsSync(historyFile) ? fs.readFileSync(historyFile, 'utf8') : ''
   const p = await client.request({ t: 'create', options: { private: true, cols: 100, rows: 30, cwd: process.env.HOME } })

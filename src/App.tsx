@@ -1,5 +1,5 @@
-// The Orbit Terminal window (RFC 0003): tabs, split panes in each tab, the side panel, the status
-// bar and the dialogs. Real shells come from the Orbit host through the Electron bridge (RFC 0002).
+// The Eloterm window (RFC 0003): tabs, split panes in each tab, the side panel, the status
+// bar and the dialogs. Real shells come from the Eloterm host through the Electron bridge (RFC 0002).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react'
 import {
@@ -22,7 +22,7 @@ import {
 } from 'lucide-react'
 import './App.css'
 import { terminalTheme } from './theme'
-import { onHostEvent, orbit } from './bus'
+import { onHostEvent, eloterm } from './bus'
 import { TerminalPane } from './components/TerminalPane'
 import type { PaneHandle } from './components/TerminalPane'
 import { ProcessPanel } from './components/ProcessPanel'
@@ -68,7 +68,7 @@ function stripOsc(data: string) {
 }
 
 export default function App() {
-  const bridge = orbit()
+  const bridge = eloterm()
   const [settings, setSettings] = useState<Settings | null>(null)
   const [systemDark, setSystemDark] = useState(true)
   const [home, setHome] = useState('')
@@ -435,7 +435,7 @@ export default function App() {
     bridge.updates.check().then((s) => {
       setUpdate(s)
       setUpdateLater(null)
-      if (s.phase === 'latest') setNotice(`Orbit Terminal ${s.current} is the latest version.`)
+      if (s.phase === 'latest') setNotice(`Eloterm ${s.current} is the latest version.`)
       else if (s.phase === 'error' || s.phase === 'unsupported') setNotice(s.message ?? 'Could not look for updates.')
       else setNotice(null) // available, downloading or ready have their own banner
     }).catch(() => setNotice('Could not look for updates.'))
@@ -580,14 +580,14 @@ export default function App() {
     return (
       <main className="app dark">
         <aside className="rail" aria-label="Workspace navigation">
-          <span className="brand-mark" aria-label="Orbit Terminal"><TerminalSquare size={18} strokeWidth={2.2} /></span>
+          <span className="brand-mark" aria-label="Eloterm"><TerminalSquare size={18} strokeWidth={2.2} /></span>
         </aside>
         <section className="workspace browser-only">
           <div className="browser-notice">
-            <h1>Orbit Terminal runs as a desktop app</h1>
+            <h1>Eloterm runs as a desktop app</h1>
             <p>The terminal needs the desktop app to start real shells on this machine. Start it with:</p>
             <pre>npm run electron:dev</pre>
-            <p>To reach a session running on another machine from a browser, use the web client served by the Orbit service.</p>
+            <p>To reach a session running on another machine from a browser, use the web client served by the Eloterm service.</p>
           </div>
         </section>
       </main>
@@ -601,7 +601,7 @@ export default function App() {
       <aside className="rail" aria-label="Workspace navigation">
         {/* the menu lives here instead of a menu bar, as in code editors; macOS keeps its menu at the top of the screen (RFC 0004) */}
         {bridge.platform === 'darwin' ? (
-          <span className="brand-mark" aria-label="Orbit Terminal"><TerminalSquare size={18} strokeWidth={2.2} /></span>
+          <span className="brand-mark" aria-label="Eloterm"><TerminalSquare size={18} strokeWidth={2.2} /></span>
         ) : (
           <button className="rail-button" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); bridge.app.popupMenu('app', r.left, r.bottom + 2) }} aria-label="Application menu" aria-haspopup="menu" title="Menu: File, Edit, View, Terminal, Help">
             <Menu size={18} />
@@ -707,7 +707,7 @@ export default function App() {
         {consentNeeded && (
           <div className="banner" role="region" aria-label="Shell integration">
             <div>
-              <strong>Turn on shell integration?</strong> Orbit loads a small script into each new shell, after your own setup,
+              <strong>Turn on shell integration?</strong> Eloterm loads a small script into each new shell, after your own setup,
               so it can keep command history, mark finished commands and see which command failed. Nothing leaves this computer.
             </div>
             <button className="text-button primary" onClick={() => bridge.settings.update({ shellIntegration: true })}>Turn on</button>
@@ -723,7 +723,7 @@ export default function App() {
         {agentsWaiting.map((name) => (
           <div className="banner" role="region" aria-label="Outside agent" key={name}>
             <div>
-              <strong>{name}</strong> wants to use your terminals through Orbit's MCP server: list them, read what they show
+              <strong>{name}</strong> wants to use your terminals through Eloterm's MCP server: list them, read what they show
               and put commands on the line for you to run. It cannot run or type anything, nor see private tabs.
             </div>
             <button className="text-button primary" onClick={() => bridge?.ai.agents('approve', name)}>Allow</button>
@@ -733,7 +733,7 @@ export default function App() {
         {!consentNeeded && appInfo?.packaged && settings?.updates?.auto === null && (
           <div className="banner" role="region" aria-label="Updates">
             <div>
-              <strong>Check for updates automatically?</strong> Orbit asks GitHub for the latest version a few times a day.
+              <strong>Check for updates automatically?</strong> Eloterm asks GitHub for the latest version a few times a day.
               GitHub sees your IP address and this version; nothing else is sent. Help → Check for Updates works either way.
             </div>
             <button className="text-button primary" onClick={() => bridge.settings.update({ updates: { auto: true } })}>Turn on</button>
@@ -742,14 +742,14 @@ export default function App() {
         )}
         {update?.phase === 'ready' && updateLater !== update.next && (
           <div className="banner" role="status">
-            <div><strong>Orbit Terminal {update.next} is ready.</strong> Restart to finish updating. Your terminals keep running in the background.</div>
+            <div><strong>Eloterm {update.next} is ready.</strong> Restart to finish updating. Your terminals keep running in the background.</div>
             <button className="text-button primary" onClick={() => bridge.updates.install().catch((e: Error) => setNotice(e.message))}>Restart to update</button>
             <button className="text-button" onClick={() => setUpdateLater(update.next ?? null)}>Later</button>
           </div>
         )}
         {update?.phase === 'available' && updateLater !== update.next && (
           <div className="banner" role="status">
-            <div><strong>Orbit Terminal {update.next} is available.</strong> This copy is updated by your package manager, or with the new package from the release page.</div>
+            <div><strong>Eloterm {update.next} is available.</strong> This copy is updated by your package manager, or with the new package from the release page.</div>
             {update.url && <button className="text-button primary" onClick={() => bridge.app.openExternal(update.url as string)}>Open the release</button>}
             <button className="text-button" onClick={() => setUpdateLater(update.next ?? null)}>Later</button>
           </div>
@@ -766,7 +766,7 @@ export default function App() {
           </div>
         )}
         {notice && <div className="banner subtle" role="status"><div>{notice}</div><button className="text-button" onClick={() => setNotice(null)}>Dismiss</button></div>}
-        {hostDown && <div className="banner warning">Lost the connection to the Orbit host. Reconnecting…</div>}
+        {hostDown && <div className="banner warning">Lost the connection to the Eloterm host. Reconnecting…</div>}
 
         <div className={panel ? 'main-grid' : 'main-grid no-panel'}>
           <section ref={areaRef} className={tab && tab.panes.length > 1 ? 'terminal-area split' : 'terminal-area'}>

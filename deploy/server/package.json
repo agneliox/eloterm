@@ -1,7 +1,7 @@
 {
   "name": "orbit-server",
   "private": true,
-  "description": "The Orbit server's own dependencies, for its container (RFC 0002, RFC 0009)",
+  "description": "The Eloterm server's own dependencies, for its container (RFC 0002, RFC 0009)",
   "dependencies": {
     "ws": "^8.23.4"
   }

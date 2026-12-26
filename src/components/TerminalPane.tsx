@@ -8,7 +8,7 @@ import { SearchAddon } from '@xterm/addon-search'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import '@xterm/xterm/css/xterm.css'
 import { ChevronDown, ChevronUp, Columns2, X } from 'lucide-react'
-import { onHostEvent, orbit, formatDuration } from '../bus'
+import { onHostEvent, eloterm, formatDuration } from '../bus'
 import { fontStack, terminalTheme } from '../theme'
 import type { TerminalAppearance } from '../types'
 import type { CommandEntry } from '../types'
@@ -73,7 +73,7 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
   })
 
   useEffect(() => {
-    const bridge = orbit()
+    const bridge = eloterm()
     const container = containerRef.current
     if (!bridge || !container) return
     const term = new Terminal({

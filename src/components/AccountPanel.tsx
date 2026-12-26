@@ -4,7 +4,7 @@
 // device that scans the pairing QR code shown here.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Copy, Laptop, LogOut, RefreshCw } from 'lucide-react'
-import { errorText, onHostEvent, orbit } from '../bus'
+import { errorText, onHostEvent, eloterm } from '../bus'
 import { QrCode } from './QrCode'
 import type { AccountStatus, DeviceInfo, MachineState, RemoteStatus, Settings, SyncStatus } from '../types'
 
@@ -27,7 +27,7 @@ function when(ms: number | null | undefined) {
 }
 
 export function AccountPanel({ settings }: Props) {
-  const bridge = orbit()!
+  const bridge = eloterm()!
   const [status, setStatus] = useState<AccountStatus | null>(null)
   const [providers, setProviders] = useState<{ id: string; name: string }[] | null>(null)
   const [devices, setDevices] = useState<DeviceInfo[]>([])
@@ -145,7 +145,7 @@ export function AccountPanel({ settings }: Props) {
               Sign in with a code
             </button>
           </div>
-          {providers && providers.length === 0 && <p className="setting-note">The Orbit service at {status?.server} offers no sign-in, or cannot be reached.</p>}
+          {providers && providers.length === 0 && <p className="setting-note">The Eloterm service at {status?.server} offers no sign-in, or cannot be reached.</p>}
           {busy === 'sign-in' && (
             <p className="setting-note">
               Continue in your browser.{browserUrl && <> If it did not open, <button className="link-button" onClick={() => navigator.clipboard.writeText(browserUrl)}>copy the link</button>.</>}
@@ -221,10 +221,10 @@ export function AccountPanel({ settings }: Props) {
                 {!sync?.hasKey && (
                   <div className="key-entry">
                     <p className="setting-note">Enter the recovery key, or a pairing code from a device that already syncs (Add a device).</p>
-                    <input className="text-input" value={keyInput} placeholder="ORBIT-… or XXXX-XXXX-XXXX" onChange={(e) => setKeyInput(e.target.value)} />
+                    <input className="text-input" value={keyInput} placeholder="ELOTERM-… or XXXX-XXXX-XXXX" onChange={(e) => setKeyInput(e.target.value)} />
                     <button className="text-button" disabled={!keyInput.trim() || Boolean(busy)} onClick={() => act('use-key', async () => {
                       const text = keyInput.trim()
-                      const s = /^orbit-/i.test(text) ? await bridge.sync.useRecoveryKey(text) : await bridge.sync.usePairingCode(text)
+                      const s = /^(eloterm|orbit)-/i.test(text) ? await bridge.sync.useRecoveryKey(text) : await bridge.sync.usePairingCode(text)
                       setSync(s)
                       setKeyInput('')
                     })}>Use</button>
@@ -279,7 +279,7 @@ export function AccountPanel({ settings }: Props) {
           <section className="panel-section">
             <h3>Open these terminals from other devices</h3>
             <label className="check">
-              <input type="checkbox" checked={Boolean(remote?.enabled)} disabled={Boolean(busy)} onChange={(e) => act('remote', () => bridge.sync.setRemote(e.target.checked)).then((r) => r && setRemote(r))} /> Share running sessions through the Orbit relay
+              <input type="checkbox" checked={Boolean(remote?.enabled)} disabled={Boolean(busy)} onChange={(e) => act('remote', () => bridge.sync.setRemote(e.target.checked)).then((r) => r && setRemote(r))} /> Share running sessions through the Eloterm relay
             </label>
             {remote?.enabled && (
               <>
@@ -338,7 +338,7 @@ export function AccountPanel({ settings }: Props) {
             <div className="row-actions">
               <button className="text-button" onClick={() => act('sign-out', () => bridge.account.signOut()).then(() => load())}><LogOut size={12} /> Sign out</button>
               <button className="text-button danger" onClick={() => {
-                if (window.confirm('Delete your Orbit account and all synced data? This cannot be undone. Your terminals and local history stay on this device.')) {
+                if (window.confirm('Delete your Eloterm account and all synced data? This cannot be undone. Your terminals and local history stay on this device.')) {
                   act('delete', () => bridge.account.deleteAccount()).then(() => load())
                 }
               }}>Delete account</button>

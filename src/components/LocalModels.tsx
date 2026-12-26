@@ -1,7 +1,7 @@
 // Local models before any provider is chosen (RFC 0008): if Ollama runs on this computer, offer its models in one step;
 // if it has none, say how to pull one; if it is not there, say where to get it. Asking only reaches Ollama's address.
 import { useCallback, useEffect, useState } from 'react'
-import { orbit } from '../bus'
+import { eloterm } from '../bus'
 import type { Settings } from '../types'
 import { pickModel } from '../models'
 
@@ -9,7 +9,7 @@ type Found = { running: boolean; baseUrl: string; models: string[] }
 
 
 export function LocalModels({ settings }: { settings: Settings }) {
-  const bridge = orbit()!
+  const bridge = eloterm()!
   const [found, setFound] = useState<Found | null>(null)
   const [model, setModel] = useState('')
   const [checking, setChecking] = useState(false)

@@ -1,5 +1,5 @@
-// Orbit as an MCP server (RFC 0008), end to end: a real MCP client starts electron/mcp-server.cjs over stdio; the server
-// talks to a real Orbit host with Bash on a pseudo-terminal. Off by default; the agent waits for the person to allow it;
+// Eloterm as an MCP server (RFC 0008), end to end: a real MCP client starts electron/mcp-server.cjs over stdio; the server
+// talks to a real Eloterm host with Bash on a pseudo-terminal. Off by default; the agent waits for the person to allow it;
 // then it lists terminals (never private ones), reads output with secrets masked, opens a terminal and puts a command on
 // the line, which does not run. Run under Electron's Node (npm run test:host), because node-pty is built for Electron.
 const test = require('node:test')
@@ -12,7 +12,7 @@ const root = tempDirs('agents')
 process.env.HOME = path.join(root, 'home')
 fs.mkdirSync(process.env.HOME, { recursive: true })
 process.env.SHELL = '/bin/bash'
-process.env.ORBIT_HOST_IDLE_MS = '600000'
+process.env.ELOTERM_HOST_IDLE_MS = '600000'
 
 const paths = require('../electron/lib/paths.cjs')
 const { Host, serveLocal } = require('../electron/host/host.cjs')
@@ -22,7 +22,7 @@ const { StdioClientTransport } = require('@modelcontextprotocol/sdk/client/stdio
 
 const host = new Host()
 serveLocal(host, paths.socketPath())
-const window = new HostClient() // stands in for the Orbit window
+const window = new HostClient() // stands in for the Eloterm window
 const windowEvents = []
 window.on('event', (e) => windowEvents.push(e))
 const agents = []

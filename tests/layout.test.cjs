@@ -20,7 +20,7 @@ test('narrow windows hide, never overlap', { skip: !hasDisplay ? 'no display' : 
   const home = path.join(root, 'home')
   fs.mkdirSync(home, { recursive: true })
   const port = 9400 + Math.floor(Math.random() * 500)
-  const env = { ...process.env, HOME: home, SHELL: '/bin/bash', ORBIT_KEYCHAIN: 'memory' }
+  const env = { ...process.env, HOME: home, SHELL: '/bin/bash', ELOTERM_KEYCHAIN: 'memory' }
   delete env.ELECTRON_RUN_AS_NODE
   delete env.VITE_DEV_SERVER_URL
   const electron = require('electron')
@@ -94,9 +94,9 @@ test('narrow windows hide, never overlap', { skip: !hasDisplay ? 'no display' : 
     const results = {}
     for (const width of [1200, 800, 540, 420]) {
       await send('Emulation.setDeviceMetricsOverride', { width, height: 700, deviceScaleFactor: 1, mobile: false })
-      await sleep(Number(process.env.ORBIT_LAYOUT_WAIT || 400))
+      await sleep(Number(process.env.ELOTERM_LAYOUT_WAIT || 400))
       results[width] = await measure()
-      if (process.env.ORBIT_LAYOUT_DEBUG) console.log(width, JSON.stringify(results[width]))
+      if (process.env.ELOTERM_LAYOUT_DEBUG) console.log(width, JSON.stringify(results[width]))
     }
 
     for (const [width, r] of Object.entries(results)) {

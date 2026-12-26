@@ -1,7 +1,7 @@
-// End to end: Orbit Terminal, the web client and an Orbit server, with a real browser (RFC 0005, RFC 0009).
+// End to end: Eloterm, the web client and an Eloterm server, with a real browser (RFC 0005, RFC 0009).
 //
-//   npm run test:e2e                              # starts its own Orbit server on localhost
-//   npm run test:e2e -- https://orbit.example.com # tests a deployed server (makes a test account, deletes it at the end)
+//   npm run test:e2e                              # starts its own Eloterm server on localhost
+//   npm run test:e2e -- https://eloterm.example.com # tests a deployed server (makes a test account, deletes it at the end)
 //
 // Two copies of the desktop app run in their own folders with a memory keychain; a headless Chrome with a virtual
 // passkey authenticator stands in for the person's browser (the app's sign-in pages are caught, never opened in the
@@ -19,7 +19,7 @@ const { spawn, execFileSync } = require('node:child_process')
 const WebSocket = require('ws')
 
 const REPO = path.join(__dirname, '..')
-const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-e2e-'))
+const ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'eloterm-e2e-'))
 const SHOTS = path.join(ROOT, 'shots')
 fs.mkdirSync(SHOTS)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -126,11 +126,11 @@ async function startApp(name, server) {
     HOME: path.join(dir, 'home'),
     XDG_CONFIG_HOME: path.join(dir, 'xdg-config'),
     XDG_DATA_HOME: path.join(dir, 'xdg-data'),
-    ORBIT_CONFIG_DIR: path.join(dir, 'config'),
-    ORBIT_DATA_DIR: path.join(dir, 'data'),
-    ORBIT_RUNTIME_DIR: path.join(dir, 'run'),
-    ORBIT_KEYCHAIN: 'memory',
-    ORBIT_SERVER_URL: server,
+    ELOTERM_CONFIG_DIR: path.join(dir, 'config'),
+    ELOTERM_DATA_DIR: path.join(dir, 'data'),
+    ELOTERM_RUNTIME_DIR: path.join(dir, 'run'),
+    ELOTERM_KEYCHAIN: 'memory',
+    ELOTERM_SERVER_URL: server,
     SHELL: '/bin/bash',
     PATH: `${bin}:${process.env.PATH}`,
     BROWSER: path.join(bin, 'xdg-open'),
@@ -148,7 +148,7 @@ async function startApp(name, server) {
   return {
     name,
     page,
-    socket: path.join(env.ORBIT_RUNTIME_DIR, 'host.sock'),
+    socket: path.join(env.ELOTERM_RUNTIME_DIR, 'host.sock'),
     lines,
     async nextOpened(before) {
       const end = Date.now() + 15000
@@ -192,7 +192,7 @@ const webRows = `(document.querySelector('.web-terminal .xterm-rows')?.innerText
 async function openFromWeb(browser, app, server, label) {
   await browser.go(`${server}/web/`)
   await browser.waitFor(`document.body.innerText.includes('Your machines')`, 'the machine list')
-  const hostId = await app.page.eval(`window.orbit.sync.remoteStatus().then((s) => s.hostId)`)
+  const hostId = await app.page.eval(`window.eloterm.sync.remoteStatus().then((s) => s.hostId)`)
   const hosts = await browser.waitFor(`fetch('/hosts', { headers: { authorization: 'Bearer ' + ${webToken} } }).then((r) => r.json()).then((h) => h.some((x) => x.id === ${JSON.stringify(hostId)}) && h)`, 'the machine online')
   await browser.click('Refresh')
   await sleep(500)
@@ -214,7 +214,7 @@ async function openFromWeb(browser, app, server, label) {
   await app.page.waitFor(`!document.querySelector('.rail-badge')`, 'the waiting count to clear')
 
   await browser.waitFor(`${webRows}.includes('$')`, 'a prompt in the web terminal')
-  const marker = `orbit-${label}-${Date.now() % 100000}`
+  const marker = `eloterm-${label}-${Date.now() % 100000}`
   const started = Date.now()
   await browser.eval(`document.querySelector('.web-terminal .xterm-helper-textarea').focus()`)
   await browser.send('Input.insertText', { text: `echo ${marker}-$((6*7))` })
@@ -250,8 +250,8 @@ async function main() {
   let server = process.argv[2]?.replace(/\/$/, '')
   if (!server) {
     // passkeys need a name and a secure page: localhost counts (RFC 0005)
-    const { OrbitServer } = require('../server/index.cjs')
-    local = new OrbitServer({ dbFile: path.join(ROOT, 'server.sqlite') })
+    const { ElotermServer } = require('../server/index.cjs')
+    local = new ElotermServer({ dbFile: path.join(ROOT, 'server.sqlite') })
     const port = await local.listen(0, '::')
     local.publicUrl = server = `http://localhost:${port}`
   }
@@ -299,7 +299,7 @@ async function main() {
     })
     await step('A5 the web client opens the machine, is allowed, runs a command', () => openFromWeb(browser, a, server, 'A'))
     await step('A6 the app signs out and goes offline', async () => {
-      await a.page.eval(`window.orbit.account.signOut()`)
+      await a.page.eval(`window.eloterm.account.signOut()`)
       await browser.waitFor(`fetch('/hosts', { headers: { authorization: 'Bearer ' + ${webToken} } }).then((r) => r.json()).then((h) => h.length === 0)`, 'the machine to go offline')
     })
 
@@ -342,7 +342,7 @@ async function main() {
       await browser.go(pairUrl)
       if ((await browser.eval('location.hash')) !== '') throw new Error('the pairing secret stayed in the address bar')
       await browser.waitFor(`${webRows}.includes('$')`, 'a prompt in the web terminal')
-      const marker = `orbit-C-${Date.now() % 100000}`
+      const marker = `eloterm-C-${Date.now() % 100000}`
       await browser.eval(`document.querySelector('.web-terminal .xterm-helper-textarea').focus()`)
       await browser.send('Input.insertText', { text: `echo ${marker}-$((6*7))` })
       await browser.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' })
@@ -365,7 +365,7 @@ async function main() {
     let gone = false
     for (const app of [...apps].reverse()) {
       if (gone) break
-      gone = (await app.page.eval(`window.orbit.account.status().then((s) => s.signedIn && window.orbit.account.deleteAccount())`).catch(() => false)) === true
+      gone = (await app.page.eval(`window.eloterm.account.status().then((s) => s.signedIn && window.eloterm.account.deleteAccount())`).catch(() => false)) === true
     }
     const token = await browser.eval(webToken).catch(() => null)
     if (token && !gone) await fetch(`${server}/account`, { method: 'DELETE', headers: { authorization: `Bearer ${token}` } }).catch(() => {})

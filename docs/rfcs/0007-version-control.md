@@ -7,7 +7,7 @@
 
 ## 1. Summary
 
-Orbit Terminal knows when a tab is inside a repository and shows what matters (branch, changes, ahead and behind)
+Eloterm knows when a tab is inside a repository and shows what matters (branch, changes, ahead and behind)
 without the person typing `git status`. Signed in with GitHub or GitLab, it also shows pull requests and build checks
 for the current branch. Git itself stays in charge: the terminal reads state and runs normal git commands, it does not
 replace git.
@@ -44,7 +44,7 @@ replace git.
   host's device sign-in (a short code to enter in the browser), with scope `repo` on GitHub (needed for private
   repositories) and `api` on GitLab. The token is kept in the keychain (RFC 0010); **Disconnect** removes it.
 - Device sign-in needs the client ID of an OAuth app; it is set in **Settings → Code hosts** (or
-  `ORBIT_GITHUB_CLIENT_ID`, `ORBIT_GITLAB_CLIENT_ID`). Without one, the panel says so and offers **Open Code hosts
+  `ELOTERM_GITHUB_CLIENT_ID`, `ELOTERM_GITLAB_CLIENT_ID`). Without one, the panel says so and offers **Open Code hosts
   settings** instead of a Connect button that would fail.
 - The panel heading shows what is waiting: **↑** commits to push and **↓** to pull, **up to date**, or **not pushed**
   for a branch the remote does not have yet; **Push** and **Pull** are highlighted, with the count, when there is
@@ -62,7 +62,7 @@ merge conflict, summarise a pull request. Always shown for the person to accept 
 - *Built (25 December 2026):* phase 1 (status bar, Changes panel, diffs, visible actions) and phase 2 (GitHub and GitLab
   pull requests, approvals, checks, creating one, device sign-in, keychain token); **Draft with AI** for commit
   messages (RFC 0008). Checked by `tests/git.unit.test.cjs` (a real repository, quoting, GitHub flows against a local
-  fake of its API) and the smoke check on this repository. *Not yet:* tried against the real GitHub and GitLab (Orbit
+  fake of its API) and the smoke check on this repository. *Not yet:* tried against the real GitHub and GitLab (Eloterm
   has no registered OAuth app yet: the owner needs to create one).
 - *Built (25 December 2026):* a review of the Changes panel: the set-up hint instead of a failing Connect button,
   the push and pull state, file names before folders, dismissable errors next to their cause.
@@ -96,5 +96,5 @@ merge conflict, summarise a pull request. Always shown for the person to accept 
 
 | Topic | Proposal on the table |
 |---|---|
-| An Orbit OAuth app on GitHub and GitLab | The owner registers one so people do not need their own client ID. |
+| An Eloterm OAuth app on GitHub and GitLab | The owner registers one so people do not need their own client ID. |
 | Bitbucket and Azure DevOps | When asked. |

@@ -2,13 +2,14 @@
 // sync (RFC 0010). On Linux this is the Secret Service through libsecret's `secret-tool`; on macOS the login keychain
 // through `security`; on Windows a file in the data folder whose values are encrypted with DPAPI for the person's
 // Windows account. Secrets always travel through a program's input, never its command line, where other programs
-// could read them. Plain command-line tools work in the Orbit host too, which runs without Electron's APIs.
-// Tests use ORBIT_KEYCHAIN=memory.
+// could read them. Plain command-line tools work in the Eloterm host too, which runs without Electron's APIs.
+// Tests use ELOTERM_KEYCHAIN=memory.
 const { execFile } = require('node:child_process')
 const fs = require('node:fs')
 const path = require('node:path')
 
-const SERVICE = 'orbit-terminal'
+const SERVICE = 'eloterm'
+const OLD_SERVICE = 'orbit-terminal' // before the rename (RFC 0001); read once, then copied to SERVICE
 const memory = new Map()
 
 function execRun(program, args, input) {
@@ -26,18 +27,18 @@ function execRun(program, args, input) {
 const securityQuote = (value) => `"${String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
 
 // One backend per system. `run(program, args, input)` is replaceable for tests.
-function backend(platform = process.platform, run = execRun, dataDir = () => require('./paths.cjs').ensure(require('./paths.cjs').dataDir())) {
+function backend(platform = process.platform, run = execRun, dataDir = () => require('./paths.cjs').ensure(require('./paths.cjs').dataDir()), service = SERVICE) {
   if (platform === 'darwin') {
     return {
       async get(name) {
         try {
-          return (await run('security', ['find-generic-password', '-s', SERVICE, '-a', name, '-w'])).replace(/\n$/, '')
+          return (await run('security', ['find-generic-password', '-s', service, '-a', name, '-w'])).replace(/\n$/, '')
         } catch {
           return null
         }
       },
-      set: (name, value) => run('security', ['-i'], `add-generic-password -U -s ${SERVICE} -a ${securityQuote(name)} -l ${securityQuote(`Orbit Terminal: ${name}`)} -w ${securityQuote(value)}\n`),
-      remove: (name) => run('security', ['delete-generic-password', '-s', SERVICE, '-a', name]).catch(() => {}),
+      set: (name, value) => run('security', ['-i'], `add-generic-password -U -s ${service} -a ${securityQuote(name)} -l ${securityQuote(`Eloterm: ${name}`)} -w ${securityQuote(value)}\n`),
+      remove: (name) => run('security', ['delete-generic-password', '-s', service, '-a', name]).catch(() => {}),
     }
   }
   if (platform === 'win32') {
@@ -78,24 +79,30 @@ function backend(platform = process.platform, run = execRun, dataDir = () => req
   return {
     async get(name) {
       try {
-        const value = await run('secret-tool', ['lookup', 'service', SERVICE, 'key', name])
+        const value = await run('secret-tool', ['lookup', 'service', service, 'key', name])
         return value === '' ? null : value
       } catch {
         return null
       }
     },
-    set: (name, value) => run('secret-tool', ['store', `--label=Orbit Terminal: ${name}`, 'service', SERVICE, 'key', name], value),
-    remove: (name) => run('secret-tool', ['clear', 'service', SERVICE, 'key', name]).catch(() => {}),
+    set: (name, value) => run('secret-tool', ['store', `--label=Eloterm: ${name}`, 'service', service, 'key', name], value),
+    remove: (name) => run('secret-tool', ['clear', 'service', service, 'key', name]).catch(() => {}),
   }
 }
 
-const inMemory = () => process.env.ORBIT_KEYCHAIN === 'memory'
+const inMemory = () => process.env.ELOTERM_KEYCHAIN === 'memory'
 let system = null
+let old = null
 const keychain = () => (system ??= backend())
+const oldKeychain = () => (old ??= backend(process.platform, execRun, undefined, OLD_SERVICE))
 
 async function getSecret(name) {
   if (inMemory()) return memory.get(name) ?? null
-  return keychain().get(name)
+  const value = await keychain().get(name)
+  if (value !== null || process.platform === 'win32') return value
+  const before = await oldKeychain().get(name)
+  if (before !== null) await keychain().set(name, before).catch(() => {})
+  return before
 }
 
 async function setSecret(name, value) {
@@ -125,4 +132,4 @@ async function hasSecret(name) {
   return (await getSecret(name)) !== null
 }
 
-module.exports = { getSecret, setSecret, deleteSecret, hasSecret, backend }
+module.exports = { getSecret, setSecret, deleteSecret, hasSecret, backend, SERVICE, OLD_SERVICE }

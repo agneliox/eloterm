@@ -1,7 +1,8 @@
-// Orbit host (RFC 0009 part B, RFC 0002): a background process that owns every terminal session, so
+// Eloterm host (RFC 0009 part B, RFC 0002): a background process that owns every terminal session, so
 // sessions keep running when the window closes and can be reopened from the window or, through the
 // relay, from another device. It is started by the Electron app with ELECTRON_RUN_AS_NODE=1 and
 // listens on a Unix socket that only this user can open.
+require('../lib/legacy.cjs') // ORBIT_* settings from before the rename (RFC 0001)
 const net = require('node:net')
 const fs = require('node:fs')
 const crypto = require('node:crypto')
@@ -14,7 +15,7 @@ const { maskSecrets } = require('../lib/secrets.cjs')
 const { stripAnsi } = require('../lib/osc.cjs')
 const { AgentAccess } = require('./agents.cjs')
 
-const IDLE_EXIT_MS = Number(process.env.ORBIT_HOST_IDLE_MS || 30000)
+const IDLE_EXIT_MS = Number(process.env.ELOTERM_HOST_IDLE_MS || 30000)
 
 const DEFAULT_CONFIG = {
   integration: true, // shell integration (RFC 0006); the window asks for consent before turning it on
@@ -171,7 +172,7 @@ class Host {
   }
 
   async handle(client, message) {
-    // outside agents through Orbit's MCP server get a short list of their own (RFC 0008)
+    // outside agents through Eloterm's MCP server get a short list of their own (RFC 0008)
     if (client.kind === 'agent') return this.agents.handleAgent(client, message)
     const session = message.id ? this.sessions.get(message.id) : null
     const requireSession = () => {
@@ -183,7 +184,7 @@ class Host {
     }
     switch (message.t) {
       case 'hello':
-        return { hostId: this.hostId(), pid: process.pid, version: process.env.ORBIT_APP_VERSION || null, config: client.kind === 'local' ? this.config : undefined }
+        return { hostId: this.hostId(), pid: process.pid, version: process.env.ELOTERM_APP_VERSION || null, config: client.kind === 'local' ? this.config : undefined }
       case 'list':
         return this.list(client)
       case 'create': {

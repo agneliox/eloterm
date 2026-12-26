@@ -1,7 +1,7 @@
 // Zsh shell integration (RFC 0006), end to end with a real Zsh on a pseudo-terminal: the person's own .zshenv and
 // .zshrc still load; commands are recorded with exit code and folder; a leading space keeps a command out; folders with
 // spaces and commands with semicolons survive the escaping; `run` returns the output without the next prompt.
-// Runs when Zsh is on PATH, or ORBIT_TEST_ZSH names one; ORBIT_TEST_ZSH_MODULES and FPATH help an unpacked copy find its
+// Runs when Zsh is on PATH, or ELOTERM_TEST_ZSH names one; ELOTERM_TEST_ZSH_MODULES and FPATH help an unpacked copy find its
 // modules and functions. Run under Electron's Node (npm run test:host), because node-pty is built for Electron.
 const test = require('node:test')
 const assert = require('node:assert/strict')
@@ -11,7 +11,7 @@ const { execFileSync } = require('node:child_process')
 const { tempDirs, waitFor } = require('./helpers.cjs')
 
 function findZsh() {
-  if (process.env.ORBIT_TEST_ZSH) return process.env.ORBIT_TEST_ZSH
+  if (process.env.ELOTERM_TEST_ZSH) return process.env.ELOTERM_TEST_ZSH
   try {
     return execFileSync('sh', ['-c', 'command -v zsh'], { encoding: 'utf8' }).trim() || null
   } catch {
@@ -23,11 +23,11 @@ const zsh = findZsh()
 const root = tempDirs('zsh')
 process.env.HOME = path.join(root, 'home')
 fs.mkdirSync(path.join(process.env.HOME, 'sub dir'), { recursive: true })
-const modules = process.env.ORBIT_TEST_ZSH_MODULES ? `module_path=(${process.env.ORBIT_TEST_ZSH_MODULES})\n` : ''
+const modules = process.env.ELOTERM_TEST_ZSH_MODULES ? `module_path=(${process.env.ELOTERM_TEST_ZSH_MODULES})\n` : ''
 fs.writeFileSync(path.join(process.env.HOME, '.zshenv'), `${modules}export FROM_USER_ZSHENV=1\n`)
 fs.writeFileSync(path.join(process.env.HOME, '.zshrc'), 'PROMPT="zsh-prompt%# "\nexport FROM_USER_ZSHRC=1\n')
 if (zsh) process.env.SHELL = zsh
-process.env.ORBIT_HOST_IDLE_MS = '600000'
+process.env.ELOTERM_HOST_IDLE_MS = '600000'
 
 const paths = require('../electron/lib/paths.cjs')
 const { Host, serveLocal } = require('../electron/host/host.cjs')
@@ -48,7 +48,7 @@ test.after(async () => {
   host.history.close()
 })
 
-test('zsh: history, exit codes, hidden commands, folders and run', { timeout: 30000, skip: zsh ? false : 'no zsh on this machine (set ORBIT_TEST_ZSH)' }, async () => {
+test('zsh: history, exit codes, hidden commands, folders and run', { timeout: 30000, skip: zsh ? false : 'no zsh on this machine (set ELOTERM_TEST_ZSH)' }, async () => {
   host = new Host()
   serveLocal(host, paths.socketPath())
   client = new HostClient()

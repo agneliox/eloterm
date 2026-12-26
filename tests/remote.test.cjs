@@ -1,5 +1,5 @@
-// Live sessions from another device (RFC 0009 part B), end to end: a real Orbit host with Bash on a pseudo-terminal
-// connects to the relay of an Orbit server in this process; a second device of the same account asks to attach, is
+// Live sessions from another device (RFC 0009 part B), end to end: a real Eloterm host with Bash on a pseudo-terminal
+// connects to the relay of an Eloterm server in this process; a second device of the same account asks to attach, is
 // approved, sees only non-private sessions, types (one typist at a time) and cannot do what only the local window may.
 // Frames are end-to-end encrypted; a replayed frame ends the connection; a changed key needs approval again.
 // Run under Electron's Node (npm run test:host), because node-pty is built for Electron.
@@ -14,14 +14,14 @@ const root = tempDirs('remote')
 process.env.HOME = path.join(root, 'home')
 fs.mkdirSync(process.env.HOME, { recursive: true })
 process.env.SHELL = '/bin/bash'
-process.env.ORBIT_HOST_IDLE_MS = '600000'
+process.env.ELOTERM_HOST_IDLE_MS = '600000'
 
 const paths = require('../electron/lib/paths.cjs')
 const e2e = require('../electron/lib/e2e.cjs')
 const { Host, serveLocal } = require('../electron/host/host.cjs')
 const { RemoteAccess, pairProof, keyTag } = require('../electron/host/remote.cjs')
 const { HostClient } = require('../electron/lib/host-client.cjs')
-const { OrbitServer } = require('../server/index.cjs')
+const { ElotermServer } = require('../server/index.cjs')
 
 let server
 let url
@@ -32,7 +32,7 @@ let viewerDevice
 const localEvents = []
 
 test.before(async () => {
-  server = new OrbitServer({ dbFile: path.join(root, 'server.sqlite') })
+  server = new ElotermServer({ dbFile: path.join(root, 'server.sqlite') })
   url = `http://127.0.0.1:${await server.listen(0)}`
   const accountId = server.store.signInIdentity({ provider: 'dev', subject: 'lin', name: 'Lin' })
   hostDevice = server.store.createDevice(accountId, 'workstation')

@@ -1,6 +1,6 @@
-# Releasing Orbit Terminal
+# Releasing Eloterm
 
-Installed copies of Orbit Terminal look for updates on the GitHub Releases of `agneliox/eterminal`
+Installed copies of Eloterm look for updates on the GitHub Releases of `agneliox/eloterm`
 ([RFC 0002](../rfcs/0002-architecture-and-technology.md)). electron-updater reads the `latest*.yml` files that
 electron-builder writes next to the packages, so a release must carry both. Installed copies can only read the
 releases of a public repository.
@@ -51,7 +51,7 @@ uploads the packages and the `latest*.yml` files to a draft release named after 
 that can write to the repository's releases:
 
 ```bash
-export GH_TOKEN=<a token with contents: write on agneliox/eterminal>
+export GH_TOKEN=<a token with contents: write on agneliox/eloterm>
 ```
 
 On Linux (AppImage and deb, plus `latest-linux.yml`):
@@ -84,11 +84,11 @@ Help → Check for Updates.
 
 | File | For |
 | --- | --- |
-| `orbit-terminal-<version>-x86_64.AppImage` | Linux, any distribution; updates itself |
-| `orbit-terminal-<version>-amd64.deb` | Debian and Ubuntu; updated with the package manager |
-| `orbit-terminal-<version>-arm64.dmg`, `orbit-terminal-<version>-x64.dmg` | macOS on Apple silicon and on Intel |
-| `orbit-terminal-<version>-arm64.zip`, `orbit-terminal-<version>-x64.zip` | What macOS updates download |
-| `orbit-terminal-setup-<version>-x64.exe` | Windows installer; updates itself |
+| `eloterm-<version>-x86_64.AppImage` | Linux, any distribution; updates itself |
+| `eloterm-<version>-amd64.deb` | Debian and Ubuntu; updated with the package manager |
+| `eloterm-<version>-arm64.dmg`, `eloterm-<version>-x64.dmg` | macOS on Apple silicon and on Intel |
+| `eloterm-<version>-arm64.zip`, `eloterm-<version>-x64.zip` | What macOS updates download |
+| `eloterm-setup-<version>-x64.exe` | Windows installer; updates itself |
 | `latest-linux.yml`, `latest-mac.yml`, `latest.yml` | What installed copies read to find the new version |
 
 ## What each install does
@@ -99,7 +99,7 @@ Help → Check for Updates.
 | .deb | Says a new version exists and links to the release; the person installs it with their package manager |
 | Development copy (`npm run electron:dev`) | Help → Check for Updates says updates apply to installed builds |
 
-Sessions run in the Orbit host, which keeps running through an update. When the window finds the host is an older
+Sessions run in the Eloterm host, which keeps running through an update. When the window finds the host is an older
 version, it offers **Restart background process**, which ends the sessions after asking.
 
 ## Signing

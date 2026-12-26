@@ -1,4 +1,4 @@
-// Connects the window (Electron main process) to the Orbit host, starting the host if it is not
+// Connects the window (Electron main process) to the Eloterm host, starting the host if it is not
 // running (RFC 0002, RFC 0009 part B).
 const net = require('node:net')
 const path = require('node:path')
@@ -43,7 +43,7 @@ class HostClient extends EventEmitter {
         this.socket = await connectOnce(socketPath)
         break
       } catch {
-        if (!spawnIfMissing) throw new Error('The Orbit host is not running.')
+        if (!spawnIfMissing) throw new Error('The Eloterm host is not running.')
         if (!started) {
           startHost()
           started = true
@@ -51,10 +51,10 @@ class HostClient extends EventEmitter {
         await new Promise((r) => setTimeout(r, 100))
       }
     }
-    if (!this.socket) throw new Error('Could not start the Orbit host.')
+    if (!this.socket) throw new Error('Could not start the Eloterm host.')
     ndjson.attachReader(this.socket, (message) => this.receive(message))
     this.socket.on('close', () => {
-      for (const { reject } of this.pending.values()) reject(new Error('The Orbit host closed the connection.'))
+      for (const { reject } of this.pending.values()) reject(new Error('The Eloterm host closed the connection.'))
       this.pending.clear()
       this.emit('disconnect')
     })
@@ -80,7 +80,7 @@ class HostClient extends EventEmitter {
       this.pending.set(rid, { resolve, reject })
       if (!ndjson.write(this.socket, { ...message, rid })) {
         this.pending.delete(rid)
-        reject(new Error('Not connected to the Orbit host.'))
+        reject(new Error('Not connected to the Eloterm host.'))
       }
     })
   }

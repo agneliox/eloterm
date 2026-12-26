@@ -11,18 +11,18 @@ const PROVIDERS = [
   { id: 'openai', name: 'OpenAI or compatible', needsKey: true },
   { id: 'google', name: 'Google (Gemini)', needsKey: true },
   { id: 'ollama', name: 'Ollama (local)', needsKey: false },
-  { id: 'orbit', name: 'Orbit AI (your Orbit account)', needsKey: false },
+  { id: 'orbit', name: 'Eloterm AI (your Eloterm account)', needsKey: false },
 ]
 
 // Claude models that accept server-side refusal fallbacks (the API re-runs a declined request on a fallback model).
 const FALLBACK_MODELS = new Set(['claude-fable-5-2', 'claude-fable-5-1', 'claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-5'])
 
 function anthropicUrl() {
-  return process.env.ORBIT_ANTHROPIC_URL || undefined
+  return process.env.ELOTERM_ANTHROPIC_URL || undefined
 }
 
 function geminiUrl() {
-  return (process.env.ORBIT_GEMINI_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/$/, '')
+  return (process.env.ELOTERM_GEMINI_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/$/, '')
 }
 
 // Checks a tool call's input against the tool's JSON schema (required keys and simple types). Tool inputs are model
@@ -278,8 +278,8 @@ function createConversation({ provider, key, model, baseUrl, system, tools }) {
       if (!key) throw new Error('Add an Anthropic key in Settings, AI.')
       return new AnthropicConversation({ key, model, system, tools })
     case 'orbit':
-      // Orbit AI speaks the Anthropic API through the Orbit server, with this device's token (RFC 0008)
-      if (!key) throw new Error('Sign in to your Orbit account (the Account panel) to use Orbit AI.')
+      // Eloterm AI speaks the Anthropic API through the Eloterm server, with this device's token (RFC 0008)
+      if (!key) throw new Error('Sign in to your Eloterm account (the Account panel) to use Eloterm AI.')
       return new AnthropicConversation({ key, model, system, tools, baseURL: `${baseUrl}/ai` })
     case 'openai':
       if (!key) throw new Error('Add an OpenAI key in Settings, AI.')
@@ -320,10 +320,10 @@ async function testProvider({ provider, key, baseUrl }) {
       return { ok: true, message: `Connected. ${models.length} models available.`, models }
     }
     if (provider === 'orbit') {
-      if (!key) return { ok: false, message: 'Sign in to your Orbit account first.' }
+      if (!key) return { ok: false, message: 'Sign in to your Eloterm account first.' }
       const response = await fetch(`${baseUrl}/ai`, { headers: { authorization: `Bearer ${key}` } })
       const body = await response.json().catch(() => ({}))
-      if (!response.ok) return { ok: false, message: body.error?.message || body.error || `The Orbit server answered ${response.status}.` }
+      if (!response.ok) return { ok: false, message: body.error?.message || body.error || `The Eloterm server answered ${response.status}.` }
       return { ok: true, message: `Connected. ${Math.max(0, body.dailyRequests - body.usedToday)} of ${body.dailyRequests} requests left today.`, models: body.models }
     }
     if (provider === 'openai' || provider === 'ollama') {

@@ -1,4 +1,4 @@
-// Importing the shell's own history into Orbit's (RFC 0006): ~/.bash_history (with or without timestamps),
+// Importing the shell's own history into Eloterm's (RFC 0006): ~/.bash_history (with or without timestamps),
 // ~/.zsh_history (plain or extended) and Fish's fish_history. Run once on request; nothing is read otherwise.
 const fs = require('node:fs')
 const os = require('node:os')

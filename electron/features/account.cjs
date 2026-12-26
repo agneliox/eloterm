@@ -1,4 +1,4 @@
-// Accounts and sign-in (RFC 0005). Sign-in is optional. The app opens the Orbit account service in the system browser
+// Accounts and sign-in (RFC 0005). Sign-in is optional. The app opens the Eloterm account service in the system browser
 // (never a web view) with PKCE and a loopback return address, or, without a browser at hand, shows a device code.
 // The device token is kept in the keychain (RFC 0010); the account's name and linked providers are cached in
 // account.json so the window can show them offline.
@@ -16,7 +16,7 @@ const s256 = (verifier) => crypto.createHash('sha256').update(verifier).digest('
 
 class AccountClient {
   constructor({ settings, keychain, openExternal, onEvent = () => {}, cacheFile = defaultCacheFile(), deviceName = os.hostname(), useLink = () => false }) {
-    this.useLink = useLink // true when the system sends orbit:// links to this app (RFC 0005)
+    this.useLink = useLink // true when the system sends eloterm:// links to this app (RFC 0005)
     this.waitingLink = null
     this.cacheFile = cacheFile
     this.deviceName = deviceName
@@ -40,7 +40,7 @@ class AccountClient {
   }
 
   server() {
-    return (process.env.ORBIT_SERVER_URL || this.settings.get().account.server).replace(/\/$/, '')
+    return (process.env.ELOTERM_SERVER_URL || this.settings.get().account.server).replace(/\/$/, '')
   }
 
   token() {
@@ -59,7 +59,7 @@ class AccountClient {
     try {
       response = await fetch(`${this.server()}${route}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
     } catch {
-      throw new Error(`Could not reach the Orbit service at ${this.server()}.`)
+      throw new Error(`Could not reach the Eloterm service at ${this.server()}.`)
     }
     const data = await response.json().catch(() => ({}))
     if (response.status === 401 && auth) {
@@ -67,7 +67,7 @@ class AccountClient {
       await this.forget()
       throw new Error('This device was signed out. Sign in again.')
     }
-    if (!response.ok) throw Object.assign(new Error(data.error || `The Orbit service answered ${response.status}.`), { status: response.status, data })
+    if (!response.ok) throw Object.assign(new Error(data.error || `The Eloterm service answered ${response.status}.`), { status: response.status, data })
     return data
   }
 
@@ -106,7 +106,7 @@ class AccountClient {
     return this.request('GET', '/auth/providers', undefined, { auth: false })
   }
 
-  // An orbit://auth/callback link the system handed to the app: finishes the sign-in that waits for it.
+  // An eloterm://auth/callback link the system handed to the app: finishes the sign-in that waits for it.
   handleLink(link) {
     let url
     try {
@@ -114,7 +114,7 @@ class AccountClient {
     } catch {
       return false
     }
-    if (url.protocol !== 'orbit:' || url.host !== 'auth' || url.pathname !== '/callback' || !this.waitingLink) return false
+    if (url.protocol !== 'eloterm:' || url.host !== 'auth' || url.pathname !== '/callback' || !this.waitingLink) return false
     const waiting = this.waitingLink
     if (url.searchParams.get('state') !== waiting.state || !url.searchParams.get('code')) return false
     this.waitingLink = null
@@ -122,7 +122,7 @@ class AccountClient {
     return true
   }
 
-  // Opens the service in the system browser and waits for it to come back: to the orbit:// link when the system sends
+  // Opens the service in the system browser and waits for it to come back: to the eloterm:// link when the system sends
   // those to this app, otherwise to a one-time loopback address (RFC 0005).
   browserFlow(params, timeoutMs = 5 * 60 * 1000) {
     if (this.useLink()) return this.linkFlow(params, timeoutMs)
@@ -139,7 +139,7 @@ class AccountClient {
         }
         const ok = url.searchParams.get('state') === state && url.searchParams.get('code')
         res.writeHead(ok ? 200 : 400, { 'content-type': 'text/html; charset=utf-8' })
-        res.end(`<!doctype html><meta charset="utf-8"><title>Orbit Terminal</title><body style="font-family:system-ui;max-width:420px;margin:15vh auto;color-scheme:light dark"><h1 style="font-size:20px">${ok ? 'Signed in' : 'Sign-in failed'}</h1><p>${ok ? 'You can close this page and go back to Orbit Terminal.' : 'Go back to Orbit Terminal and try again.'}</p>`)
+        res.end(`<!doctype html><meta charset="utf-8"><title>Eloterm</title><body style="font-family:system-ui;max-width:420px;margin:15vh auto;color-scheme:light dark"><h1 style="font-size:20px">${ok ? 'Signed in' : 'Sign-in failed'}</h1><p>${ok ? 'You can close this page and go back to Eloterm.' : 'Go back to Eloterm and try again.'}</p>`)
         clearTimeout(timer)
         server.close()
         if (ok) resolve({ code: url.searchParams.get('code'), verifier })
@@ -168,7 +168,7 @@ class AccountClient {
         reject(new Error('The sign-in took too long. Try again.'))
       }, timeoutMs)
       this.waitingLink = { state, resolve: (code) => { clearTimeout(timer); resolve({ code, verifier }) } }
-      const query = new URLSearchParams({ ...params, redirect_uri: 'orbit://auth/callback', code_challenge: s256(verifier), state })
+      const query = new URLSearchParams({ ...params, redirect_uri: 'eloterm://auth/callback', code_challenge: s256(verifier), state })
       const url = `${this.server()}/auth/start?${query}`
       this.onEvent({ type: 'browser', url })
       Promise.resolve(this.openExternal(url)).catch(() => {})
@@ -230,7 +230,7 @@ class AccountClient {
     return true
   }
 
-  // Signing out removes every Orbit token from this device (RFC 0005).
+  // Signing out removes every Eloterm token from this device (RFC 0005).
   async signOut() {
     await this.request('POST', '/auth/signout').catch(() => {})
     await this.forget()
@@ -251,7 +251,7 @@ function register({ ipcMain, settings, keychain, send, features }) {
     settings,
     keychain,
     openExternal: (url) => require('electron').shell.openExternal(url),
-    useLink: () => require('electron').app.isDefaultProtocolClient('orbit'),
+    useLink: () => require('electron').app.isDefaultProtocolClient('eloterm'),
     onEvent: (event) => {
       send('account:event', event)
       if (event.type === 'signed-in' || event.type === 'signed-out') features.emit('account', event.type)

@@ -13,7 +13,7 @@ const DEFAULTS = {
     enabled: true,
     secretAction: 'mask', // 'mask' | 'drop'
     keepFailedOutput: false,
-    ctrlR: true, // Ctrl+R opens Orbit's search; off gives Ctrl+R back to the shell
+    ctrlR: true, // Ctrl+R opens Eloterm's search; off gives Ctrl+R back to the shell
     keepDays: 0, // retention limit in days; 0 keeps everything (RFC 0006)
   },
   ai: {

@@ -1,4 +1,4 @@
-# Orbit Terminal RFC index
+# Eloterm RFC index
 
 Each RFC records one module or one cross-cutting area: what it is for, the specification, what is built and where
 the code lives, the decisions taken (with dates) and the questions still open. The RFC is the source of truth for its
@@ -12,7 +12,7 @@ built) · **Future** (waits for something outside our control).
 | RFC | Title | Status |
 | --- | --- | --- |
 | [0001](0001-product-vision-and-scope.md) | Product Vision and Scope | Accepted; phases 1 to 4 built 25 Dec 2026 |
-| [0002](0002-architecture-and-technology.md) | Architecture and Technology | Accepted; real terminal built 25 Dec 2026 (node-pty, xterm.js, Orbit host); Linux packages built, macOS and Windows builds written |
+| [0002](0002-architecture-and-technology.md) | Architecture and Technology | Accepted; real terminal built 25 Dec 2026 (node-pty, xterm.js, Eloterm host); Linux packages built, macOS and Windows builds written |
 | [0004](0004-design-themes-and-layout.md) | Design, Themes and Layout | Accepted; built 24 Dec 2026; system theme 25 Dec 2026 |
 | [0010](0010-security-and-privacy.md) | Security and Privacy (secrets, data leaving the device, AI permissions) | Accepted; built 25 Dec 2026 (keychain, secret filters, AI safeguards, encrypted sync and sessions); outside review pending |
 
@@ -26,25 +26,24 @@ built) · **Future** (waits for something outside our control).
 | [0008](0008-ai-assistant-agents-and-mcp.md) | AI Assistant, Agents and MCP (providers, models, agents, MCP, skills) | RFC 0002, 0010; 0005 for hosted AI | Accepted; built 25 Dec 2026 |
 | [0011](0011-vs-code-extensions.md) | VS Code Extensions (terminal-relevant part of the API, from Open VSX) | RFC 0002, 0010 | Proposed 25 Dec 2026 |
 
-## Orbit service
+## Eloterm service
 
 | RFC | Module | Needs | Status |
 | --- | --- | --- | --- |
 | [0005](0005-accounts-and-sign-in.md) | Accounts and Sign-in (GitHub, Google, Microsoft, GitLab, Apple, company OpenID Connect, passkeys) | RFC 0010 | Accepted; built 25 Dec 2026 (no real provider tried yet) |
 | [0009](0009-sync-and-sessions-across-devices.md) | Sync and Sessions Across Devices | RFC 0005, 0006, 0010 | Accepted; built 25 Dec 2026 |
-| [0012](0012-orbit-for-vs-code.md) | Orbit for VS Code (history, AI, sign-in, sync and live sessions in VS Code's terminal) | RFC 0005, 0006, 0008, 0009 | Proposed 25 Dec 2026 |
+| [0012](0012-eloterm-for-vs-code.md) | Eloterm for VS Code (history, AI, sign-in, sync and live sessions in VS Code's terminal) | RFC 0005, 0006, 0008, 0009 | Proposed 25 Dec 2026 |
 
 ## Open questions across RFCs
 
 | Topic | Where |
 | --- | --- |
-| The product name: "Orbit Terminal" or "Terminal Studio" | [0001](0001-product-vision-and-scope.md) |
 | Business model: what is free and what is paid | [0001](0001-product-vision-and-scope.md), [0009](0009-sync-and-sessions-across-devices.md) |
 | Teams: shared settings and admin controls | [0005](0005-accounts-and-sign-in.md) |
 | Outside security review before the service opens | [0010](0010-security-and-privacy.md) |
 | Hosted AI; default provider; sandboxing agents | [0008](0008-ai-assistant-agents-and-mcp.md), [0010](0010-security-and-privacy.md) |
 | VS Code extensions: webviews | [0011](0011-vs-code-extensions.md) |
-| When to split into shared packages for the VS Code extension | [0012](0012-orbit-for-vs-code.md) |
+| When to split into shared packages for the VS Code extension | [0012](0012-eloterm-for-vs-code.md) |
 | Cloud workspaces, or only the person's own machine as host | [0009](0009-sync-and-sessions-across-devices.md) |
 
 ## Writing an RFC

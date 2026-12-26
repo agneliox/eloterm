@@ -27,5 +27,5 @@ dist-ssr
 release
 smoke.png
 
-# Orbit server settings for its container (deploy/server/env.example)
+# Eloterm server settings for its container (deploy/server/env.example)
 deploy/server/.env

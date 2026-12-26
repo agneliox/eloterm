@@ -1,7 +1,7 @@
 # RFC 0009: Sync and Sessions Across Devices
 
 - **Status**: Accepted; built (25 December 2026)
-- **Module**: Orbit service (sync, continuing sessions on another device)
+- **Module**: Eloterm service (sync, continuing sessions on another device)
 - **Needs**: RFC 0005 (an account), RFC 0006 (history), RFC 0010 (encryption)
 - **Updated**: 25 December 2026 (pairing a phone with a QR code)
 
@@ -9,7 +9,7 @@
 
 Signed in, a person can move to another device and continue where they left off. This means two different things,
 built in this order: first **sync** (settings, themes, history, AI conversations, saved workspaces follow the person),
-then **live sessions** (a shell still running on one machine can be opened from another). This turns Orbit Terminal
+then **live sessions** (a shell still running on one machine can be opened from another). This turns Eloterm
 from a desktop app into a service, so it needs servers of its own.
 
 ## 2. Specification
@@ -31,8 +31,8 @@ A running shell lives on one machine. "Continue on another device" means reachin
 
 | Option | How | Cost and risk |
 | --- | --- | --- |
-| **Your own machine as host** (proposed first) | A small background service (Orbit host) keeps sessions running on the person's machine, like `tmux`, and connects out to an Orbit relay; other devices attach through the relay, end-to-end encrypted. | Machine must be on. Cheap to run; the relay sees only encrypted traffic. |
-| **Cloud workspaces** (later, if wanted) | Orbit runs sessions in containers or virtual machines it hosts. | Always available, but expensive and a large security responsibility (we hold people's code and run their commands). |
+| **Your own machine as host** (proposed first) | A small background service (Eloterm host) keeps sessions running on the person's machine, like `tmux`, and connects out to an Eloterm relay; other devices attach through the relay, end-to-end encrypted. | Machine must be on. Cheap to run; the relay sees only encrypted traffic. |
+| **Cloud workspaces** (later, if wanted) | Eloterm runs sessions in containers or virtual machines it hosts. | Always available, but expensive and a large security responsibility (we hold people's code and run their commands). |
 
 - Sessions survive closing the window on the host machine; reopening (on any device) shows the same tabs and scrollback.
 - Attaching from a second device asks for approval on the host the first time; **Signed-in devices** can revoke it.
@@ -50,7 +50,7 @@ A running shell lives on one machine. "Continue on another device" means reachin
 *Built (25 December 2026), part A, sync:*
 
 - Account panel → **Sync this device**: the first device makes a random sync key, keeps it in the keychain and shows the
-  **recovery key** (`ORBIT-…`) once; *Show recovery key* shows it again. Another device signs in, turns sync on and enters
+  **recovery key** (`ELOTERM-…`) once; *Show recovery key* shows it again. Another device signs in, turns sync on and enters
   the recovery key or a **pairing code** from *Add a device* (one use, ten minutes). A wrong key is refused before use.
 - What syncs, each with its own switch: settings and themes (not the workspace, *keep sessions running*, the server
   address, shell-integration consent or the AI folder), command history (without output, secrets masked again before
@@ -65,7 +65,7 @@ A running shell lives on one machine. "Continue on another device" means reachin
 
 *Built (25 December 2026), part B, live sessions:*
 
-- Account panel → **Share running sessions through the Orbit relay**: the Orbit host connects out to the relay as this
+- Account panel → **Share running sessions through the Eloterm relay**: the Eloterm host connects out to the relay as this
   device (its token from the keychain). Another device of the same account (the web client at `<server>/web/`, or
   another client speaking the same protocol) asks to attach; the panel shows its name and fingerprint with **Allow** or
   **Deny**. Approved devices are listed with **Remove**.
@@ -83,7 +83,7 @@ A running shell lives on one machine. "Continue on another device" means reachin
   named `<machine>: <tab>`; typing takes control by itself, and closing the tab only stops viewing (the session keeps
   running there). **Disconnect** closes them all. The other machine's key is pinned after the first welcome; a changed
   key stops the connection.
-- **Self-hosting**: [Self-hosting the Orbit service](../operations/self-hosting.md) for teams that run their own server,
+- **Self-hosting**: [Self-hosting the Eloterm service](../operations/self-hosting.md) for teams that run their own server,
   also as a container (`deploy/server/`).
 - *Built (25 December 2026):* a test server at `https://orbit.nkuvu.com` with passkey sign-in; the relay accepts
   WebSocket connections through its HTTPS proxy ([running it](../operations/server.md)).
@@ -94,7 +94,7 @@ A running shell lives on one machine. "Continue on another device" means reachin
   The web terminal now fits its page (its padding moved onto the terminal, where the fit add-on accounts for it; the
   page used to scroll by a few pixels both ways).
 - Checked end to end by `tests/web.e2e.cjs` (`npm run test:e2e`): the real desktop app and a real browser through an
-  Orbit server, with both passkey and code sign-in, approval after comparing fingerprints, and a command typed in the
+  Eloterm server, with both passkey and code sign-in, approval after comparing fingerprints, and a command typed in the
   browser running on the machine (about 270 ms there and back, both through the test server and on `localhost`).
 
 - *Built (25 December 2026):* **Pair a phone with a QR code** (Account panel, while sharing says *Connected.*). The QR

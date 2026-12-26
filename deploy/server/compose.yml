@@ -1,5 +1,6 @@
-# The Orbit server with Docker Compose (docs/operations/self-hosting.md). Put an HTTPS proxy in front that also forwards
+# The Eloterm server with Docker Compose (docs/operations/self-hosting.md). Put an HTTPS proxy in front that also forwards
 # WebSocket upgrades on /relay; it listens on 127.0.0.1:8787 only. Settings come from .env next to this file.
+# The service, image and volume keep the old name, orbit, so a server set up before the rename keeps its data (RFC 0001).
 services:
   orbit:
     build: { context: ../.., dockerfile: deploy/server/Dockerfile }

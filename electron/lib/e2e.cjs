@@ -30,11 +30,11 @@ function toCode(bytes, groups) {
 }
 
 function fromCode(code, length) {
-  const clean = String(code).toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^ORBIT/, '')
+  const clean = String(code).toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^(ELOTERM|ORBIT)/, '') // keys made before the rename say ORBIT
   let bits = ''
   for (const c of clean) {
     const v = ALPHABET.indexOf(c)
-    if (v < 0) throw new Error('The key has a character that is not used in Orbit keys.')
+    if (v < 0) throw new Error('The key has a character that is not used in Eloterm keys.')
     bits += v.toString(2).padStart(5, '0')
   }
   const bytes = new Uint8Array(length)
@@ -49,10 +49,10 @@ function newSyncKey() {
   return crypto.randomBytes(32)
 }
 
-// 32 bytes as 52 symbols plus a checksum symbol, grouped in fours: ORBIT-XXXX-XXXX-…
+// 32 bytes as 52 symbols plus a checksum symbol, grouped in fours: ELOTERM-XXXX-XXXX-…
 function recoveryKey(key) {
   const check = crypto.createHash('sha256').update(key).digest()[0]
-  return `ORBIT-${toCode(Buffer.concat([Buffer.from(key), Buffer.from([check, 0])]), 4)}`
+  return `ELOTERM-${toCode(Buffer.concat([Buffer.from(key), Buffer.from([check, 0])]), 4)}`
 }
 
 function parseRecoveryKey(text) {

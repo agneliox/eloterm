@@ -2,7 +2,7 @@
 // Every action runs as a normal git command in the focused terminal, so the person sees what ran.
 import { useCallback, useEffect, useState } from 'react'
 import { ExternalLink, Minus, Plus, RefreshCw, Sparkles, X } from 'lucide-react'
-import { errorText, orbit } from '../bus'
+import { errorText, eloterm } from '../bus'
 import type { ConflictBlock, GitFile, GitStatus, PullRequestInfo } from '../types'
 
 type Props = {
@@ -64,7 +64,7 @@ function ConflictView({ cwd, path, rebasing, busy, onAct, onAsk }: {
   onAct: (action: string, args?: Record<string, unknown>) => void
   onAsk: (mode: string, text?: string) => void
 }) {
-  const bridge = orbit()!
+  const bridge = eloterm()!
   const [blocks, setBlocks] = useState<ConflictBlock[] | null>(null)
   const [binary, setBinary] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -128,7 +128,7 @@ function ConflictView({ cwd, path, rebasing, busy, onAct, onAsk }: {
 }
 
 export function ChangesPanel({ cwd, sessionId, git, onRefresh, onAsk, onOpenSettings }: Props) {
-  const bridge = orbit()!
+  const bridge = eloterm()!
   const [selected, setSelected] = useState<{ path: string; staged: boolean } | null>(null)
   const [diff, setDiff] = useState('')
   const [message, setMessage] = useState('')

@@ -1,6 +1,6 @@
 // Sync and sessions across devices (RFC 0009). Part A: settings, command history, AI conversations and personal skills
 // follow the person, end-to-end encrypted with a sync key the server never sees (electron/lib/e2e.cjs). Secrets never
-// sync. Part B: the Orbit host shares live sessions through the relay (electron/host/remote.cjs); this file turns that
+// sync. Part B: the Eloterm host shares live sessions through the relay (electron/host/remote.cjs); this file turns that
 // on and off and relays approvals from the window.
 const fs = require('node:fs')
 const path = require('node:path')
@@ -96,7 +96,7 @@ class SyncEngine {
   // another device needs that key, from the recovery key or a pairing code.
   async enable() {
     const signedIn = (await this.account.status()).signedIn
-    if (!signedIn) throw new Error('Sign in first: sync needs an Orbit account.')
+    if (!signedIn) throw new Error('Sign in first: sync needs an Eloterm account.')
     let key = await this.key()
     let recovery = null
     if (!key) {
@@ -383,7 +383,7 @@ function notifyAsking(p, send) {
   if (!Notification.isSupported()) return
   const notice = new Notification({
     title: p.keyChanged ? 'A device with a changed key asks to open your terminals' : 'A device asks to open your terminals',
-    body: `${String(p.name).slice(0, 80)} · fingerprint ${p.fingerprint}. Allow or deny it in Orbit Terminal.`,
+    body: `${String(p.name).slice(0, 80)} · fingerprint ${p.fingerprint}. Allow or deny it in Eloterm.`,
   })
   notice.on('click', () => {
     const win = BrowserWindow.getAllWindows()[0]
@@ -448,7 +448,7 @@ function register({ ipcMain, settings, keychain, host, send, features, getHistor
   ipcMain.handle('sync:remote-status', () => remote('remote:status'))
   ipcMain.handle('sync:set-remote', async (_event, enabled) => {
     const status = await account.status()
-    if (enabled && !status.signedIn) throw new Error('Sign in first: sharing sessions needs an Orbit account.')
+    if (enabled && !status.signedIn) throw new Error('Sign in first: sharing sessions needs an Eloterm account.')
     return remote('remote:configure', { enabled: Boolean(enabled), server: account.server(), deviceId: status.deviceId, token: enabled ? await account.token() : undefined })
   })
   ipcMain.handle('sync:approve-viewer', (_event, id) => remote('remote:approve', { id: String(id) }))

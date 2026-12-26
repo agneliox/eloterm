@@ -30,7 +30,7 @@ type stack for terminal text, and rules for what disappears when the window gets
 
 - Terminal text uses `--mono`: IBM Plex Mono, then Cascadia Mono, SF Mono, Consolas, any monospace.
 - The terminal has its own 16 colours for each theme, matched to the names above (`src/theme.ts`).
-- **Terminal text** (Settings → General): **Colours** picks a colour scheme: Orbit (the default, above), Solarized,
+- **Terminal text** (Settings → General): **Colours** picks a colour scheme: Eloterm (the default, above), Solarized,
   Gruvbox, Tomorrow or High contrast. Every scheme has a dark and a light version, so the theme still switches the
   interface and the terminal together; the pane around the text takes the scheme's background (`--terminal` follows
   it). A preview shows both versions. **Font** (any installed monospace font, falling back to the stack above),
@@ -86,6 +86,6 @@ pane and the page never scrolls sideways.
 | Hide, don't overlap (24 December 2026) | Narrow layouts remove secondary information instead of letting it cover the terminal. |
 | Dark by default (24 December 2026) | Matches the Electron window background, so there is no flash on start. Replaced on 25 December 2026. |
 | Follow the system theme by default (25 December 2026) | Answers the open question. The window background stays dark while loading. |
-| Colour schemes come in dark and light pairs (25 December 2026) | Keeps the rule that one theme switches everything; a dark-only scheme in a light window would look broken. The bundled schemes are MIT-licensed palettes plus Orbit's own; VS Code themes come with RFC 0011. |
+| Colour schemes come in dark and light pairs (25 December 2026) | Keeps the rule that one theme switches everything; a dark-only scheme in a light window would look broken. The bundled schemes are MIT-licensed palettes plus Eloterm's own; VS Code themes come with RFC 0011. |
 | The menu opens from the rail, not a menu bar (25 December 2026) | Gives the terminal the bar's 25 pixels and matches code editors. It is the same native menu, so its shortcuts and keyboard navigation stay; the bar is hidden rather than auto-hidden, so Alt keeps reaching the shell. |
 | The narrow-layout check drives the real window (25 December 2026) | Overlap is a property of the rendered page; a check on the CSS alone would have missed the cut-off column. It skips without a display. |

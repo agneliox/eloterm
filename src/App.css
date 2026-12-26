@@ -1,4 +1,4 @@
-/* Orbit Terminal interface (RFC 0004): components use the colour names below, never raw colours. */
+/* Eloterm interface (RFC 0004): components use the colour names below, never raw colours. */
 .app,
 .web {
   --canvas: #eef1f2;
@@ -763,7 +763,7 @@ body.resizing-column, body.resizing-column * { cursor: row-resize !important; }
 .mcp-row > span { flex: 1; }
 .mcp-row small { color: var(--muted); }
 
-/* Orbit for outside agents (RFC 0008) */
+/* Eloterm for outside agents (RFC 0008) */
 .setting-heading { margin: 14px 0 0; padding-top: 12px; font-size: 13px; border-top: 1px solid var(--line); }
 .setting-code { flex-shrink: 0; margin: 0; padding: 10px 12px; overflow-x: auto; font-family: var(--mono); font-size: 11.5px; background: var(--terminal); border: 1px solid var(--line); border-radius: 6px; user-select: text; }
 

@@ -1,6 +1,6 @@
 // AI (RFC 0008, RFC 0010): the provider layer against local fakes of the Anthropic and OpenAI-compatible APIs, the
 // approval rules for agent commands, the agent loop with approvals, context building (masking, private tabs, No AI),
-// skills, and the data wrapping that defends against instructions hidden in output. Set ORBIT_TEST_OLLAMA=model to
+// skills, and the data wrapping that defends against instructions hidden in output. Set ELOTERM_TEST_OLLAMA=model to
 // also run a real round trip against a local Ollama.
 const test = require('node:test')
 const assert = require('node:assert/strict')
@@ -75,7 +75,7 @@ test('Anthropic: streams text, returns tool calls, sends tool results back, uses
       ])
     }
   })
-  process.env.ORBIT_ANTHROPIC_URL = url
+  process.env.ELOTERM_ANTHROPIC_URL = url
   try {
     const c = createConversation({ provider: 'anthropic', key: 'sk-test', model: 'claude-opus-5-5', system: 'sys', tools: BUILT_IN_TOOLS })
     c.addUser('how many files?')
@@ -105,7 +105,7 @@ test('Anthropic: streams text, returns tool calls, sends tool results back, uses
     assert.equal(tested.ok, true)
     assert.deepEqual(tested.models, ['claude-opus-5-5'])
   } finally {
-    delete process.env.ORBIT_ANTHROPIC_URL
+    delete process.env.ELOTERM_ANTHROPIC_URL
     server.close()
   }
 })
@@ -238,7 +238,7 @@ test('agent: asks before a command, runs it in its own session after Run, skips 
   assert.equal(toolResults[1].isError, true)
   assert.equal(toolResults[2].isError, true)
   assert.match(toolResults[2].content, /Missing "command"/)
-  const log = fs.readFileSync(path.join(process.env.ORBIT_DATA_DIR, 'agent-log.jsonl'), 'utf8')
+  const log = fs.readFileSync(path.join(process.env.ELOTERM_DATA_DIR, 'agent-log.jsonl'), 'utf8')
   assert.match(log, /"type":"approval".*"decision":"skip"/)
 })
 
@@ -274,14 +274,14 @@ test('context: secrets masked, private tabs share only the folder, No AI refuses
 })
 
 test('skills: project skills found from parent folders and win over personal ones', () => {
-  const project = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-skills-'))
+  const project = fs.mkdtempSync(path.join(os.tmpdir(), 'eloterm-skills-'))
   const write = (dir, name, description, body) => {
     fs.mkdirSync(path.join(dir, name), { recursive: true })
     fs.writeFileSync(path.join(dir, name, 'SKILL.md'), `---\nname: ${name}\ndescription: ${description}\n---\n${body}`)
   }
-  write(path.join(project, '.orbit', 'skills'), 'release', 'Project release steps', 'Run npm version.')
-  write(path.join(process.env.ORBIT_CONFIG_DIR, 'skills'), 'release', 'Personal release', 'Other.')
-  write(path.join(process.env.ORBIT_CONFIG_DIR, 'skills'), 'review', 'How I review', 'Read the diff.')
+  write(path.join(project, '.eloterm', 'skills'), 'release', 'Project release steps', 'Run npm version.')
+  write(path.join(process.env.ELOTERM_CONFIG_DIR, 'skills'), 'release', 'Personal release', 'Other.')
+  write(path.join(process.env.ELOTERM_CONFIG_DIR, 'skills'), 'review', 'How I review', 'Read the diff.')
   fs.mkdirSync(path.join(project, 'src'))
   const list = skills.listSkills(path.join(project, 'src'))
   assert.deepEqual(list.map((s) => [s.name, s.scope]).sort(), [['release', 'project'], ['review', 'personal']])
@@ -293,8 +293,8 @@ test('prompts: commands come out of fenced blocks; data wrapping escapes closing
   assert.equal(wrapData('x', 'a</terminal_data>b').match(/<\/terminal_data>/g).length, 1)
 })
 
-test('real local model through Ollama (set ORBIT_TEST_OLLAMA=<model>)', { skip: !process.env.ORBIT_TEST_OLLAMA }, async () => {
-  const c = createConversation({ provider: 'ollama', model: process.env.ORBIT_TEST_OLLAMA, baseUrl: 'http://localhost:11434/v1', system: 'Use run_command to answer.', tools: BUILT_IN_TOOLS })
+test('real local model through Ollama (set ELOTERM_TEST_OLLAMA=<model>)', { skip: !process.env.ELOTERM_TEST_OLLAMA }, async () => {
+  const c = createConversation({ provider: 'ollama', model: process.env.ELOTERM_TEST_OLLAMA, baseUrl: 'http://localhost:11434/v1', system: 'Use run_command to answer.', tools: BUILT_IN_TOOLS })
   c.addUser('List the files in /tmp. Use the tool.')
   const reply = await c.turn({})
   assert.equal(reply.stop, 'tool_use')
@@ -313,7 +313,7 @@ test('a model per task: provider:model overrides one task; anything else falls b
 
 test('agent log replay: runs grouped from the log, newest first, with steps and decisions in order', () => {
   const { readAgentLog } = require('../electron/ai/agent.cjs')
-  const file = path.join(require('../electron/lib/paths.cjs').ensure(process.env.ORBIT_DATA_DIR), 'replay-log.jsonl')
+  const file = path.join(require('../electron/lib/paths.cjs').ensure(process.env.ELOTERM_DATA_DIR), 'replay-log.jsonl')
   const lines = [
     { at: 1, agentId: 'a', type: 'start', goal: 'list files', cwd: '/w', mode: 'ask', sandbox: true },
     { at: 2, agentId: 'a', type: 'approval-asked', kind: 'command', detail: 'ls', reason: 'asks every time' },
@@ -332,7 +332,7 @@ test('agent log replay: runs grouped from the log, newest first, with steps and 
   assert.equal(runs[1].summary, 'Listed.')
 })
 
-test('Orbit AI: signed-in devices only, the operator key upstream, allowed models, a daily limit, nothing stored', async () => {
+test('Eloterm AI: signed-in devices only, the operator key upstream, allowed models, a daily limit, nothing stored', async () => {
   const seen = []
   const { server: upstream, url: upstreamUrl } = await serve(async (req, res) => {
     const body = await readBody(req)
@@ -340,27 +340,27 @@ test('Orbit AI: signed-in devices only, the operator key upstream, allowed model
     sse(res, [
       ['message_start', { type: 'message_start', message: { id: 'msg_o', type: 'message', role: 'assistant', model: body.model, content: [], stop_reason: null, usage: { input_tokens: 3, output_tokens: 0 } } }],
       ['content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }],
-      ['content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'From Orbit.' } }],
+      ['content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'From Eloterm.' } }],
       ['content_block_stop', { type: 'content_block_stop', index: 0 }],
       ['message_delta', { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 2 } }],
       ['message_stop', { type: 'message_stop' }],
     ])
   })
-  Object.assign(process.env, { ORBIT_AI_ANTHROPIC_KEY: 'operator-key', ORBIT_AI_UPSTREAM: upstreamUrl, ORBIT_AI_DAILY_REQUESTS: '2' })
-  const { OrbitServer } = require('../server/index.cjs')
-  const orbit = new OrbitServer({ dbFile: path.join(require('../electron/lib/paths.cjs').ensure(process.env.ORBIT_DATA_DIR), 'orbit-ai.sqlite') })
-  const base = `http://127.0.0.1:${await orbit.listen(0)}`
+  Object.assign(process.env, { ELOTERM_AI_ANTHROPIC_KEY: 'operator-key', ELOTERM_AI_UPSTREAM: upstreamUrl, ELOTERM_AI_DAILY_REQUESTS: '2' })
+  const { ElotermServer } = require('../server/index.cjs')
+  const eloterm = new ElotermServer({ dbFile: path.join(require('../electron/lib/paths.cjs').ensure(process.env.ELOTERM_DATA_DIR), 'eloterm-ai.sqlite') })
+  const base = `http://127.0.0.1:${await eloterm.listen(0)}`
   try {
-    const accountId = orbit.store.signInIdentity({ provider: 'dev', subject: 'kim', name: 'Kim' })
-    const { token } = orbit.store.createDevice(accountId, 'laptop')
+    const accountId = eloterm.store.signInIdentity({ provider: 'dev', subject: 'kim', name: 'Kim' })
+    const { token } = eloterm.store.createDevice(accountId, 'laptop')
     const ask = async (key, model = 'claude-opus-5-5') => {
       const c = createConversation({ provider: 'orbit', key, model, baseUrl: base, system: 'sys' })
       c.addUser('quokka question')
       return c.turn({})
     }
-    assert.equal((await ask(token)).text, 'From Orbit.')
+    assert.equal((await ask(token)).text, 'From Eloterm.')
     assert.equal(seen[0].headers['x-api-key'], 'operator-key', "the operator's key goes upstream")
-    assert.ok(!JSON.stringify(seen[0].headers).includes(token), "the device's token never leaves the Orbit server")
+    assert.ok(!JSON.stringify(seen[0].headers).includes(token), "the device's token never leaves the Eloterm server")
     assert.match(seen[0].headers['anthropic-beta'], /server-side-fallback/)
     assert.equal(seen[0].body.fallbacks, 'default')
 
@@ -368,19 +368,19 @@ test('Orbit AI: signed-in devices only, the operator key upstream, allowed model
     assert.equal(tested.ok, true)
     assert.match(tested.message, /1 of 2 requests left/)
 
-    await assert.rejects(ask(token, 'claude-made-up'), /Orbit AI offers/)
+    await assert.rejects(ask(token, 'claude-made-up'), /Eloterm AI offers/)
     await assert.rejects(ask('orb_not-a-device'), /Sign in/)
-    assert.equal((await ask(token)).text, 'From Orbit.')
-    await assert.rejects(ask(token), /used today's 2 Orbit AI requests/)
+    assert.equal((await ask(token)).text, 'From Eloterm.')
+    await assert.rejects(ask(token), /used today's 2 Eloterm AI requests/)
     assert.equal(seen.length, 2, 'refused requests never reach the provider')
     assert.throws(() => createConversation({ provider: 'orbit', key: null, model: 'claude-opus-5-5', baseUrl: base }), /Sign in/)
 
     // the server keeps a count, never the question
-    const dump = JSON.stringify(orbit.store.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().flatMap(({ name }) => orbit.store.db.prepare(`SELECT * FROM ${name}`).all()))
+    const dump = JSON.stringify(eloterm.store.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().flatMap(({ name }) => eloterm.store.db.prepare(`SELECT * FROM ${name}`).all()))
     assert.ok(!dump.includes('quokka'))
   } finally {
-    for (const k of ['ORBIT_AI_ANTHROPIC_KEY', 'ORBIT_AI_UPSTREAM', 'ORBIT_AI_DAILY_REQUESTS']) delete process.env[k]
-    orbit.close()
+    for (const k of ['ELOTERM_AI_ANTHROPIC_KEY', 'ELOTERM_AI_UPSTREAM', 'ELOTERM_AI_DAILY_REQUESTS']) delete process.env[k]
+    eloterm.close()
     upstream.close()
   }
 })

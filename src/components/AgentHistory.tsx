@@ -2,7 +2,7 @@
 // it again, replay it step by step, or run the same task again (a new agent, with today's approval rules).
 import { useEffect, useState } from 'react'
 import { ArrowLeft, Play, RotateCcw, Shield } from 'lucide-react'
-import { orbit, formatDate, shortPath } from '../bus'
+import { eloterm, formatDate, shortPath } from '../bus'
 import type { AgentRun } from '../types'
 
 type Props = { home?: string; onRunAgain: (goal: string, cwd: string | null) => void }
@@ -17,7 +17,7 @@ export function AgentHistory({ home, onRunAgain }: Props) {
   const [shown, setShown] = useState<number | null>(null) // steps shown while replaying; null shows them all
 
   useEffect(() => {
-    orbit()?.ai.agentHistory().then(setRuns).catch(() => setRuns([]))
+    eloterm()?.ai.agentHistory().then(setRuns).catch(() => setRuns([]))
   }, [])
 
   useEffect(() => {

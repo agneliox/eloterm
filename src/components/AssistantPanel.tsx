@@ -4,7 +4,7 @@
 // secrets are masked (RFC 0010).
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Bot, CornerDownLeft, Eye, Plus, Sparkles, Square, Wrench } from 'lucide-react'
-import { orbit } from '../bus'
+import { eloterm } from '../bus'
 import { AgentHistory } from './AgentHistory'
 import { LocalModels } from './LocalModels'
 import type { AgentStep, AiContextLevel, AiEvent, CommandEntry, Settings, Tab } from '../types'
@@ -46,7 +46,7 @@ function Rich({ text }: { text: string }) {
 }
 
 export function AssistantPanel({ settings, tab, sessionId, cwd, lastFailure, seed, onPutOnLine, onTabContext, onOpenSettings, onAttention }: Props) {
-  const bridge = orbit()!
+  const bridge = eloterm()!
   const [mode, setMode] = useState<Mode>('ask')
   const [input, setInput] = useState('')
   const [messages, setMessages] = useState<Message[]>([])
@@ -205,7 +205,7 @@ export function AssistantPanel({ settings, tab, sessionId, cwd, lastFailure, see
           <LocalModels settings={settings} />
         </div>
         <div className="panel-section">
-          <p className="setting-note">Or use your own key for Anthropic, OpenAI or Google, or Orbit AI through your account.</p>
+          <p className="setting-note">Or use your own key for Anthropic, OpenAI or Google, or Eloterm AI through your account.</p>
           <button className="text-button" onClick={onOpenSettings}>Open AI settings</button>
         </div>
       </aside>

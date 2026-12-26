@@ -65,7 +65,7 @@ export type HostEvent =
   | { t: 'host-disconnected' }
   | { t: 'host-reconnected' }
 
-// Orbit as an MCP server for outside agents (RFC 0008).
+// Eloterm as an MCP server for outside agents (RFC 0008).
 export type AgentsStatus = { enabled: boolean; approved: string[]; pending: string[]; connected: string[] }
 
 export type AiTask = 'command' | 'suggest' | 'explain' | 'fix' | 'ask' | 'commit' | 'agent'
@@ -247,7 +247,7 @@ export type MachineState = {
 
 type Unsubscribe = () => void
 
-export type OrbitBridge = {
+export type ElotermBridge = {
   platform: string
   host: { request: <T = unknown>(message: Record<string, unknown>) => Promise<T>; onEvent: (cb: (e: HostEvent) => void) => Unsubscribe }
   settings: { get: () => Promise<Settings>; update: (patch: unknown) => Promise<Settings>; onChange: (cb: (s: Settings) => void) => Unsubscribe }
@@ -355,6 +355,6 @@ export type OrbitBridge = {
 
 declare global {
   interface Window {
-    orbit?: OrbitBridge
+    eloterm?: ElotermBridge
   }
 }

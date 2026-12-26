@@ -1,5 +1,5 @@
-// Live sessions from another device (RFC 0009 part B). When the person turns it on, the Orbit host connects out to
-// the Orbit relay as this device. Another device of the same account can then ask to attach; the first time, the
+// Live sessions from another device (RFC 0009 part B). When the person turns it on, the Eloterm host connects out to
+// the Eloterm relay as this device. Another device of the same account can then ask to attach; the first time, the
 // person approves it on this machine after comparing fingerprints. Everything after the greeting is end-to-end
 // encrypted (electron/lib/e2e.cjs); the relay only passes frames on. Remote devices can list, view and type in
 // sessions (one typist at a time), never in private tabs, and cannot start, end or run commands, nor read output tails.

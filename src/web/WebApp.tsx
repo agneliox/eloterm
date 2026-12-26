@@ -1,4 +1,4 @@
-// The web client (RFC 0009 part B): sign in to the Orbit service from any browser, pick one of your machines that is
+// The web client (RFC 0009 part B): sign in to the Eloterm service from any browser, pick one of your machines that is
 // sharing its sessions, and open its terminals through the relay, end-to-end encrypted. The machine asks its owner to
 // allow this browser the first time; both screens show fingerprints to compare. Scanning the machine's pairing QR code
 // does both steps at once: it signs this browser in and lets it in, once.
@@ -279,7 +279,7 @@ export function WebApp() {
   if (PAIRING && !connection && !error && state?.phase !== 'denied' && state?.phase !== 'closed') {
     return (
       <main className="web-center">
-        <h1>Orbit Terminal</h1>
+        <h1>Eloterm</h1>
         <p>Pairing with your computer from the QR code…</p>
       </main>
     )
@@ -288,7 +288,7 @@ export function WebApp() {
   if (!signedIn) {
     return (
       <main className="web-center">
-        <h1>Orbit Terminal</h1>
+        <h1>Eloterm</h1>
         <p>Sign in to open the terminals of your machines that share their sessions.</p>
         {providers.map((p) => <button key={p.id} className="text-button" onClick={() => startSignIn(p.id)}>Sign in with {p.name}</button>)}
         {error && <p className="web-error">{error}</p>}
@@ -300,7 +300,7 @@ export function WebApp() {
     return (
       <main className="web-center">
         <h1>Your machines</h1>
-        {hosts === null ? <p>Loading…</p> : hosts.length === 0 ? <p>No machine is sharing its sessions now. In Orbit Terminal on that machine, open Account and turn on "Share running sessions".</p> : null}
+        {hosts === null ? <p>Loading…</p> : hosts.length === 0 ? <p>No machine is sharing its sessions now. In Eloterm on that machine, open Account and turn on "Share running sessions".</p> : null}
         {hosts?.map((h) => <button key={h.id} className="text-button" onClick={() => open(h)}>{h.name}</button>)}
         {state?.phase === 'waiting' && (
           <div className="web-box">

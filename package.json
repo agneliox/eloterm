@@ -1,13 +1,13 @@
 {
-  "name": "orbit-terminal",
+  "name": "eloterm",
   "private": true,
   "version": "0.1.0",
   "description": "A terminal emulator with sessions that outlive the window, AI help, sync and live sharing",
-  "homepage": "https://github.com/agneliox/eterminal",
+  "homepage": "https://github.com/agneliox/eloterm",
   "author": {
-    "name": "Orbit Terminal"
+    "name": "Eloterm"
   },
-  "desktopName": "orbit-terminal.desktop",
+  "desktopName": "eloterm.desktop",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -25,22 +25,22 @@
     "electron:dev": "concurrently -k \"vite --port 5174 --strictPort\" \"wait-on http://localhost:5174 && VITE_DEV_SERVER_URL=http://localhost:5174 electron .\"",
     "electron:start": "npm run build && electron .",
     "electron:build": "npm run build && electron-builder --linux dir",
-    "smoke": "npm run build && ORBIT_SMOKE_SCREENSHOT=${ORBIT_SMOKE_SCREENSHOT:-smoke.png} electron .",
+    "smoke": "npm run build && ELOTERM_SMOKE_SCREENSHOT=${ELOTERM_SMOKE_SCREENSHOT:-smoke.png} electron .",
     "server": "node server/index.cjs",
-    "server:dev": "ORBIT_DEV_PROVIDER=1 node server/index.cjs",
+    "server:dev": "ELOTERM_DEV_PROVIDER=1 node server/index.cjs",
     "electron:build:linux": "npm run build && electron-builder --linux AppImage deb",
     "electron:build:mac": "npm run build && electron-builder --mac dmg zip",
     "electron:build:win": "npm run build && electron-builder --win nsis"
   },
   "build": {
-    "appId": "com.orbit.terminal",
-    "productName": "Orbit Terminal",
+    "appId": "io.github.agneliox.eloterm",
+    "productName": "Eloterm",
     "protocols": [
       {
-        "name": "Orbit Terminal",
+        "name": "Eloterm",
         "schemes": [
-          "orbit"
-        ]
+            "eloterm"
+          ]
       }
     ],
     "directories": {
@@ -62,8 +62,8 @@
         "deb"
       ],
       "category": "System;TerminalEmulator",
-      "executableName": "orbit-terminal",
-      "maintainer": "Orbit Terminal",
+      "executableName": "eloterm",
+      "maintainer": "Eloterm",
       "syncDesktopName": true
     },
     "deb": {
@@ -101,7 +101,7 @@
       {
         "provider": "github",
         "owner": "agneliox",
-        "repo": "eterminal"
+        "repo": "eloterm"
       }
     ],
     "artifactName": "${name}-${version}-${arch}.${ext}"

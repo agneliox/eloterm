@@ -2,13 +2,13 @@
 
 - **Status**: Accepted; built with real shells (25 December 2026)
 - **Module**: Terminal workspace (tabs, panes, process panel, status bar, shortcuts)
-- **Needs**: RFC 0002 (the Orbit host and its pseudo-terminals)
+- **Needs**: RFC 0002 (the Eloterm host and its pseudo-terminals)
 - **Updated**: 25 December 2026 (Split & Move: up to eight panes per tab in any arrangement, resizable; the menu in the rail)
 
 ## 1. Summary
 
 The terminal workspace is the main window: tabs across the top, up to eight terminal panes per tab split in any
-arrangement, a side panel on the right and a status bar at the bottom. Every pane is a real shell running in the Orbit host, so tabs and their output
+arrangement, a side panel on the right and a status bar at the bottom. Every pane is a real shell running in the Eloterm host, so tabs and their output
 come back after the window closes and reopens.
 
 ## 2. Specification
@@ -61,7 +61,7 @@ All other keys go to the shell.
   user, a port and a key file. **Import SSH hosts** adds hosts from `~/.ssh/config` by alias, so ssh keeps applying
   every option there (jump hosts, keys). The tab takes the profile's name. A split opens the same profile again, and a
   saved workspace remembers it. SSH runs the person's own `ssh` in the tab: passwords and passphrases are typed there,
-  and Orbit keeps none (RFC 0010). The status bar shows `ssh <destination>`. Orbit's shell integration is not
+  and Eloterm keeps none (RFC 0010). The status bar shows `ssh <destination>`. Eloterm's shell integration is not
   installed on the remote machine, so an SSH tab has no command marks or history. Profiles sync with the settings
   (RFC 0009).
 - **Split & Move** (Terminal menu, the pane's **Split and move** button, a right-click on its title): **Split Up**,
@@ -130,8 +130,8 @@ All other keys go to the shell.
 | Saved workspaces are named layouts, kept apart from the current layout (25 December 2026) | The current layout belongs to this machine and reattaches to running sessions; a saved workspace is a recipe (titles and folders) that starts new shells anywhere, so it can sync. Opening adds tabs rather than replacing the open ones, so nothing running is closed. |
 | Renaming by double-click (25 December 2026) | Answers the open question: double-click the title, or File → Rename Terminal…; names do not follow the running command, so a name the person chose stays. |
 | The status bar shows the folder instead of the cursor position (25 December 2026) | A line and column mean nothing in a shell; the folder does. |
-| SSH is a profile that runs the person's own ssh in an ordinary tab (25 December 2026) | Answers the open question. The person's ssh already knows their keys, agent, config and known hosts; Orbit holding SSH secrets or speaking the protocol itself would add risk for nothing. The destination goes after `--` and values that start with `-` are refused, so a profile, which can arrive through sync, can never add ssh options. |
-| Imported SSH hosts keep their alias (25 December 2026) | Connecting by alias lets ssh apply everything in `~/.ssh/config`; copying the settings into Orbit would drift from it. |
+| SSH is a profile that runs the person's own ssh in an ordinary tab (25 December 2026) | Answers the open question. The person's ssh already knows their keys, agent, config and known hosts; Eloterm holding SSH secrets or speaking the protocol itself would add risk for nothing. The destination goes after `--` and values that start with `-` are refused, so a profile, which can arrive through sync, can never add ssh options. |
+| Imported SSH hosts keep their alias (25 December 2026) | Connecting by alias lets ssh apply everything in `~/.ssh/config`; copying the settings into Eloterm would drift from it. |
 | Tabs move by drag and from the keyboard (25 December 2026) | Dragging for the mouse; Ctrl+Shift+PageUp / PageDown, as in other terminals, for the keyboard. |
 | Splits are a tree in each tab (25 December 2026) | Replaces "a second shell side by side": any pane can split up, down, left or right, as in code editors. The tab keeps the list of its sessions next to the tree, so older layouts (a list only) restore as a row. Panes are placed on top of the tab rather than nested, so moving one never restarts its terminal. |
 | Move goes to an edge of the tab (25 December 2026) | Editors move a file to a new group beside the current one; a terminal pane already fills its group, so Move Left and the others take the pane to that edge of the tab, across its whole height or width. Move into New Tab takes it out of the split, its shell still running. |

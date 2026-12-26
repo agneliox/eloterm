@@ -1,4 +1,4 @@
-// The Orbit service's database (RFC 0005, RFC 0009): accounts, linked sign-in providers, signed-in devices, pending
+// The Eloterm service's database (RFC 0005, RFC 0009): accounts, linked sign-in providers, signed-in devices, pending
 // sign-ins, and encrypted sync items. Device tokens are stored only as SHA-256 hashes. Sync items are blobs encrypted
 // on the devices; the server cannot read them (RFC 0010).
 const { DatabaseSync } = require('node:sqlite')
@@ -67,7 +67,7 @@ class Store {
   signInIdentity(identity, linkTo = null) {
     const existing = this.db.prepare('SELECT account_id FROM identities WHERE provider = ? AND subject = ?').get(identity.provider, identity.subject)
     if (linkTo) {
-      if (existing && existing.account_id !== linkTo) throw new Error('This sign-in already belongs to another Orbit account.')
+      if (existing && existing.account_id !== linkTo) throw new Error('This sign-in already belongs to another Eloterm account.')
       if (!existing) {
         this.db.prepare('INSERT INTO identities (provider, subject, account_id, name, email, linked_at) VALUES (?, ?, ?, ?, ?, ?)')
           .run(identity.provider, identity.subject, linkTo, identity.name ?? null, identity.email ?? null, now())
@@ -116,7 +116,7 @@ class Store {
     this.db.prepare('UPDATE passkeys SET sign_count = ? WHERE credential_id = ?').run(signCount, credentialId)
   }
 
-  // ---- Orbit AI: a count of requests per account and day, nothing else (RFC 0008) ----
+  // ---- Eloterm AI: a count of requests per account and day, nothing else (RFC 0008) ----
   aiUsage(accountId, day) {
     return this.db.prepare('SELECT requests FROM ai_usage WHERE account_id = ? AND day = ?').get(accountId, day)?.requests ?? 0
   }

@@ -7,7 +7,7 @@
 
 ## 1. Summary
 
-Orbit Terminal is AI-first: an assistant is built into every tab, can see the context the person allows (the folder,
+Eloterm is AI-first: an assistant is built into every tab, can see the context the person allows (the folder,
 recent commands and output, git state), and can suggest, explain and, with approval, run commands. It works with
 several AI providers and local models, connects to MCP servers, runs agents and loads skills. The person always sees
 what AI wants to run before it runs.
@@ -18,13 +18,13 @@ what AI wants to run before it runs.
 
 - One provider layer with several back ends: Anthropic (Claude), OpenAI, Google (Gemini), and local models through
   Ollama or any OpenAI-compatible server. New providers are added behind the same layer.
-- Two ways to pay: **your own key** (kept in the system keychain, RFC 0010; works without an Orbit account) or
-  **Orbit AI** through the account (RFC 0005), if offered.
+- Two ways to pay: **your own key** (kept in the system keychain, RFC 0010; works without an Eloterm account) or
+  **Eloterm AI** through the account (RFC 0005), if offered.
 - The model can be chosen per task (a fast one for completions, a stronger one for agents) and per tab.
 - **Local models first**: while no provider is chosen, the assistant looks for Ollama at its address (localhost unless
   changed) and, if it runs, offers its models in one step (**Use local models**), so nothing leaves the computer. If
   Ollama runs without models it shows the `ollama pull` command; if it is not there, **Get Ollama**. Ollama is never
-  bundled or required: Orbit works without AI, and the person's own install is used when there is one.
+  bundled or required: Eloterm works without AI, and the person's own install is used when there is one.
 
 **What the assistant does**
 
@@ -49,7 +49,7 @@ Commands that delete, overwrite, push, use `sudo` or reach the network outside t
 mode. Every agent action is logged and can be replayed.
 
 **Existing AI command-line tools** (Claude Code, Codex, Gemini CLI and others) are first-class: they run in a normal tab,
-and Orbit Terminal recognises them to give them room (a wider pane, notifications when they need input).
+and Eloterm recognises them to give them room (a wider pane, notifications when they need input).
 
 **MCP (Model Context Protocol)**
 
@@ -57,12 +57,12 @@ and Orbit Terminal recognises them to give them room (a wider pane, notification
   assistant and agents, each with its own approval.
 - **From VS Code extensions**: MCP servers and language-model tools that extensions add are offered the same way
   ([RFC 0011](0011-vs-code-extensions.md)).
-- **As a server**: Orbit Terminal can expose its tabs to outside agents (read a pane, open a tab, propose a command),
+- **As a server**: Eloterm can expose its tabs to outside agents (read a pane, open a tab, propose a command),
   off by default and approved per agent. An agent can list terminals, read the last lines one shows (secrets masked),
   open a terminal and put a one-line command on a terminal's line; it never runs or types, never sees private tabs and
   never receives the event stream. A proposed command is refused while a command runs in that terminal, or if it holds
   control characters (nothing it sends can press Enter). The approval is the person's consent for an agent that talks
-  through Orbit's MCP server; it is not a wall against programs already running as the same user.
+  through Eloterm's MCP server; it is not a wall against programs already running as the same user.
 
 **Skills**: packaged instructions and scripts in the open Agent Skills format (a folder with a `SKILL.md`), loaded per
 person or per project folder, so the assistant follows a team's way of working.
@@ -99,7 +99,7 @@ folder. Commands the assistant suggests are only ever placed on the line, never 
   At most 40 steps; **Stop** ends it. Every step and decision is logged to `agent-log.jsonl` in the data folder.
 - **MCP client**: servers added in Settings, MCP servers (stdio command or HTTP URL), with environment values from the
   keychain; each tool asks before use unless allowed.
-- **Skills**: `SKILL.md` folders in `~/.config/orbit-terminal/skills` and in `.orbit/skills` of the folder or any parent;
+- **Skills**: `SKILL.md` folders in `~/.config/eloterm/skills` and in `.eloterm/skills` of the folder or any parent;
   the model sees names and descriptions and loads one with `load_skill`.
 - **Conversations** kept on the device (`ai-conversations.json`, last 50), as sent (masked).
 - AI command-line tools in a tab are recognised (status bar, notification when they ring the bell).
@@ -107,10 +107,10 @@ folder. Commands the assistant suggests are only ever placed on the line, never 
   explain, fix, questions, commit messages or agents; empty uses the chosen provider.
 - **Agents in a sandbox**: Settings → AI → **Run agents in a sandbox**: the agent's shell runs under bubblewrap
   (`bwrap`): the system read-only, only the agent's folder and a private `/tmp` writable, no network, `~/.ssh`, cloud
-  credentials, Orbit's data and runtime sockets (the host's, ssh-agent, D-Bus) hidden. Approvals still apply.
+  credentials, Eloterm's data and runtime sockets (the host's, ssh-agent, D-Bus) hidden. Approvals still apply.
 - **Past agents**: the Agent tab lists past agents from the log; one opens with every step and approval decision,
   **Replay** shows them again one by one, **Run again** starts a new agent with the same task and folder.
-- **Orbit AI**: a provider that uses the Orbit account instead of a key. The Orbit server passes Anthropic Messages API
+- **Eloterm AI**: a provider that uses the Eloterm account instead of a key. The Eloterm server passes Anthropic Messages API
   requests on with the operator's key, for signed-in devices only, within the models and the daily request limit it
   offers; it keeps a daily count, never the questions or answers ([running it](../operations/server.md)).
 - **MCP server**: Settings → MCP servers → **Outside agents**: the switch, the entry to paste into an agent's MCP
@@ -119,7 +119,7 @@ folder. Commands the assistant suggests are only ever placed on the line, never 
   after two minutes it is refused. Tools: `list_terminals`, `read_terminal`, `open_terminal`, `propose_command`.
   Terminals an agent opens appear as tabs named after it.
 
-*Not yet:* MCP and language-model tools from VS Code extensions (RFC 0011); prices for Orbit AI (a daily request
+*Not yet:* MCP and language-model tools from VS Code extensions (RFC 0011); prices for Eloterm AI (a daily request
 limit stands in). Conversations sync through RFC 0009.
 
 **Where the code lives**
@@ -132,12 +132,12 @@ limit stands in). Conversations sync through RFC 0009.
 - MCP server: `electron/mcp-server.cjs` (stdio, the MCP SDK) and the host's rules in `electron/host/agents.cjs`; the
   approval banner in `src/App.tsx`.
 - Tests: `tests/ai.unit.test.cjs` (fake Anthropic and OpenAI servers, approval rules, agent loop, context, skills;
-  `ORBIT_TEST_OLLAMA=<model>` adds a real local model); `tests/agents.test.cjs` (a real MCP client against the MCP
+  `ELOTERM_TEST_OLLAMA=<model>` adds a real local model); `tests/agents.test.cjs` (a real MCP client against the MCP
   server and a real host: off by default, allow and deny, masking, private tabs, propose without running);
-  `tests/sandbox.test.cjs` (a real Bash under bubblewrap: folder only, no network, keys and the host hidden); Orbit AI,
+  `tests/sandbox.test.cjs` (a real Bash under bubblewrap: folder only, no network, keys and the host hidden); Eloterm AI,
   model per task and the log reader in `tests/ai.unit.test.cjs`.
 - Sandbox: `sandboxLaunch` in `electron/host/session.cjs`. Past agents: `readAgentLog` in `electron/ai/agent.cjs`,
-  `src/components/AgentHistory.tsx`. Orbit AI: `server/ai.cjs` and the `orbit` provider in `electron/ai/providers.cjs`.
+  `src/components/AgentHistory.tsx`. Eloterm AI: `server/ai.cjs` and the `orbit` provider in `electron/ai/providers.cjs`.
 
 ## 4. Decisions
 
@@ -150,7 +150,7 @@ limit stands in). Conversations sync through RFC 0009.
 | MCP server limits enforced by the host (25 December 2026) | The host marks the connection as an agent and answers only four requests; the MCP server script cannot widen that. Approval is by the name the MCP client gives, as consent, since any same-user program can reach the socket anyway. |
 | Agents propose, the person runs (25 December 2026) | `propose_command` types the line without Enter and refuses control characters; an outside agent has no approval flow of ours, so it gets no way to run anything. |
 | Agents in a sandbox with bubblewrap (25 December 2026) | Answers the open question: bubblewrap is small, needs no root, and is on most Linux systems; the folder plus hidden key folders and sockets is what keeps a confused agent from doing harm. Off by default, since some tasks need the network. |
-| Orbit AI as an Anthropic pass-through (25 December 2026) | The app reuses its Anthropic client; the server swaps the device token for the operator's key and enforces models and a daily limit. Not end-to-end encrypted, because the model must read the question; stated in Settings and RFC 0010. |
+| Eloterm AI as an Anthropic pass-through (25 December 2026) | The app reuses its Anthropic client; the server swaps the device token for the operator's key and enforces models and a daily limit. Not end-to-end encrypted, because the model must read the question; stated in Settings and RFC 0010. |
 | A model per task as provider:model (25 December 2026) | One field per task, empty by default, so the simple setup stays one provider and one model. |
 | Skills in the open Agent Skills format (25 December 2026) | Shared with other AI tools rather than a format of our own. |
 | Chips instead of greyed inline suggestions (25 December 2026) | Tab already belongs to the shell's completion, and greyed text drawn over the line confuses the shell's own display; chips are clear and put the command on the line only when clicked. |
@@ -166,6 +166,6 @@ limit stands in). Conversations sync through RFC 0009.
 
 | Topic | Proposal on the table |
 |---|---|
-| Prices for Orbit AI | Built with a daily request limit set by the operator; what people pay, if anything, is a business decision (RFC 0001). |
+| Prices for Eloterm AI | Built with a daily request limit set by the operator; what people pay, if anything, is a business decision (RFC 0001). |
 | Default provider for new people | None selected today: the panel asks the person to choose, local models included. |
 | Where AI conversations are kept | On the device, synced end-to-end encrypted when sync is on (RFC 0009). |

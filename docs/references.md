@@ -16,6 +16,6 @@ Sources behind the RFCs.
 | Open VSX registry: https://open-vsx.org | [0011](rfcs/0011-vs-code-extensions.md) |
 | VS Code extension API: https://code.visualstudio.com/api | [0011](rfcs/0011-vs-code-extensions.md) |
 | Visual Studio Marketplace terms of use: https://aka.ms/vsmarketplace-ToU | [0011](rfcs/0011-vs-code-extensions.md) |
-| VS Code terminal shell integration API: https://code.visualstudio.com/docs/terminal/shell-integration | [0012](rfcs/0012-orbit-for-vs-code.md) |
-| VS Code chat participants and Language Model API: https://code.visualstudio.com/api/extension-guides/ai/ai-extensibility-overview | [0012](rfcs/0012-orbit-for-vs-code.md) |
+| VS Code terminal shell integration API: https://code.visualstudio.com/docs/terminal/shell-integration | [0012](rfcs/0012-eloterm-for-vs-code.md) |
+| VS Code chat participants and Language Model API: https://code.visualstudio.com/api/extension-guides/ai/ai-extensibility-overview | [0012](rfcs/0012-eloterm-for-vs-code.md) |
 | Documentation model: https://github.com/edsonmichaque/matola | [docs/README.md](README.md) |

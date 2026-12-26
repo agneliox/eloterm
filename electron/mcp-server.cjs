@@ -1,16 +1,17 @@
 #!/usr/bin/env node
-// Orbit as an MCP server (RFC 0008). An outside agent (Claude Code, Codex, any MCP client) starts this over stdio; it
-// talks to the running Orbit host, which asks the person to allow the agent the first time and enforces the limits:
+// Eloterm as an MCP server (RFC 0008). An outside agent (Claude Code, Codex, any MCP client) starts this over stdio; it
+// talks to the running Eloterm host, which asks the person to allow the agent the first time and enforces the limits:
 // list terminals, read recent output (secrets masked), open a terminal, put a command on the line. Nothing is ever run
 // or typed for the agent, and private tabs stay invisible (RFC 0010). Needs no native modules, so plain Node or
 // Electron with ELECTRON_RUN_AS_NODE=1 both work.
+require('./lib/legacy.cjs') // ORBIT_* settings from before the rename (RFC 0001)
 const { McpServer } = require('@modelcontextprotocol/sdk/server/mcp.js')
 const { StdioServerTransport } = require('@modelcontextprotocol/sdk/server/stdio.js')
 const { z } = require('zod')
 const { HostClient } = require('./lib/host-client.cjs')
 
-const server = new McpServer({ name: 'orbit-terminal', version: '0.1.0' }, {
-  instructions: 'Tools for the terminals open in Orbit Terminal on this machine. You can read what a terminal shows and put a command on its line, but the person decides whether to run it: nothing runs until they press Enter. Private tabs are not visible.',
+const server = new McpServer({ name: 'eloterm', version: '0.1.0' }, {
+  instructions: 'Tools for the terminals open in Eloterm on this machine. You can read what a terminal shows and put a command on its line, but the person decides whether to run it: nothing runs until they press Enter. Private tabs are not visible.',
 })
 
 let host = null
@@ -28,12 +29,12 @@ async function open() {
   try {
     await client.connect({ spawnIfMissing: false, attempts: 3 })
   } catch {
-    throw new Error('Orbit Terminal is not running on this machine. Open it and try again.')
+    throw new Error('Eloterm is not running on this machine. Open it and try again.')
   }
   client.on('disconnect', () => {
     if (host === client) host = null
   })
-  const agent = server.server.getClientVersion()?.name || process.env.ORBIT_AGENT_NAME || 'unnamed agent'
+  const agent = server.server.getClientVersion()?.name || process.env.ELOTERM_AGENT_NAME || 'unnamed agent'
   try {
     await client.request({ t: 'agent:hello', agent }) // waits until the person allows or declines in the window
   } catch (error) {
@@ -59,7 +60,7 @@ const safely = (fn) => async (args) => {
 }
 
 server.registerTool('list_terminals', {
-  description: 'List the terminals open in Orbit Terminal (private tabs are not shown): id, name, folder, shell, and whether a command is running.',
+  description: 'List the terminals open in Eloterm (private tabs are not shown): id, name, folder, shell, and whether a command is running.',
   annotations: { readOnlyHint: true },
 }, safely(async () => text(await call({ t: 'list' }))))
 
@@ -70,7 +71,7 @@ server.registerTool('read_terminal', {
 }, safely(async ({ id, lines }) => text(await call({ t: 'agent:read', id, lines }))))
 
 server.registerTool('open_terminal', {
-  description: 'Open a new terminal tab in Orbit Terminal, optionally in a folder. Returns its id.',
+  description: 'Open a new terminal tab in Eloterm, optionally in a folder. Returns its id.',
   inputSchema: { name: z.string().max(60).optional().describe('Tab title'), cwd: z.string().optional().describe('Absolute folder to start in') },
 }, safely(async ({ name, cwd }) => text(await call({ t: 'agent:open', name, cwd }))))
 
@@ -80,6 +81,6 @@ server.registerTool('propose_command', {
 }, safely(async ({ id, command }) => text(await call({ t: 'agent:propose', id, command }))))
 
 server.connect(new StdioServerTransport()).catch((error) => {
-  process.stderr.write(`orbit mcp server: ${error.message}\n`)
+  process.stderr.write(`eloterm mcp server: ${error.message}\n`)
   process.exit(1)
 })

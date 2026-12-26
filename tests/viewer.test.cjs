@@ -1,5 +1,5 @@
 // Opening another machine's sessions from the desktop app (RFC 0009 part B): this device's RemoteMachines connects to a
-// real Orbit host through the relay of an Orbit server in this process, waits for approval, lists the shared sessions as
+// real Eloterm host through the relay of an Eloterm server in this process, waits for approval, lists the shared sessions as
 // `remote:` tabs, types (taking control by itself), and closing a remote tab only stops viewing it.
 // Run under Electron's Node (npm run test:host), because node-pty is built for Electron.
 const test = require('node:test')
@@ -12,13 +12,13 @@ const root = tempDirs('viewer')
 process.env.HOME = path.join(root, 'home')
 fs.mkdirSync(process.env.HOME, { recursive: true })
 process.env.SHELL = '/bin/bash'
-process.env.ORBIT_HOST_IDLE_MS = '600000'
+process.env.ELOTERM_HOST_IDLE_MS = '600000'
 
 const paths = require('../electron/lib/paths.cjs')
 const { Host, serveLocal } = require('../electron/host/host.cjs')
 const { RemoteAccess } = require('../electron/host/remote.cjs')
 const { HostClient } = require('../electron/lib/host-client.cjs')
-const { OrbitServer } = require('../server/index.cjs')
+const { ElotermServer } = require('../server/index.cjs')
 const { RemoteMachines } = require('../electron/features/remote-machines.cjs')
 
 let server
@@ -29,7 +29,7 @@ let hostDevice
 let viewerDevice
 
 test.before(async () => {
-  server = new OrbitServer({ dbFile: path.join(root, 'server.sqlite') })
+  server = new ElotermServer({ dbFile: path.join(root, 'server.sqlite') })
   url = `http://127.0.0.1:${await server.listen(0)}`
   const accountId = server.store.signInIdentity({ provider: 'dev', subject: 'lin', name: 'Lin' })
   hostDevice = server.store.createDevice(accountId, 'workstation')

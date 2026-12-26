@@ -1,5 +1,5 @@
 // Agents in a sandbox (RFC 0008, RFC 0010), with a real Bash under bubblewrap: the agent's shell writes only in its
-// folder, has no network, cannot see ~/.ssh (even when its folder is the home folder) and cannot reach the Orbit host's
+// folder, has no network, cannot see ~/.ssh (even when its folder is the home folder) and cannot reach the Eloterm host's
 // socket. Runs where bwrap is installed. Run under Electron's Node (npm run test:host).
 const test = require('node:test')
 const assert = require('node:assert/strict')
@@ -23,7 +23,7 @@ fs.mkdirSync(project, { recursive: true })
 fs.mkdirSync(path.join(process.env.HOME, '.ssh'))
 fs.writeFileSync(path.join(process.env.HOME, '.ssh', 'id_ed25519'), 'PRIVATE KEY')
 process.env.SHELL = '/bin/bash'
-process.env.ORBIT_HOST_IDLE_MS = '600000'
+process.env.ELOTERM_HOST_IDLE_MS = '600000'
 
 const paths = require('../electron/lib/paths.cjs')
 const { Host, serveLocal } = require('../electron/host/host.cjs')

@@ -1,11 +1,16 @@
-// The Orbit service (RFC 0005, RFC 0009): one small Node server with
+// The Eloterm service (RFC 0005, RFC 0009): one small Node server with
 //   - the account service: sign-in through GitHub, Google, Microsoft or GitLab (system browser + PKCE + loopback, or a
 //     device code), linked providers, signed-in devices, sign-out, account deletion;
 //   - the sync store: end-to-end encrypted items (the server cannot read them) and pairing blobs for new devices;
-//   - the relay: WebSocket connections between an Orbit host and another device; it forwards encrypted frames only;
+//   - the relay: WebSocket connections between an Eloterm host and another device; it forwards encrypted frames only;
 //   - the web client, served from dist/ at /web/.
 //
 // Run with `npm run server`. Settings come from the environment (see docs/operations/server.md).
+// The server was called the Orbit server until 26 December 2026 (RFC 0001): ORBIT_* settings stand in for unset
+// ELOTERM_* ones, so a server set up before the rename keeps its configuration.
+for (const [key, value] of Object.entries(process.env)) {
+  if (key.startsWith('ORBIT_') && process.env[`ELOTERM_${key.slice(6)}`] === undefined) process.env[`ELOTERM_${key.slice(6)}`] = value
+}
 const http = require('node:http')
 const crypto = require('node:crypto')
 const fs = require('node:fs')
@@ -14,7 +19,7 @@ const { WebSocketServer } = require('ws')
 const { Store, hash } = require('./db.cjs')
 const providers = require('./providers.cjs')
 const passkeys = require('./passkeys.cjs')
-const orbitAi = require('./ai.cjs')
+const elotermAi = require('./ai.cjs')
 
 const MINUTE = 60 * 1000
 const MAX_BODY = 8 * 1024 * 1024
@@ -78,15 +83,15 @@ document.getElementById('signin')?.addEventListener('click', () => go('get'))
 
 function page(title, body) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${escapeHtml(title)} · Orbit</title><style>
+<title>${escapeHtml(title)} · Eloterm</title><style>
 :root{color-scheme:light dark;font-family:system-ui,sans-serif}body{max-width:420px;margin:12vh auto;padding:0 20px;line-height:1.5}
 h1{font-size:22px}input,button{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid #8888}button{cursor:pointer;margin:4px 4px 4px 0}
 input{width:100%;box-sizing:border-box;text-transform:uppercase;letter-spacing:2px}p.note{opacity:.7;font-size:14px}</style></head>
 <body><h1>${escapeHtml(title)}</h1>${body}</body></html>`
 }
 
-class OrbitServer {
-  constructor({ dbFile = process.env.ORBIT_SERVER_DB || path.join(process.cwd(), 'orbit-server.sqlite'), publicUrl = process.env.ORBIT_SERVER_URL, webDir } = {}) {
+class ElotermServer {
+  constructor({ dbFile = process.env.ELOTERM_SERVER_DB || path.join(process.cwd(), 'orbit-server.sqlite'), publicUrl = process.env.ELOTERM_SERVER_URL, webDir } = {}) {
     this.store = new Store(dbFile)
     this.publicUrl = publicUrl || null
     this.webDir = webDir || path.join(__dirname, '..', 'dist')
@@ -97,7 +102,7 @@ class OrbitServer {
     this.wss.on('connection', (ws) => this.relay(ws))
   }
 
-  listen(port = Number(process.env.ORBIT_SERVER_PORT) || 8787, host = process.env.ORBIT_SERVER_HOST || '127.0.0.1') {
+  listen(port = Number(process.env.ELOTERM_SERVER_PORT) || 8787, host = process.env.ELOTERM_SERVER_HOST || '127.0.0.1') {
     return new Promise((resolve) => {
       this.server.listen(port, host, () => {
         const address = this.server.address()
@@ -129,7 +134,7 @@ class OrbitServer {
 
   // Passkeys need a name, not an IP address, and a secure page: https, or localhost while developing (RFC 0005).
   passkeysOffered() {
-    if (process.env.ORBIT_PASSKEYS === '0' || !this.publicUrl) return false
+    if (process.env.ELOTERM_PASSKEYS === '0' || !this.publicUrl) return false
     const u = new URL(this.publicUrl)
     if (/^[\d.]+$/.test(u.hostname) || u.hostname.startsWith('[')) return false
     return u.protocol === 'https:' || u.hostname === 'localhost'
@@ -186,7 +191,7 @@ class OrbitServer {
     }
     if (url.protocol === 'http:' && (url.hostname === '127.0.0.1' || url.hostname === '[::1]' || url.hostname === 'localhost')) return true
     // the installed app's own link (RFC 0005); another program could claim it too, so the code still needs the app's PKCE verifier
-    if (url.href === 'orbit://auth/callback') return true
+    if (url.href === 'eloterm://auth/callback') return true
     return url.origin === new URL(this.publicUrl).origin && url.pathname.startsWith('/web/')
   }
 
@@ -231,7 +236,7 @@ class OrbitServer {
       if (provider === 'passkey') {
         const linking = Boolean(data.linkTo)
         return this.html(res, 200, page(linking ? 'Add a passkey' : 'Sign in with a passkey', `<div data-state="${escapeHtml(state)}" id="passkey">
-${linking ? '' : '<p><button id="signin">Sign in with a passkey</button></p><p class="note">New to Orbit? Make an account that signs in with a passkey: no password.</p>'}
+${linking ? '' : '<p><button id="signin">Sign in with a passkey</button></p><p class="note">New to Eloterm? Make an account that signs in with a passkey: no password.</p>'}
 <p><input id="name" placeholder="${linking ? 'A name for this passkey (optional)' : 'Your name'}" style="text-transform:none;letter-spacing:0"></p>
 <p><button id="create">${linking ? 'Add a passkey' : 'Create an account with a passkey'}</button></p>
 <p id="message" role="alert"></p></div><script src="/auth/passkey.js"></script>`), { script: true })
@@ -413,8 +418,8 @@ ${list.length ? list.map((x) => `<button name="provider" value="${escapeHtml(x.i
       return this.json(res, 200, data)
     }
 
-    // Orbit AI (RFC 0008): a pass-through to the model provider for signed-in devices
-    if (p === '/ai' || p.startsWith('/ai/')) return orbitAi.handle(this, req, res, p, url.search)
+    // Eloterm AI (RFC 0008): a pass-through to the model provider for signed-in devices
+    if (p === '/ai' || p.startsWith('/ai/')) return elotermAi.handle(this, req, res, p, url.search)
 
     // the web client
     if (method === 'GET' && (p === '/' || p === '/web')) return this.redirect(res, '/web/')
@@ -466,8 +471,8 @@ ${list.length ? list.map((x) => `<button name="provider" value="${escapeHtml(x.i
       }
       return this.json(res, 200, {
         challenge,
-        rp: { id: site.hostname, name: 'Orbit' },
-        user: { id: userId, name: name || 'Orbit account', displayName: name || 'Orbit account' },
+        rp: { id: site.hostname, name: 'Eloterm' },
+        user: { id: userId, name: name || 'Eloterm account', displayName: name || 'Eloterm account' },
         pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -8 }, { type: 'public-key', alg: -257 }],
         authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
         attestation: 'none',
@@ -508,7 +513,7 @@ ${list.length ? list.map((x) => `<button name="provider" value="${escapeHtml(x.i
     })
   }
 
-  // ---- relay (RFC 0009): pairs an Orbit host with a viewer and forwards encrypted frames ----
+  // ---- relay (RFC 0009): pairs an Eloterm host with a viewer and forwards encrypted frames ----
   relay(ws) {
     let state = null // { role, device, channel? }
     const send = (target, message) => {
@@ -584,12 +589,12 @@ ${list.length ? list.map((x) => `<button name="provider" value="${escapeHtml(x.i
 }
 
 if (require.main === module) {
-  const server = new OrbitServer()
+  const server = new ElotermServer()
   server.listen().then((port) => {
-    console.log(`Orbit service on ${server.publicUrl} (port ${port}). Providers: ${providers.configured().map((x) => x.id).join(', ') || 'none configured'}`)
+    console.log(`Eloterm service on ${server.publicUrl} (port ${port}). Providers: ${providers.configured().map((x) => x.id).join(', ') || 'none configured'}`)
   })
   process.on('SIGINT', () => { server.close(); process.exit(0) })
   process.on('SIGTERM', () => { server.close(); process.exit(0) })
 }
 
-module.exports = { OrbitServer, s256, hash }
+module.exports = { ElotermServer, s256, hash }

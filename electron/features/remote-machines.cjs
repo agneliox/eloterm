@@ -44,7 +44,7 @@ class Viewer {
         }
       }
       ws.on('open', () => ws.send(JSON.stringify({ t: 'auth', token: this.token, role: 'viewer', host: this.machine.id })))
-      ws.on('error', () => fail('Could not reach the Orbit relay.'))
+      ws.on('error', () => fail('Could not reach the Eloterm relay.'))
       ws.on('close', (_code, reason) => {
         for (const p of this.pending.values()) p.reject(new Error('The connection to the other machine closed.'))
         this.pending.clear()
@@ -169,7 +169,7 @@ class RemoteMachines {
     if (this.machines.get(machine.id)?.state.phase === 'open') return this.status()
     this.close(machine.id)
     const token = await this.getToken()
-    if (!token) throw new Error('Sign in to your Orbit account first.')
+    if (!token) throw new Error('Sign in to your Eloterm account first.')
     const entry = { machine, viewer: null, state: { phase: 'connecting' }, sessions: [], hidden: new Set() }
     this.machines.set(machine.id, entry)
     const changed = () => this.emit({ t: 'machines', machines: this.status() })
@@ -256,7 +256,7 @@ class RemoteMachines {
 
 function register({ ipcMain, features, keychain, settings, emitHostEvent, sessionsChanged }) {
   const remoteMachines = new RemoteMachines({
-    getServer: () => (process.env.ORBIT_SERVER_URL || settings.get().account.server).replace(/\/$/, ''),
+    getServer: () => (process.env.ELOTERM_SERVER_URL || settings.get().account.server).replace(/\/$/, ''),
     getToken: () => keychain.getSecret('account.token'),
     emit: emitHostEvent,
     onSessions: sessionsChanged,

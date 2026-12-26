@@ -6,8 +6,8 @@
 
 ## 1. Summary
 
-Orbit Terminal is a React interface, built with Vite, inside an Electron window. Real shells run on pseudo-terminals
-(node-pty) inside the **Orbit host**, a background process that keeps sessions alive when the window closes; the window
+Eloterm is a React interface, built with Vite, inside an Electron window. Real shells run on pseudo-terminals
+(node-pty) inside the **Eloterm host**, a background process that keeps sessions alive when the window closes; the window
 draws them with xterm.js. This RFC records the stack, the processes and the rules that keep the window locked down.
 
 ## 2. Specification
@@ -16,7 +16,7 @@ draws them with xterm.js. This RFC records the stack, the processes and the rule
 Electron main process ── window (React + xterm.js) ── preload bridge (fixed list of calls)
       │  Unix socket, newline-delimited JSON (only this user can open it)
       ▼
-Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, zsh) per pane
+Eloterm host (Electron binary run as Node) ── node-pty ──► shell (bash, zsh) per pane
       │                                     └─ shell integration marks (RFC 0006)
       ├─ history database (SQLite, RFC 0006)
       └─ relay connection for other devices (RFC 0009)
@@ -25,16 +25,16 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
 - **Interface**: React 19 and TypeScript, built by Vite. Icons from `lucide-react`.
 - **Desktop shell**: Electron. The window loads the Vite dev server in development (`VITE_DEV_SERVER_URL`) and the built
   `dist/index.html` otherwise (Vite builds with relative paths, `base: './'`, so the page loads from disk).
-- **Orbit host**: started by the window if it is not running (`process.execPath` with `ELECTRON_RUN_AS_NODE=1`, so the
+- **Eloterm host**: started by the window if it is not running (`process.execPath` with `ELECTRON_RUN_AS_NODE=1`, so the
   native node-pty build matches); it owns every session and its scrollback (2 MB per session), listens on
-  `$XDG_RUNTIME_DIR/orbit-terminal/host.sock` (mode 0600 in a 0700 folder; on macOS the same socket in the runtime
-  folder; on Windows a named pipe `\\.\pipe\orbit-terminal-<id>`, which is only open to the same account), stops after
+  `$XDG_RUNTIME_DIR/eloterm/host.sock` (mode 0600 in a 0700 folder; on macOS the same socket in the runtime
+  folder; on Windows a named pipe `\\.\pipe\eloterm-<id>`, which is only open to the same account), stops after
   30 seconds with no sessions and no window, and keeps running while sessions exist. **End All Sessions and Quit**
   stops it.
 - **Each system's folders**: settings and data under `~/.config` and `~/.local/share` on Linux (XDG), under
-  `~/Library/Application Support/Orbit Terminal` on macOS, and under `%APPDATA%` (settings) and `%LOCALAPPDATA%` (data)
-  on Windows. `ORBIT_CONFIG_DIR`, `ORBIT_DATA_DIR` and `ORBIT_RUNTIME_DIR` override them. The default shell is `$SHELL`
-  on Linux and macOS and PowerShell on Windows (`ORBIT_WINDOWS_SHELL` overrides it). The process panel reads `/proc` on
+  `~/Library/Application Support/Eloterm` on macOS, and under `%APPDATA%` (settings) and `%LOCALAPPDATA%` (data)
+  on Windows. `ELOTERM_CONFIG_DIR`, `ELOTERM_DATA_DIR` and `ELOTERM_RUNTIME_DIR` override them. The default shell is `$SHELL`
+  on Linux and macOS and PowerShell on Windows (`ELOTERM_WINDOWS_SHELL` overrides it). The process panel reads `/proc` on
   Linux, `ps` on macOS and PowerShell's process list on Windows; Windows has no process groups, so there the shell's
   most recently started program, with everything under it, counts as the foreground.
 - **Terminal renderer**: xterm.js with the fit, search and web-links add-ons.
@@ -47,21 +47,21 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
   - Links open in the system browser; the window never navigates away from the app.
 - **Window**: 1180 × 760 by default, 720 × 480 minimum, hidden-inset title bar, background `#171b1d` (the dark canvas,
   so no white flash on start).
-- **Packaging**: `electron-builder`, app ID `com.orbit.terminal`, output in `release/`. Linux: AppImage and deb
+- **Packaging**: `electron-builder`, app ID `io.github.agneliox.eloterm`, output in `release/`. Linux: AppImage and deb
   (`npm run electron:build:linux`; the deb depends on `libsecret-tools`, which provides `secret-tool` for the keychain,
   besides Electron's usual libraries; an AppImage cannot declare it, so a missing `secret-tool` says what to install), or an unpacked folder for quick checks (`npm run electron:build`). macOS: dmg
   for Apple silicon and Intel (with a zip for updates; `npm run electron:build:mac`, built on a Mac). Windows: an NSIS installer for the current user
-  (`npm run electron:build:win`, built on Windows). Each package registers the `orbit://` link (RFC 0005) and carries the app icon
+  (`npm run electron:build:win`, built on Windows). Each package registers the `eloterm://` link (RFC 0005) and carries the app icon
   (`build/icon.svg`, the rail's brand mark; `build/icon.png` is rendered from it at 1024 px). A build is
   made on the system it is for, because node-pty is compiled for it.
-- **Updates**: installed builds update from the project's GitHub Releases (`agneliox/eterminal`) through
+- **Updates**: installed builds update from the project's GitHub Releases (`agneliox/eloterm`) through
   electron-updater, which reads the `latest*.yml` files electron-builder publishes next to the packages.
   - Nothing is checked until the person agrees: a one-time banner (Turn on / Not now) sets **Settings → General →
     Check for updates automatically**; Help → Check for Updates and **Check now** always work (RFC 0010).
   - With automatic checks on: a check 30 seconds after start, then every six hours.
   - The AppImage, the macOS app (from the zip, signed) and the Windows installer download the update in the
     background and install it on restart (**Restart to update**, or the next quit). A .deb is owned by the package
-    manager, so Orbit only says a new version exists and links to the release. A development copy says updates do
+    manager, so Eloterm only says a new version exists and links to the release. A development copy says updates do
     not apply.
   - Sessions run in the host (RFC 0002), which keeps running across the update; the host reports its version in its
     hello, and when it differs from the window's, a banner offers **Restart background process** (ends the sessions,
@@ -71,7 +71,7 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
 ## 3. Implementation
 
 - *Built (24 December 2026):* Vite and React app; Electron main and preload with the window rules; dev and build scripts.
-- *Built (25 December 2026):* node-pty and xterm.js; the Orbit host with sessions that survive closing the window; the
+- *Built (25 December 2026):* node-pty and xterm.js; the Eloterm host with sessions that survive closing the window; the
   narrow bridge; native menus (File, Edit, View, Help) with shortcuts; electron-builder output moved to `release/`; the
   smoke check (`npm run smoke`), which opens the real window, can type into the first session and saves a screenshot.
   *Not yet:* packaged build tried on another machine.
@@ -82,7 +82,7 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
   Also the process panel on Windows (PowerShell's process list, refreshed in the background) and the app icon.
   *Not yet:* the macOS and Windows builds tried on those systems; code signing and notarisation (they need the
   owner's Apple and Windows signing certificates).
-- *Built (25 December 2026):* the Orbit server (`server/`): account service, sync store and relay in one Node.js process
+- *Built (25 December 2026):* the Eloterm server (`server/`): account service, sync store and relay in one Node.js process
   with `node:http`, `ws` and `node:sqlite`; the web client as a second Vite entry (`web.html`) served by it
   ([running it](../operations/server.md)).
 - *Built (26 December 2026):* updates with electron-updater: the consent banner, Help → Check for Updates, the
@@ -98,13 +98,13 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
 - Electron main process (`electron/main.cjs`): window, menus, settings, the allowed list of host requests, feature
   modules in `electron/features/`.
 - Preload (`electron/preload.cjs`): the bridge, one named call per action.
-- Orbit host (`electron/host/host.cjs`, `electron/host/session.cjs`) and its client (`electron/lib/host-client.cjs`);
+- Eloterm host (`electron/host/host.cjs`, `electron/host/session.cjs`) and its client (`electron/lib/host-client.cjs`);
   message framing (`electron/lib/ndjson.cjs`); each system's folders and the host socket or pipe
   (`electron/lib/paths.cjs`); process stats (`electron/lib/procstats.cjs`).
 - Interface entry (`index.html`, `src/main.tsx`); bridge types (`src/types.ts`).
 - Tests: `tests/unit.test.cjs` (plain Node) and `tests/host.test.cjs` (real bash on a pseudo-terminal, run with
   Electron's Node: `npm run test:host`).
-- Orbit server (`server/index.cjs`, `server/db.cjs`, `server/providers.cjs`); web client (`web.html`, `src/web/`);
+- Eloterm server (`server/index.cjs`, `server/db.cjs`, `server/providers.cjs`); web client (`web.html`, `src/web/`);
   its container (`deploy/server/`).
 - Updates (`electron/features/updates.cjs`, tested in `tests/updates.unit.test.cjs`); the banners in `src/App.tsx`.
 - Release workflow (`.github/workflows/release.yml`).
@@ -124,7 +124,7 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
 | Built-in `node:sqlite` for local data (25 December 2026) | One native module (node-pty) instead of two. |
 | The window chooses session ids (25 December 2026) | The host announces new sessions before it replies; a known id stops the window opening a second tab for the same session. |
 | Mocked responses removed (25 December 2026) | Replaced by real shells; in a plain browser the page says the terminal needs the desktop app. |
-| An Orbit service on servers (25 December 2026) | Account service, end-to-end encrypted sync store and session relay (RFCs 0005, 0009). The first parts of the product not on the person's machine. |
+| An Eloterm service on servers (25 December 2026) | Account service, end-to-end encrypted sync store and session relay (RFCs 0005, 0009). The first parts of the product not on the person's machine. |
 | Server stack: one Node.js process with `node:http`, `ws` and `node:sqlite` (25 December 2026) | Same language and database as the app, two dependencies, easy to self-host; answers the open question. Split into services only if load asks for it. |
 | Builds for macOS and Windows from the same code (25 December 2026) | System differences stay in a few small modules (folders, host socket or pipe, keychain, process stats, default shell), each with tests that run on Linux. Windows uses a named pipe because it has no Unix sockets with file permissions. |
 | Windows process list in the background (25 December 2026) | Starting PowerShell takes a moment, so the host keeps the latest list and refreshes it between samples instead of waiting. The foreground is the shell's newest program, since Windows has no process groups. |
@@ -132,7 +132,7 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
 | The .deb depends on libsecret-tools (26 December 2026) | The keychain on Linux runs `secret-tool` (RFC 0010); without it, keys and sign-in cannot be saved. electron-builder's own list replaced by the same list plus `libsecret-tools`. Checked with `dpkg-deb -f … Depends`. |
 | Updates through electron-updater from GitHub Releases (26 December 2026) | The packaging tool's own updater: no server of ours, and the update files are made by the same build. Self-updating installs download and install; the .deb is left to the package manager, which owns it. Checks wait for consent (RFC 0010). |
 | Releases built by GitHub Actions on each system (26 December 2026) | node-pty must be compiled on the system it runs on, and GitHub has Linux, macOS and Windows machines. The release stays a draft until a person publishes it, so a broken build never reaches installed copies. |
-| Package names without spaces, macOS for both chips (26 December 2026) | `orbit-terminal-<version>-<arch>`: the name in `latest*.yml` is then the name of the uploaded file (GitHub turns spaces into dots). macOS gets an Apple silicon and an Intel build. Checked: the Linux packages built and the AppImage ran here, its host reporting its version. |
+| Package names without spaces, macOS for both chips (26 December 2026) | `eloterm-<version>-<arch>`: the name in `latest*.yml` is then the name of the uploaded file (GitHub turns spaces into dots). macOS gets an Apple silicon and an Intel build. Checked: the Linux packages built and the AppImage ran here, its host reporting its version. |
 | The host is not restarted by an update (26 December 2026) | Restarting it would end the person's sessions; instead the window notices a different host version and offers the restart. |
 
 *Proposed (25 December 2026):*
