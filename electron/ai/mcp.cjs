@@ -12,14 +12,18 @@ function toolName(server, tool) {
 }
 
 class McpManager {
-  constructor({ getServers, getSecret }) {
+  // getExtraTools and callExtra: tools that VS Code extensions offer the assistant (RFC 0011); they are asked for like
+  // MCP tools, under the server name "extension"
+  constructor({ getServers, getSecret, getExtraTools = async () => [], callExtra = async () => { throw new Error('No extension offers that tool.') } }) {
     this.getServers = getServers
     this.getSecret = getSecret
+    this.getExtraTools = getExtraTools
+    this.callExtra = callExtra
     this.connections = new Map() // name -> { config, client, tools, error }
   }
 
   key(config) {
-    return JSON.stringify([config.command, config.args, config.url, config.envKeys])
+    return JSON.stringify([config.command, config.args, config.url, config.envKeys, config.env])
   }
 
   async connect(config) {
@@ -33,7 +37,8 @@ class McpManager {
       if (config.url) {
         transport = new StreamableHTTPClientTransport(new URL(config.url))
       } else {
-        const env = { ...getDefaultEnvironment() }
+        // values an extension's MCP server definition carries (RFC 0011); the person's own come from the keychain
+        const env = { ...getDefaultEnvironment(), ...(config.env || {}) }
         for (const name of config.envKeys || []) {
           const value = await this.getSecret(`mcp.${config.name}.${name}`)
           if (value) env[name] = value
@@ -87,10 +92,19 @@ class McpManager {
         })
       }
     }
+    for (const tool of await this.getExtraTools().catch(() => [])) {
+      out.push({
+        name: `ext${SEPARATOR}${tool.name}`.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64),
+        description: `[Extension ${tool.extension}] ${tool.description || tool.name}`.slice(0, 1000),
+        input_schema: tool.inputSchema || { type: 'object', properties: {} },
+        mcp: { server: 'extension', tool: tool.name },
+      })
+    }
     return out
   }
 
   async call(server, tool, input) {
+    if (server === 'extension') return this.callExtra(tool, input)
     const entry = this.connections.get(server)
     if (!entry?.client) throw new Error(`The MCP server ${server} is not connected.`)
     const result = await withTimeout(entry.client.callTool({ name: tool, arguments: input || {} }), 120000, 'The MCP tool did not finish in time.')

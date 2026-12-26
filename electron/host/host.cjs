@@ -43,6 +43,9 @@ class Host {
     this.waiters = new Map()
     this.remote = null
     this.agents = new AgentAccess(this)
+    // the device token, when the command line signed in where there is no system keychain: kept only until the host
+    // stops (RFC 0013, RFC 0010)
+    this.memoryToken = null
   }
 
   // A client is the window (local) or a device attached through the relay (remote).
@@ -89,7 +92,8 @@ class Host {
   }
 
   list(client) {
-    return [...this.sessions.values()].filter((s) => !client || this.visibleTo(client, s)).map((s) => s.describe())
+    const attached = (s) => [...this.clients].filter((c) => c.attached.has(s.id)).length
+    return [...this.sessions.values()].filter((s) => !client || this.visibleTo(client, s)).map((s) => ({ ...s.describe(), attached: attached(s) }))
   }
 
   createSession(options) {
@@ -262,6 +266,13 @@ class Host {
       case 'agent:hello':
         requireLocal()
         return this.agents.hello(client, message)
+      case 'token:get':
+        requireLocal()
+        return this.memoryToken
+      case 'token:set':
+        requireLocal()
+        this.memoryToken = message.token ? String(message.token) : null
+        return true
       case 'shutdown':
         requireLocal()
         setImmediate(() => this.shutdown())

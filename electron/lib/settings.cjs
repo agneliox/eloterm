@@ -42,6 +42,9 @@ const DEFAULTS = {
   profiles: [], // terminal profiles: shells and SSH hosts (RFC 0003); they sync with the settings
   workspace: null,
   updates: { auto: null }, // null until the person answers; checking contacts GitHub, so it is asked (RFC 0010)
+  // VS Code extensions from Open VSX (RFC 0011): the registry, the extensions to install on each device (they sync), and
+  // their settings, nested by the dots in their names
+  extensions: { registry: 'https://open-vsx.org', wanted: [], settings: {} },
 }
 
 function merge(base, extra) {
@@ -51,6 +54,16 @@ function merge(base, extra) {
     result[key] = key in base ? merge(base[key], value) : value
   }
   return result
+}
+
+// What the host needs from the settings; the window and the command line send the same (RFC 0002, RFC 0013).
+function hostConfig(values) {
+  return {
+    integration: values.shellIntegration === true,
+    history: values.history.enabled,
+    secretAction: values.history.secretAction,
+    keepFailedOutput: values.history.keepFailedOutput,
+  }
 }
 
 class Settings {
@@ -81,4 +94,4 @@ class Settings {
   }
 }
 
-module.exports = { Settings, DEFAULTS, merge }
+module.exports = { Settings, DEFAULTS, merge, hostConfig }

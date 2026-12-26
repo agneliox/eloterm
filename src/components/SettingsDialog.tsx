@@ -2,8 +2,8 @@
 // straight to the system keychain; the settings file never holds them.
 import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
-import { eloterm } from '../bus'
-import { SCHEMES, fontStack, terminalTheme } from '../theme'
+import { eloterm, copyText } from '../bus'
+import { SCHEMES, fontStack, listExtensionSchemes, terminalTheme } from '../theme'
 import type { AgentsStatus, AiTask, McpServerConfig, Profile, ProviderId, Settings, UpdateState } from '../types'
 
 type Section = 'general' | 'profiles' | 'history' | 'ai' | 'mcp' | 'git' | 'privacy'
@@ -168,7 +168,7 @@ function OutsideAgents() {
           <p className="setting-note">Add Eloterm to the agent's MCP servers with this entry (the same for Claude Code, Codex and other MCP clients):</p>
           <pre className="setting-code">{config}</pre>
           <div>
-            <button className="text-button" onClick={() => navigator.clipboard.writeText(config).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) })}>{copied ? 'Copied' : 'Copy'}</button>
+            <button className="text-button" onClick={() => copyText(config).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) })}>{copied ? 'Copied' : 'Copy'}</button>
           </div>
         </>
       )}
@@ -383,6 +383,11 @@ export function SettingsDialog({ settings, initialSection = 'general', onClose }
                   <span>Colours<small>Each scheme has a dark and a light version that follow the theme.</small></span>
                   <select value={settings.terminal.scheme} onChange={(e) => update({ terminal: { scheme: e.target.value } })}>
                     {SCHEMES.map((scheme) => <option key={scheme.id} value={scheme.id}>{scheme.name}</option>)}
+                    {listExtensionSchemes().length > 0 && (
+                      <optgroup label="From extensions (one version; their window colours apply when the theme matches)">
+                        {listExtensionSchemes().map((scheme) => <option key={scheme.id} value={scheme.id}>{scheme.label}</option>)}
+                      </optgroup>
+                    )}
                   </select>
                 </label>
                 <SchemePreview scheme={settings.terminal.scheme} fontFamily={settings.terminal.fontFamily} />

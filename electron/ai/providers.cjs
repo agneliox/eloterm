@@ -358,4 +358,14 @@ function friendlyError(error) {
   return error?.message || String(error)
 }
 
-module.exports = { PROVIDERS, createConversation, detectOllama, testProvider, validateInput, friendlyError, sseJson }
+// A model per task (RFC 0008): `provider:model` in Settings overrides the chosen provider's model for one task.
+function resolveModel(ai, task) {
+  const override = String((ai.taskModels || {})[task] || '').trim()
+  const colon = override.indexOf(':')
+  if (colon > 0 && PROVIDERS.some((p) => p.id === override.slice(0, colon)) && override.slice(colon + 1)) {
+    return { provider: override.slice(0, colon), model: override.slice(colon + 1) }
+  }
+  return { provider: ai.provider, model: ai.provider ? ai.models[ai.provider] : '' }
+}
+
+module.exports = { PROVIDERS, createConversation, detectOllama, testProvider, validateInput, friendlyError, sseJson, resolveModel }

@@ -3,7 +3,7 @@
 - **Status**: Accepted; built (25 December 2026)
 - **Module**: Eloterm service (sync, continuing sessions on another device)
 - **Needs**: RFC 0005 (an account), RFC 0006 (history), RFC 0010 (encryption)
-- **Updated**: 25 December 2026 (pairing a phone with a QR code)
+- **Updated**: 26 December 2026 (extensions in synced settings)
 
 ## 1. Summary
 
@@ -152,6 +152,7 @@ A running shell lives on one machine. "Continue on another device" means reachin
 | The desktop app views other machines as a relay viewer, with the same identity key as its host (25 December 2026) | One protocol for web and desktop; one fingerprint per device. Remote sessions are ordinary tabs; closing one only stops viewing, since a viewer may not end sessions. |
 | A device waiting for approval is announced outside the panel (25 December 2026) | The approval is the security check, and it only works if the person sees it: a system notification and a count on the Account button. The panel is not opened by itself, so a request never moves the layout while someone types. |
 | A pairing QR code stands for Allow, once (25 December 2026) | Comparing fingerprints on a phone is the step people skip. Scanning a code shown on the machine proves the phone was in front of it; the proof binds the phone's own key, so the relay can neither forge it nor reuse it for another key, and the key tag lets the phone check the machine in return. Anything that does not prove it falls back to Allow or Deny, so a failed pairing never lets anyone in. |
+| Extensions sync as a list, their code does not (26 December 2026) | The extensions installed from Open VSX and their settings travel with the encrypted settings; each device downloads an extension only when the person chooses it there ([RFC 0011](0011-vs-code-extensions.md)). Code from a file never syncs. |
 
 ## 5. Open questions
 

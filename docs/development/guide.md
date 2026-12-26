@@ -90,6 +90,26 @@ npm run server:dev
 The app uses `http://127.0.0.1:8787` by default (**Settings → General → Eloterm service**). Production settings:
 [running the server](../operations/server.md).
 
+The command line runs from the same program, with no window ([RFC 0013](../rfcs/0013-command-line.md)):
+
+```bash
+npx electron . ls
+```
+
+The Eloterm extension for VS Code, bundled into `apps/vscode/dist/extension.js`
+([RFC 0012](../rfcs/0012-eloterm-for-vs-code.md)):
+
+```bash
+npm run vscode:build
+```
+
+To try it, open the `apps/vscode` folder in VS Code and press F5 (a second VS Code window runs it). To make a `.vsix`
+to install with **Extensions → … → Install from VSIX**:
+
+```bash
+npm run vscode:package
+```
+
 ## 3. Try it
 
 1. On first start, answer **Turn on shell integration?** with **Turn on**, then open a new terminal (Ctrl+Shift+T).
@@ -113,6 +133,14 @@ The app uses `http://127.0.0.1:8787` by default (**Settings → General → Elot
 13. **Outside agents**: in **Settings → MCP servers**, turn on **Let outside agents use Eloterm's terminals** and copy
     the entry into an agent's MCP servers (for Claude Code, the `mcpServers` part of `.mcp.json`). Ask the agent to list
     your terminals: Eloterm shows a banner; **Allow** it. Ask it to propose a command: it appears on the line, unrun.
+14. **Extensions** (Ctrl+Shift+X): search Open VSX for a colour theme (for example Dracula), read the compatibility note,
+    **Install**, then pick it in **Settings → Appearance → From extensions** ([RFC 0011](../rfcs/0011-vs-code-extensions.md)).
+15. **Command line**, with live sessions on: in any terminal run `npx electron . share`, open the address it shows on
+    another device, approve it when asked (or later with `~d`), and type from both. `~.` detaches; `~?` lists the escapes
+    ([RFC 0013](../rfcs/0013-command-line.md)).
+16. **VS Code**: run the extension (above), answer **Record** when it asks, run a command in VS Code's terminal, then
+    Ctrl+Alt+R: it is in the history, here and in the desktop app's Ctrl+R. With a session running in the app, **Eloterm:
+    Attach to session** opens it as a VS Code terminal tab ([RFC 0012](../rfcs/0012-eloterm-for-vs-code.md)).
 
 ## 4. Checks
 
@@ -167,6 +195,14 @@ ELOTERM_CONFIG_DIR=/tmp/eloterm-smoke/config ELOTERM_DATA_DIR=/tmp/eloterm-smoke
 `ELOTERM_SMOKE_INPUT='ls\r'` also types into the first terminal; `ELOTERM_SMOKE_SCREENSHOT=/path/shot.png` chooses the file.
 `ELOTERM_SMOKE_MENU` runs menu actions first, separated by commas, for example `ELOTERM_SMOKE_MENU=split-right,split-down`
 to look at a split tab (the action names are in `buildMenu` and `splitItems` in `electron/main.cjs`).
+
+After changing the VS Code extension (`apps/vscode/`), run it in a real VS Code. It needs VS Code installed
+(`ELOTERM_TEST_VSCODE` names its program if it is elsewhere) and a display; it starts a separate VS Code with temporary
+folders, so your own VS Code is not touched, and it is not part of `npm test`:
+
+```bash
+npm run test:vscode
+```
 
 After changing sign-in, the relay or the web client, run the end-to-end test. It needs a display, Chrome or Chromium
 (`CHROME` names another binary) and `npm run build`; it is not part of `npm test`:

@@ -236,3 +236,24 @@ test('Windows process list: parsing, the tree under the shell and its foreground
     assert.equal(result.foreground.name, 'claude')
   }
 })
+
+test('the terminal\'s right-click menu: copy only with a selection, each item sends its action (RFC 0003)', () => {
+  const { terminalMenuTemplate } = require('../electron/lib/terminal-menu.cjs')
+  const sent = []
+  const run = (action) => () => sent.push(action)
+  const items = (state) => terminalMenuTemplate(run, state).filter((i) => i.type !== 'separator')
+  const byLabel = (state) => Object.fromEntries(items(state).map((i) => [i.label, i]))
+  const none = byLabel({ selection: false, ai: true })
+  assert.equal(none.Copy.enabled, false)
+  assert.equal(none['Copy as HTML'].enabled, false)
+  assert.equal(none['Explain Selection'].enabled, false)
+  assert.notEqual(none.Paste.enabled, false)
+  const some = byLabel({ selection: true, ai: true })
+  assert.equal(some.Copy.enabled, true)
+  assert.equal(some['Explain Selection'].enabled, true)
+  assert.equal(byLabel({ selection: true, ai: false })['Explain Selection'].enabled, false)
+  for (const item of items({ selection: true })) item.click()
+  assert.deepEqual(sent, ['explain-selection', 'assistant', 'copy', 'copy-html', 'paste', 'select-all', 'find', 'history', 'clear', 'split-right', 'split-down', 'close-pane'])
+  assert.equal(some.Copy.accelerator, 'Ctrl+Shift+C')
+  assert.equal(some.Paste.accelerator, 'Ctrl+Shift+V')
+})

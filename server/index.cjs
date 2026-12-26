@@ -330,6 +330,16 @@ ${list.length ? list.map((x) => `<button name="provider" value="${escapeHtml(x.i
       return this.json(res, 200, { token: created.token, deviceId: created.id, account: this.store.account(link.accountId) })
     }
 
+    // Sign-in with the GitHub or Microsoft account VS Code already has (RFC 0012): the editor sends what VS Code's own
+    // application was given, and the service checks it was VS Code's (server/providers.cjs) before making a device.
+    if (method === 'POST' && p === '/auth/editor') {
+      const input = await this.body(req)
+      const identity = await providers.fromEditor(String(input.provider || ''), String(input.token || ''))
+      const accountId = this.store.signInIdentity(identity)
+      const created = this.store.createDevice(accountId, input.device_name)
+      return this.json(res, 200, { token: created.token, deviceId: created.id, account: this.store.account(accountId) })
+    }
+
     // ---- signed-in routes ----
     if (p === '/auth/device-link' && method === 'POST') {
       const device = this.device(req)

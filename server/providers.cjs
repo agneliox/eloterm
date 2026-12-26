@@ -34,6 +34,27 @@ function idTokenClaims(idToken, { issuer, audience }) {
   return claims
 }
 
+const githubApi = () => env('ELOTERM_GITHUB_API') || 'https://api.github.com'
+
+async function githubIdentity(api, token, user) {
+  let email = user.email
+  if (!email) {
+    const emails = await getJson(`${api}/user/emails`, token).catch(() => [])
+    email = emails.find?.((e) => e.primary && e.verified)?.email ?? null
+  }
+  return { subject: String(user.id), name: user.name || user.login, email }
+}
+
+function unverifiedClaims(jwt) {
+  try {
+    return JSON.parse(Buffer.from(String(jwt).split('.')[1], 'base64url').toString('utf8'))
+  } catch {
+    return null
+  }
+}
+
+const microsoftObjectSubject = (claims) => `oid:${claims.tid}:${claims.oid}`
+
 // Apple's client secret is a short-lived JWT signed with the team's key (ES256).
 function appleClientSecret() {
   const header = { alg: 'ES256', kid: env('ELOTERM_APPLE_KEY_ID') }
@@ -69,14 +90,8 @@ const DEFINITIONS = {
     scope: 'read:user user:email',
     pkce: false,
     async profile(token) {
-      const api = env('ELOTERM_GITHUB_API') || 'https://api.github.com'
-      const user = await getJson(`${api}/user`, token)
-      let email = user.email
-      if (!email) {
-        const emails = await getJson(`${api}/user/emails`, token).catch(() => [])
-        email = emails.find?.((e) => e.primary && e.verified)?.email ?? null
-      }
-      return { subject: String(user.id), name: user.name || user.login, email }
+      const api = githubApi()
+      return githubIdentity(api, token, await getJson(`${api}/user`, token))
     },
   },
   google: {
@@ -96,9 +111,12 @@ const DEFINITIONS = {
     token: () => `https://login.microsoftonline.com/${env('ELOTERM_MICROSOFT_TENANT') || 'common'}/oauth2/v2.0/token`,
     scope: 'openid email profile User.Read',
     pkce: true,
-    async profile(token) {
+    async profile(token, result) {
       const user = await getJson('https://graph.microsoft.com/oidc/userinfo', token)
-      return { subject: user.sub, name: user.name, email: user.email ?? null }
+      // sub differs for each application; the tenant and object ID are the same in every one, so a sign-in through
+      // VS Code's Microsoft account finds this account too (RFC 0012). The ID token came from the token endpoint over TLS.
+      const claims = unverifiedClaims(result?.id_token)
+      return { subject: user.sub, name: user.name, email: user.email ?? null, also: claims?.tid && claims?.oid ? [microsoftObjectSubject(claims)] : [] }
     },
   },
   gitlab: {
@@ -205,4 +223,66 @@ async function finish(id, { code, redirectUri, verifier, extra }) {
   return { provider: id, ...profile }
 }
 
-module.exports = { DEFINITIONS, configured, isConfigured, authorizeUrl, finish, idTokenClaims }
+// Sign-in with the GitHub or Microsoft account VS Code already has (RFC 0012, RFC 0005). The service accepts only what
+// VS Code's own applications were given, so a token another application holds cannot sign anyone in: GitHub names the
+// application that a token belongs to (X-OAuth-Client-Id); a Microsoft ID token is checked against Microsoft's
+// signing keys and must be for VS Code's application. ELOTERM_GITHUB_EDITOR_CLIENTS and ELOTERM_MICROSOFT_EDITOR_CLIENTS
+// (comma-separated client IDs) change which applications count; empty turns that provider off. ELOTERM_MICROSOFT_LOGIN
+// points Microsoft at a test server.
+const EDITOR_CLIENTS = { github: '01ab8ac9400c4e429b23', microsoft: 'aebc6443-996d-45c2-90f0-388ff96faa56' }
+
+function editorClients(id) {
+  const value = process.env[`ELOTERM_${id.toUpperCase()}_EDITOR_CLIENTS`] ?? EDITOR_CLIENTS[id] ?? ''
+  return value.split(',').map((c) => c.trim()).filter(Boolean)
+}
+
+const microsoftLogin = () => (env('ELOTERM_MICROSOFT_LOGIN') || 'https://login.microsoftonline.com').replace(/\/$/, '')
+let microsoftKeys = null // { base, at, keys }
+
+async function microsoftKey(kid) {
+  const base = microsoftLogin()
+  const fresh = microsoftKeys?.base === base && Date.now() - microsoftKeys.at < 6 * 60 * 60 * 1000
+  if (!fresh || !microsoftKeys.keys.some((k) => k.kid === kid)) {
+    const response = await fetch(`${base}/common/discovery/v2.0/keys`, { headers: { accept: 'application/json' } })
+    if (!response.ok) throw new Error(`Microsoft answered ${response.status} for its signing keys.`)
+    microsoftKeys = { base, at: Date.now(), keys: (await response.json()).keys ?? [] }
+  }
+  const jwk = microsoftKeys.keys.find((k) => k.kid === kid && k.kty === 'RSA')
+  if (!jwk) throw new Error('The Microsoft sign-in is signed with a key Microsoft does not publish.')
+  return crypto.createPublicKey({ key: { kty: 'RSA', n: jwk.n, e: jwk.e }, format: 'jwk' })
+}
+
+async function verifiedMicrosoftIdToken(idToken, audiences) {
+  const parts = String(idToken || '').split('.')
+  if (parts.length !== 3) throw new Error('VS Code did not give a Microsoft ID token.')
+  const header = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'))
+  if (header.alg !== 'RS256') throw new Error('The Microsoft sign-in is not signed the expected way.')
+  const key = await microsoftKey(header.kid)
+  if (!crypto.verify('sha256', Buffer.from(`${parts[0]}.${parts[1]}`), key, Buffer.from(parts[2], 'base64url'))) throw new Error('The Microsoft sign-in has a bad signature.')
+  const claims = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'))
+  if (!audiences.includes(claims.aud)) throw new Error('This Microsoft sign-in was not made by VS Code.')
+  if (!claims.tid || !claims.oid || claims.iss !== `${microsoftLogin()}/${claims.tid}/v2.0`) throw new Error('The Microsoft sign-in comes from another issuer.')
+  const now = Date.now() / 1000
+  if (typeof claims.exp !== 'number' || claims.exp < now) throw new Error('The Microsoft sign-in has expired. Try again.')
+  if (typeof claims.nbf === 'number' && claims.nbf > now + 300) throw new Error('The Microsoft sign-in is not valid yet.')
+  return claims
+}
+
+async function fromEditor(id, token) {
+  const clients = editorClients(id)
+  if (!clients.length || !token) throw new Error('This server does not accept that sign-in from the editor.')
+  if (id === 'github') {
+    const api = githubApi()
+    const response = await fetch(`${api}/user`, { headers: { authorization: `Bearer ${token}`, accept: 'application/json', 'user-agent': 'eloterm' } })
+    if (!response.ok) throw new Error(`GitHub answered ${response.status} for this sign-in.`)
+    if (!clients.includes(response.headers.get('x-oauth-client-id'))) throw new Error('This GitHub sign-in was not made by VS Code.')
+    return { provider: 'github', ...(await githubIdentity(api, token, await response.json())) }
+  }
+  if (id === 'microsoft') {
+    const claims = await verifiedMicrosoftIdToken(token, clients)
+    return { provider: 'microsoft', subject: microsoftObjectSubject(claims), name: claims.name ?? null, email: claims.email ?? null }
+  }
+  throw new Error('This server does not accept that sign-in from the editor.')
+}
+
+module.exports = { DEFINITIONS, configured, isConfigured, authorizeUrl, finish, idTokenClaims, fromEditor, editorClients }

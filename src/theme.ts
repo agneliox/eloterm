@@ -103,7 +103,34 @@ export const SCHEMES: { id: string; name: string; dark: ITheme; light: ITheme }[
   },
 ]
 
+// Colour themes from VS Code extensions (RFC 0011): one variant each, dark or light. Their terminal colours fill a
+// scheme on top of Eloterm's own; their interface colours set Eloterm's colour names, and only when the theme's
+// variant matches the window's, so a light window never gets half a dark theme (RFC 0004).
+export type ExtensionScheme = { id: string; label: string; dark: boolean; terminal: Partial<ITheme>; interface: Record<string, string> }
+let extensionSchemes: ExtensionScheme[] = []
+
+export function setExtensionSchemes(list: ExtensionScheme[]) {
+  extensionSchemes = list
+}
+
+export function listExtensionSchemes(): ExtensionScheme[] {
+  return extensionSchemes
+}
+
 export function terminalTheme(scheme: string | null | undefined, dark: boolean): ITheme {
+  const extension = extensionSchemes.find((s) => s.id === scheme)
+  if (extension) {
+    const base = extension.dark ? darkTerminal : lightTerminal
+    const background = extension.terminal.background ?? base.background
+    return { ...base, cursorAccent: background, overviewRulerBorder: background, ...extension.terminal }
+  }
   const found = SCHEMES.find((s) => s.id === scheme) ?? SCHEMES[0]
   return dark ? found.dark : found.light
+}
+
+// The colour names an extension theme sets on the window, as CSS custom properties.
+export function interfaceColours(scheme: string | null | undefined, dark: boolean): Record<string, string> {
+  const extension = extensionSchemes.find((s) => s.id === scheme)
+  if (!extension || extension.dark !== dark) return {}
+  return Object.fromEntries(Object.entries(extension.interface).map(([name, value]) => [`--${name}`, value]))
 }

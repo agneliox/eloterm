@@ -24,8 +24,8 @@ built) · **Future** (waits for something outside our control).
 | [0006](0006-command-history.md) | Command History | RFC 0002, 0010 | Accepted; built 25 Dec 2026 (Bash, Zsh and Fish) |
 | [0007](0007-version-control.md) | Version Control (git, GitHub and GitLab) | RFC 0002 | Accepted; built 25 Dec 2026 (code hosts tested against a fake API) |
 | [0008](0008-ai-assistant-agents-and-mcp.md) | AI Assistant, Agents and MCP (providers, models, agents, MCP, skills) | RFC 0002, 0010; 0005 for hosted AI | Accepted; built 25 Dec 2026 |
-| [0011](0011-vs-code-extensions.md) | VS Code Extensions (terminal-relevant part of the API, from Open VSX) | RFC 0002, 0010 | Proposed 25 Dec 2026 |
-| [0013](0013-command-line.md) | Eloterm Command Line (`eloterm share`, `attach`, `ls`, `login`, approval in text: Eloterm's sessions in any terminal) | RFC 0002, 0005, 0006, 0009, 0010 | Proposed 26 Dec 2026 |
+| [0011](0011-vs-code-extensions.md) | VS Code Extensions (terminal-relevant part of the API, from Open VSX) | RFC 0002, 0010 | Accepted; built 26 Dec 2026 (themes, terminal and AI extensions from Open VSX; signatures not checked yet) |
+| [0013](0013-command-line.md) | Eloterm Command Line (`eloterm share`, `attach`, `ls`, `login`, approval in text: Eloterm's sessions in any terminal) | RFC 0002, 0005, 0006, 0009, 0010 | Accepted; built 26 Dec 2026 (Linux and macOS, with the desktop app) |
 
 ## Eloterm service
 
@@ -33,7 +33,7 @@ built) · **Future** (waits for something outside our control).
 | --- | --- | --- | --- |
 | [0005](0005-accounts-and-sign-in.md) | Accounts and Sign-in (GitHub, Google, Microsoft, GitLab, Apple, company OpenID Connect, passkeys) | RFC 0010 | Accepted; built 25 Dec 2026 (no real provider tried yet) |
 | [0009](0009-sync-and-sessions-across-devices.md) | Sync and Sessions Across Devices | RFC 0005, 0006, 0010 | Accepted; built 25 Dec 2026 |
-| [0012](0012-eloterm-for-vs-code.md) | Eloterm for VS Code (history, AI, sign-in, sync and live sessions in VS Code's terminal) | RFC 0005, 0006, 0008, 0009 | Proposed 25 Dec 2026 |
+| [0012](0012-eloterm-for-vs-code.md) | Eloterm for VS Code (history, AI, sign-in, sync and live sessions in VS Code's terminal) | RFC 0005, 0006, 0008, 0009 | Accepted; built 26 Dec 2026 (history, sync, `@eloterm`, sign-in with VS Code's accounts, live sessions; checked in VS Code 1.144; not yet published) |
 
 ## Open questions across RFCs
 
@@ -44,7 +44,6 @@ built) · **Future** (waits for something outside our control).
 | Outside security review before the service opens | [0010](0010-security-and-privacy.md) |
 | Hosted AI; default provider; sandboxing agents | [0008](0008-ai-assistant-agents-and-mcp.md), [0010](0010-security-and-privacy.md) |
 | VS Code extensions: webviews | [0011](0011-vs-code-extensions.md) |
-| When to split into shared packages for the VS Code extension | [0012](0012-eloterm-for-vs-code.md) |
 | Cloud workspaces, or only the person's own machine as host | [0009](0009-sync-and-sessions-across-devices.md) |
 
 ## Writing an RFC

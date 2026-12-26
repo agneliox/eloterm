@@ -16,8 +16,9 @@ const KEYCHECK = 'orbit-sync-v1'
 // Settings that follow the person. Machine-specific ones (the workspace, keep sessions running, the account server,
 // shell integration consent) stay on each device, and secrets are never in settings at all (RFC 0010).
 function syncedSettings(all) {
-  const { theme, history, ai, git } = all
-  return { theme, history, ai: { ...ai, allowedFolder: undefined }, git }
+  const { theme, history, ai, git, extensions } = all
+  // extensions sync as a list to install from Open VSX on each device, with their settings (RFC 0011)
+  return { theme, history, ai: { ...ai, allowedFolder: undefined }, git, extensions: { registry: extensions?.registry, wanted: extensions?.wanted, settings: extensions?.settings } }
 }
 
 // Settings merge field by field (RFC 0009): each leaf (arrays count as one value) has its own change time.

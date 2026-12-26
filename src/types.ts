@@ -115,6 +115,7 @@ export type Settings = {
   terminal: TerminalAppearance
   workspace: Workspace | null
   updates: { auto: boolean | null }
+  extensions?: { registry: string; wanted: string[]; settings: Record<string, unknown> }
 }
 
 // A named layout that can be opened again, on this or another device (RFC 0003, RFC 0009).
@@ -266,12 +267,17 @@ export type ElotermBridge = {
     onChange: (cb: (list: SavedWorkspace[]) => void) => Unsubscribe
   }
   secrets: { set: (name: string, value: string | null) => Promise<boolean>; has: (name: string) => Promise<boolean> }
+  // the clipboard through Electron; `selection` is Linux's primary selection (RFC 0003)
+  clipboard: {
+    readText: (selection?: boolean) => Promise<string>
+    write: (data: { text: string; html?: string }, selection?: boolean) => Promise<boolean>
+  }
   app: {
     info: () => Promise<{ platform: string; version: string; packaged: boolean; hostVersion: string | null; dark: boolean; home: string }>
     openExternal: (url: string) => Promise<void>
     notify: (title: string, body: string) => Promise<boolean>
     endAllSessions: () => Promise<boolean>
-    popupMenu: (kind: 'app' | 'pane', x: number, y: number) => Promise<boolean>
+    popupMenu: (kind: 'app' | 'pane' | 'terminal', x: number, y: number, state?: { selection: boolean }) => Promise<boolean>
     onTheme: (cb: (dark: boolean) => void) => Unsubscribe
     onMenu: (cb: (action: string) => void) => Unsubscribe
   }
@@ -333,6 +339,21 @@ export type ElotermBridge = {
     deleteAccount: () => Promise<boolean>
     onEvent: (cb: (e: { type: string; userCode?: string; verificationUri?: string; url?: string; message?: string }) => void) => Unsubscribe
   }
+  extensions: {
+    status: () => Promise<ExtensionsStatus>
+    search: (query: string) => Promise<RegistryExtension[]>
+    details: (id: string) => Promise<RegistryDetails>
+    install: (id: string) => Promise<InstalledExtension>
+    installFile: () => Promise<InstalledExtension | null>
+    uninstall: (id: string) => Promise<boolean>
+    setEnabled: (id: string, enabled: boolean) => Promise<boolean>
+    restart: () => Promise<ExtensionsStatus>
+    output: (channel: string) => Promise<string>
+    run: (command: string, args?: unknown[]) => Promise<unknown>
+    answer: (promptId: string, value: unknown) => Promise<boolean>
+    openProfile: (profileId: string) => Promise<SessionInfo>
+    onEvent: (cb: (e: ExtensionsEvent) => void) => Unsubscribe
+  }
   sync: {
     status: () => Promise<SyncStatus>
     enable: () => Promise<{ recoveryKey: string | null; status: SyncStatus }>
@@ -352,6 +373,49 @@ export type ElotermBridge = {
     onEvent: (cb: (e: { type: string; status?: SyncStatus; remote?: RemoteStatus }) => void) => Unsubscribe
   }
 }
+
+// VS Code extensions (RFC 0011)
+export type Verdict = 'works' | 'partial' | 'none'
+export type Compatibility = { id: string; verdict: Verdict; level: number; works: string[]; missing: string[]; runsCode: boolean }
+export type InstalledExtension = {
+  id: string
+  name: string
+  publisher: string
+  version: string
+  description: string
+  enabled: boolean
+  source: { kind: 'open-vsx' | 'file'; verified?: boolean; checked?: boolean; file?: string; registry?: string }
+  compat: Compatibility
+  state: 'idle' | 'activating' | 'active' | 'failed' | 'off'
+  error: string | null
+}
+export type ExtensionTheme = { id: string; label: string; dark: boolean; extension: string; terminal: Record<string, string>; interface: Record<string, string> }
+export type ExtensionStatusItem = { id: string; extension: string; text: string; tooltip: string; command: string | null; args: unknown[]; alignment: number; priority: number; name: string }
+export type ExtensionsStatus = {
+  registry: string
+  running: boolean
+  error: string | null
+  installed: InstalledExtension[]
+  themes: ExtensionTheme[]
+  profiles: { extension: string; id: string; title: string }[]
+  keybindings: { extension: string; command: string; key: string; when: string | null }[]
+  commands: { extension: string; command: string; title: string; category: string | null; ready: boolean }[]
+  problems: { extension: string; error: string }[]
+  statusItems: ExtensionStatusItem[]
+  outputs: { channel: string; name: string; extension: string | null }[]
+  wanted: string[]
+}
+export type RegistryExtension = { id: string; displayName: string; description: string; version: string; verified: boolean; downloads: number | null; icon: string | null }
+export type RegistryDetails = { id: string; displayName: string; description: string; version: string; publisher: string; verified: boolean; license: string | null; homepage: string | null; compat: Compatibility | null }
+export type ExtensionPrompt =
+  | { id: string; kind: 'message'; name: string; level: 'info' | 'warning' | 'error'; message: string; detail: string | null; modal: boolean; items: string[] }
+  | { id: string; kind: 'quick-pick'; name: string; title: string; placeholder: string; canPickMany: boolean; items: { label: string; description?: string; detail?: string; separator?: boolean; picked?: boolean }[] }
+  | { id: string; kind: 'input-box'; name: string; title: string; prompt: string; placeholder: string; value: string; password: boolean }
+export type ExtensionsEvent =
+  | { type: 'changed'; status: ExtensionsStatus }
+  | { type: 'prompt'; prompt: ExtensionPrompt }
+  | { type: 'show-output'; channel: string }
+  | { type: 'show-terminal'; id: string }
 
 declare global {
   interface Window {

@@ -3,7 +3,7 @@
 - **Status**: Accepted; built (25 December 2026; providers tested with the development sign-in and local fakes of GitHub, an OpenID Connect provider and Apple)
 - **Module**: Accounts (sign-in, linked providers, account service)
 - **Needs**: RFC 0010 (where tokens are kept)
-- **Updated**: 25 December 2026 (a QR code adds a phone; a QR code for the sign-in code)
+- **Updated**: 26 December 2026 (sign-in with the GitHub or Microsoft account VS Code already has)
 
 ## 1. Summary
 
@@ -104,11 +104,21 @@ sign-in box shows its link as a QR code (`src/components/QrCode.tsx`, drawn from
 `tests/service.unit.test.cjs` (a link needs a signed-in device, joins the same account, works once, can be cancelled)
 and `tests/web.e2e.cjs` (the sign-in QR code holds the `/device` address with the code).
 
-*Not yet:* registered Eloterm OAuth apps (nobody has signed in through a real provider yet); SAML.
+*Built (26 December 2026):* sign-in from VS Code with the account it already has (RFC 0012). `POST /auth/editor` takes
+GitHub's access token or Microsoft's ID token from VS Code and makes a device. GitHub's token counts only when GitHub
+says it belongs to VS Code's application (`X-OAuth-Client-Id`); Microsoft's ID token must be signed with one of
+Microsoft's published keys, be for VS Code's application, come from the tenant it names and be current. Microsoft gives
+each application a different `sub`, so the person is found by tenant and object ID (`oid:<tid>:<oid>`), which the usual
+Microsoft sign-in now records too: both ways reach one account. Checked by `tests/vscode.unit.test.cjs` against fake
+GitHub and Microsoft servers (another application's token, a wrong audience, a bad signature, an expired token, another
+issuer are refused).
+
+*Not yet:* registered Eloterm OAuth apps (nobody has signed in through a real provider yet); SAML; sign-in from VS Code
+tried against the real GitHub and Microsoft.
 
 **Where the code lives**
 
-- Server: `server/index.cjs` (routes, the passkey page), `server/providers.cjs` (providers, company sign-in, Apple),
+- Server: `server/index.cjs` (routes, the passkey page), `server/providers.cjs` (providers, company sign-in, Apple, sign-in from VS Code),
   `server/passkeys.cjs` (WebAuthn checks), `server/db.cjs` (accounts, identities, devices, passkeys, pending sign-ins).
 - App: `electron/features/account.cjs` (loopback and `eloterm://` returns), the link handling in `electron/main.cjs`; window: `src/components/AccountPanel.tsx`.
 - Tests: `tests/service.unit.test.cjs` (browser flow with PKCE, device code, linking, devices, sign-out, deletion, GitHub
@@ -132,6 +142,8 @@ and `tests/web.e2e.cjs` (the sign-in QR code holds the `/device` address with th
 | ID tokens from the token endpoint are trusted over TLS (25 December 2026) | OpenID Connect allows it when the token comes straight from the provider with the client's own credentials; issuer, audience and expiry are still checked. |
 | `eloterm://` only for installed builds (25 December 2026) | Registering the scheme needs a single window, which would stop test and second development windows; the loopback address stays the fallback everywhere. |
 | A signed-in device can add another by QR code (25 December 2026) | A phone is the device people most want to add and the hardest to sign in on (a passkey made on a computer is often not on the phone). The device that is already in vouches for the new one with a code that lasts five minutes and works once, shown only when the person asks; the new device gets its own token, so it can be signed out alone. Whoever photographs the code in those minutes could use it, which the panel says. |
+| Sign-in with the account VS Code already has, only through VS Code's own applications (26 December 2026) | Asking someone in VS Code to sign in again with GitHub is a step too many (RFC 0012). A token alone proves little: any application the person allowed holds one. So the service accepts only what VS Code's applications were given, which VS Code hands to an extension only after the person allows it. Operators can change the list or turn it off (`ELOTERM_GITHUB_EDITOR_CLIENTS`, `ELOTERM_MICROSOFT_EDITOR_CLIENTS`). |
+| Microsoft accounts are matched by tenant and object ID too (26 December 2026) | Microsoft's `sub` differs for each application, so VS Code's sign-in and Eloterm's own would make two accounts; the object ID is the same in every application of a tenant. |
 | The code page offers every way the server signs in (25 December 2026) | A device code is finished in the browser like any sign-in, so `/device` lists the same choices as the app, passkeys included; before, a server with passkeys only showed no button and a code could never be finished. |
 
 ## 5. Open questions

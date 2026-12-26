@@ -36,6 +36,7 @@ All settings come from the environment.
 | `ELOTERM_<PROVIDER>_CLIENT_ID`, `ELOTERM_<PROVIDER>_CLIENT_SECRET` | none | Turns on GITHUB, GOOGLE, MICROSOFT or GITLAB sign-in. See [sign-in providers](../integrations/sign-in-providers.md). |
 | `ELOTERM_MICROSOFT_TENANT` | `common` | Microsoft tenant: `common`, `consumers`, `organizations` or a tenant id. |
 | `ELOTERM_GITLAB_URL` | `https://gitlab.com` | A self-hosted GitLab. |
+| `ELOTERM_GITHUB_EDITOR_CLIENTS`, `ELOTERM_MICROSOFT_EDITOR_CLIENTS` | VS Code's GitHub and Microsoft applications | Which applications' tokens count for sign-in from the editor (comma-separated client IDs, [RFC 0012](../rfcs/0012-eloterm-for-vs-code.md)). Empty turns that provider's sign-in from the editor off. It needs no client secret. |
 | `ELOTERM_OIDC_ISSUER`, `ELOTERM_OIDC_CLIENT_ID`, `ELOTERM_OIDC_CLIENT_SECRET`, `ELOTERM_OIDC_NAME` | none | Turns on company sign-in through an OpenID Connect provider, shown under `ELOTERM_OIDC_NAME`. |
 | `ELOTERM_APPLE_CLIENT_ID`, `ELOTERM_APPLE_TEAM_ID`, `ELOTERM_APPLE_KEY_ID`, `ELOTERM_APPLE_PRIVATE_KEY` | none | Turns on Sign in with Apple. |
 | `ELOTERM_PASSKEYS` | on | `0` turns passkeys off. They are offered only when `ELOTERM_SERVER_URL` is https with a host name, or `localhost`. |

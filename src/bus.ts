@@ -21,6 +21,14 @@ export function onHostEvent(listener: Listener) {
 export const eloterm = () => window.eloterm
 
 // Electron wraps errors from the main process in "Error invoking remote method 'x': Error: …"; show only the message.
+// Copies text through Electron's clipboard (the page's own clipboard API is refused in the desktop window, RFC 0003),
+// or the browser's in the web client.
+export function copyText(text: string) {
+  const bridge = window.eloterm
+  if (bridge?.clipboard) return bridge.clipboard.write({ text }).then(() => undefined)
+  return navigator.clipboard.writeText(text)
+}
+
 export function errorText(error: unknown) {
   return String((error as Error)?.message ?? error).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 }

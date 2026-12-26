@@ -2,10 +2,24 @@
 // feature modules (history, git, AI, accounts, sync). The page reaches all of this only through the
 // narrow bridge in preload.cjs; every channel here checks what it is given.
 require('./lib/legacy.cjs') // ORBIT_* settings from before the rename (RFC 0001)
-const { app, BrowserWindow, ipcMain, Menu, nativeTheme, shell, Notification } = require('electron')
+// `eloterm <command>` runs the command line instead of opening the window (RFC 0013): the same program, run as plain
+// Node, so it starts fast and needs no display (over SSH, on a server).
+{
+  const { COMMANDS } = require('../cli/commands.cjs')
+  const args = process.argv.slice(require('electron').app.isPackaged ? 1 : 2)
+  if (COMMANDS.includes(args.find((a) => !a.startsWith('-')))) {
+    const result = require('node:child_process').spawnSync(process.execPath, [require('node:path').join(__dirname, '..', 'cli', 'eloterm.cjs'), ...args], {
+      stdio: 'inherit',
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', ELOTERM_APP_VERSION: require('electron').app.getVersion() },
+    })
+    process.exit(result.status ?? 1)
+  }
+}
+const { app, BrowserWindow, ipcMain, Menu, nativeTheme, shell, Notification, clipboard } = require('electron')
 const path = require('node:path')
 const { HostClient } = require('./lib/host-client.cjs')
-const { Settings } = require('./lib/settings.cjs')
+const { Settings, hostConfig } = require('./lib/settings.cjs')
+const { terminalMenuTemplate } = require('./lib/terminal-menu.cjs')
 const { HistoryStore } = require('./lib/history.cjs')
 const shellHistory = require('./lib/shell-history.cjs')
 const { maskSecrets } = require('./lib/secrets.cjs')
@@ -31,14 +45,7 @@ function pruneHistory() {
   if (history && days > 0) history.prune(Date.now() - days * 86400000)
 }
 
-function hostConfigFromSettings(values) {
-  return {
-    integration: values.shellIntegration === true,
-    history: values.history.enabled,
-    secretAction: values.history.secretAction,
-    keepFailedOutput: values.history.keepFailedOutput,
-  }
-}
+const hostConfigFromSettings = hostConfig
 
 // The host says which app version started it: after an update it may still be the old one (RFC 0002).
 process.env.ELOTERM_APP_VERSION = app.getVersion()
@@ -143,12 +150,26 @@ function registerCore() {
     if (Notification.isSupported()) new Notification({ title: String(title).slice(0, 100), body: String(body).slice(0, 300) }).show()
     return true
   })
-  // the window's menu at a point in the window: 'app' is the whole menu (the rail button), 'pane' is Split & Move (RFC 0003)
-  ipcMain.handle('app:popup-menu', (_event, kind, x, y) => {
+  // the window's menu at a point in the window: 'app' is the whole menu (the rail button), 'pane' is Split & Move,
+  // 'terminal' the right-click menu of a terminal, with whether text is selected there (RFC 0003)
+  ipcMain.handle('app:popup-menu', (_event, kind, x, y, state) => {
     const run = (action) => () => send('menu:action', action)
-    const menu = kind === 'pane' ? paneMenu(run) : kind === 'app' ? Menu.getApplicationMenu() : null
+    const menu = kind === 'pane' ? paneMenu(run)
+      : kind === 'terminal' ? Menu.buildFromTemplate(terminalMenuTemplate(run, { selection: Boolean(state?.selection), ai: Boolean(settings.get().ai.provider) }))
+      : kind === 'app' ? Menu.getApplicationMenu() : null
     if (!menu || !mainWindow) return false
     menu.popup({ window: mainWindow, x: Math.max(0, Math.round(Number(x) || 0)), y: Math.max(0, Math.round(Number(y) || 0)) })
+    return true
+  })
+  // The clipboard, through Electron (RFC 0002): the page's own clipboard API is refused in this locked-down window. Text
+  // only, plus HTML for Copy as HTML; on Linux also the primary selection (select to copy, middle-click to paste).
+  const MAX_CLIP = 16 * 1024 * 1024
+  const clipType = (selection) => (selection && process.platform === 'linux' ? 'selection' : 'clipboard')
+  ipcMain.handle('clipboard:read-text', (_event, selection) => clipboard.readText(clipType(selection)))
+  ipcMain.handle('clipboard:write', (_event, data, selection) => {
+    const text = String(data?.text ?? '').slice(0, MAX_CLIP)
+    if (data?.html) clipboard.write({ text, html: String(data.html).slice(0, MAX_CLIP) }, clipType(selection))
+    else clipboard.writeText(text, clipType(selection))
     return true
   })
   ipcMain.handle('app:end-all-sessions', () => host.request({ t: 'shutdown' }))
@@ -189,7 +210,7 @@ function registerCore() {
 }
 
 function loadFeatures() {
-  for (const name of ['git', 'ai', 'account', 'workspaces', 'sync', 'remote-machines', 'updates']) {
+  for (const name of ['git', 'ai', 'account', 'workspaces', 'sync', 'remote-machines', 'updates', 'extensions']) {
     try {
       require(`./features/${name}.cjs`).register(context)
     } catch (error) {
@@ -246,7 +267,11 @@ function buildMenu() {
       label: 'Edit',
       submenu: [
         { label: 'Copy', accelerator: 'Ctrl+Shift+C', click: run('copy') },
+        { label: 'Copy as HTML', click: run('copy-html') },
         { label: 'Paste', accelerator: 'Ctrl+Shift+V', click: run('paste') },
+        { label: 'Select All', click: run('select-all') },
+        { label: 'Clear Terminal', click: run('clear') },
+        { type: 'separator' },
         { label: 'Find', accelerator: 'Ctrl+Shift+F', click: run('find') },
         { label: 'Search History', click: run('history') },
       ],
@@ -258,6 +283,7 @@ function buildMenu() {
         { label: 'Toggle Side Panel', accelerator: 'Ctrl+Shift+B', click: run('toggle-panel') },
         { label: 'Assistant', accelerator: 'Ctrl+Shift+A', click: run('assistant') },
         { label: 'Changes', accelerator: 'Ctrl+Shift+G', click: run('changes') },
+        { label: 'Extensions', accelerator: 'Ctrl+Shift+X', click: run('extensions') },
         { type: 'separator' },
         { role: 'zoomIn' },
         { role: 'zoomOut' },

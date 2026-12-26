@@ -7,7 +7,7 @@ const crypto = require('node:crypto')
 const paths = require('../lib/paths.cjs')
 const { maskSecrets } = require('../lib/secrets.cjs')
 const { stripAnsi } = require('../lib/osc.cjs')
-const { createConversation, detectOllama, testProvider, friendlyError, PROVIDERS } = require('../ai/providers.cjs')
+const { createConversation, detectOllama, testProvider, friendlyError, PROVIDERS, resolveModel } = require('../ai/providers.cjs')
 const { MODES, wrapData, agentSystem, extractCommands } = require('../ai/prompts.cjs')
 const { McpManager } = require('../ai/mcp.cjs')
 const skills = require('../ai/skills.cjs')
@@ -106,15 +106,6 @@ async function buildRequest(input, { settings, host, getHistory }) {
   return { system: MODES[mode](session?.shell), user: `${parts.join('\n\n')}${parts.length ? '\n\n' : ''}${questionMasked.text}`, masked, mode }
 }
 
-// A model per task (RFC 0008): `provider:model` in Settings overrides the chosen provider's model for one task.
-function resolveModel(ai, task) {
-  const override = String((ai.taskModels || {})[task] || '').trim()
-  const colon = override.indexOf(':')
-  if (colon > 0 && PROVIDERS.some((p) => p.id === override.slice(0, colon)) && override.slice(colon + 1)) {
-    return { provider: override.slice(0, colon), model: override.slice(colon + 1) }
-  }
-  return { provider: ai.provider, model: ai.provider ? ai.models[ai.provider] : '' }
-}
 
 // Eloterm AI uses the account's server and this device's token instead of a key of its own (RFC 0008).
 function elotermServer(settings) {
@@ -122,10 +113,25 @@ function elotermServer(settings) {
 }
 const keyFor = (keychain, id) => keychain.getSecret(id === 'orbit' ? 'account.token' : `ai.${id}`)
 
-function register({ ipcMain, settings, host, keychain, send, getHistory }) {
+function register({ ipcMain, settings, host, keychain, send, getHistory, features }) {
   const requests = new Map() // requestId -> AbortController
   const agents = new Map()
-  const mcp = new McpManager({ getServers: () => settings.get().ai.mcpServers, getSecret: (name) => keychain.getSecret(name) })
+  // MCP servers and tools from VS Code extensions join the person's own (RFC 0011); each use still asks first
+  let extensionServers = []
+  const refreshExtensionServers = () => {
+    const manager = features?.extensions
+    if (!manager) return
+    manager.mcpServers().then((list) => {
+      extensionServers = list.map((s) => ({ name: `ext-${s.label}`.replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 40), command: s.command, args: s.args, env: s.env, url: s.url, enabled: true, extension: s.extension }))
+    }).catch(() => {})
+  }
+  features?.on?.('extensions-mcp', refreshExtensionServers)
+  const mcp = new McpManager({
+    getServers: () => [...settings.get().ai.mcpServers, ...extensionServers],
+    getSecret: (name) => keychain.getSecret(name),
+    getExtraTools: () => features?.extensions?.tools() ?? Promise.resolve([]),
+    callExtra: (name, input) => features.extensions.invokeTool(name, input).then((r) => ({ text: r.text, isError: false })),
+  })
   const emit = (event) => send('ai:event', event)
 
   async function newConversation({ system, tools, provider, task }) {

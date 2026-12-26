@@ -4,7 +4,7 @@
 // device that scans the pairing QR code shown here.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Copy, Laptop, LogOut, RefreshCw } from 'lucide-react'
-import { errorText, onHostEvent, eloterm } from '../bus'
+import { errorText, onHostEvent, eloterm, copyText } from '../bus'
 import { QrCode } from './QrCode'
 import type { AccountStatus, DeviceInfo, MachineState, RemoteStatus, Settings, SyncStatus } from '../types'
 
@@ -148,7 +148,7 @@ export function AccountPanel({ settings }: Props) {
           {providers && providers.length === 0 && <p className="setting-note">The Eloterm service at {status?.server} offers no sign-in, or cannot be reached.</p>}
           {busy === 'sign-in' && (
             <p className="setting-note">
-              Continue in your browser.{browserUrl && <> If it did not open, <button className="link-button" onClick={() => navigator.clipboard.writeText(browserUrl)}>copy the link</button>.</>}
+              Continue in your browser.{browserUrl && <> If it did not open, <button className="link-button" onClick={() => copyText(browserUrl)}>copy the link</button>.</>}
             </p>
           )}
           {deviceCode && (
@@ -235,7 +235,7 @@ export function AccountPanel({ settings }: Props) {
                     <p><strong>Recovery key.</strong> Keep it somewhere safe (a password manager). Without it and without your devices, synced data cannot be read, by anyone.</p>
                     <code>{recovery}</code>
                     <div className="row-actions">
-                      <button className="text-button" onClick={() => navigator.clipboard.writeText(recovery)}><Copy size={12} /> Copy</button>
+                      <button className="text-button" onClick={() => copyText(recovery)}><Copy size={12} /> Copy</button>
                       <button className="text-button" onClick={() => setRecovery(null)}>Hide</button>
                     </div>
                   </div>

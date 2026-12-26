@@ -27,5 +27,8 @@ dist-ssr
 release
 smoke.png
 
+# Packaged VS Code extension (npm run vscode:package)
+*.vsix
+
 # Eloterm server settings for its container (deploy/server/env.example)
 deploy/server/.env

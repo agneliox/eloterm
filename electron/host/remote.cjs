@@ -161,7 +161,7 @@ class RemoteAccess {
     clearTimeout(this.retry)
     if (!s.enabled || !s.server) return
     await this.loadIdentity()
-    const token = this.token || (await keychain.getSecret('account.token'))
+    const token = this.token || this.host.memoryToken || (await keychain.getSecret('account.token'))
     if (!token) {
       this.error = 'Sign in to share sessions with your other devices.'
       this.notify()

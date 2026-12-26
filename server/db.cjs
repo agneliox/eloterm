@@ -64,7 +64,22 @@ class Store {
 
   // ---- accounts and identities ----
   // Finds the account for a provider identity, or creates one. With linkTo, adds the identity to that account.
+  // identity.also: other subjects of the same person at the same provider (Microsoft's object ID, RFC 0012), found and
+  // linked along with the main one, so either way of signing in reaches one account
   signInIdentity(identity, linkTo = null) {
+    const find = (subject) => this.db.prepare('SELECT account_id FROM identities WHERE provider = ? AND subject = ?').get(identity.provider, subject)
+    const also = identity.also ?? []
+    const accountId = this.signInSubject(identity, linkTo || (find(identity.subject) ? null : also.map(find).find(Boolean)?.account_id ?? null))
+    for (const subject of also) {
+      if (!find(subject)) {
+        this.db.prepare('INSERT INTO identities (provider, subject, account_id, name, email, linked_at) VALUES (?, ?, ?, ?, ?, ?)')
+          .run(identity.provider, subject, accountId, identity.name ?? null, identity.email ?? null, now())
+      }
+    }
+    return accountId
+  }
+
+  signInSubject(identity, linkTo) {
     const existing = this.db.prepare('SELECT account_id FROM identities WHERE provider = ? AND subject = ?').get(identity.provider, identity.subject)
     if (linkTo) {
       if (existing && existing.account_id !== linkTo) throw new Error('This sign-in already belongs to another Eloterm account.')

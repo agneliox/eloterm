@@ -6,6 +6,7 @@ import type { IMarker } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { SearchAddon } from '@xterm/addon-search'
 import { WebLinksAddon } from '@xterm/addon-web-links'
+import { SerializeAddon } from '@xterm/addon-serialize'
 import '@xterm/xterm/css/xterm.css'
 import { ChevronDown, ChevronUp, Columns2, X } from 'lucide-react'
 import { onHostEvent, eloterm, formatDuration } from '../bus'
@@ -15,7 +16,11 @@ import type { CommandEntry } from '../types'
 
 export type PaneHandle = {
   copy: () => void
+  copyHtml: () => void
   paste: () => void
+  selectAll: () => void
+  clear: () => void
+  selection: () => string
   find: () => void
   focus: () => void
   writeInput: (text: string) => void
@@ -92,6 +97,8 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
     term.loadAddon(fit)
     term.loadAddon(search)
     term.loadAddon(new WebLinksAddon((_event, uri) => bridge.app.openExternal(uri)))
+    const serialize = new SerializeAddon()
+    term.loadAddon(serialize)
     term.open(container)
     termRef.current = term
     searchRef.current = search
@@ -105,6 +112,33 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
       }
       return true
     })
+
+    // The right-click menu (RFC 0003): copy, paste and the rest, as in VS Code's terminal. A program that reads the mouse
+    // (vim, htop) gets the click instead; Shift+right-click still opens the menu.
+    const mouseForProgram = (event: MouseEvent) => term.modes.mouseTrackingMode !== 'none' && !event.shiftKey
+    const onContextMenu = (event: MouseEvent) => {
+      if (mouseForProgram(event)) return
+      event.preventDefault()
+      bridge.app.popupMenu('terminal', event.clientX, event.clientY, { selection: term.hasSelection() }).catch(() => {})
+    }
+    // Linux: selecting copies to the primary selection and a middle click pastes it, as in other Linux terminals
+    const linux = bridge.platform === 'linux'
+    let selectionTimer: ReturnType<typeof setTimeout> | undefined
+    const selectionChange = term.onSelectionChange(() => {
+      if (!linux || !term.hasSelection()) return
+      clearTimeout(selectionTimer)
+      selectionTimer = setTimeout(() => { bridge.clipboard.write({ text: term.getSelection() }, true).catch(() => {}) }, 150)
+    })
+    const onMiddleClick = (event: MouseEvent) => {
+      if (!linux || event.button !== 1 || mouseForProgram(event)) return
+      event.preventDefault()
+      if (event.type !== 'mousedown') return
+      bridge.clipboard.readText(true).then((text) => { if (text) term.paste(text) }).catch(() => {})
+      term.focus()
+    }
+    container.addEventListener('contextmenu', onContextMenu)
+    container.addEventListener('mousedown', onMiddleClick)
+    container.addEventListener('auxclick', onMiddleClick)
 
     let disposed = false
     let pendingMarker: IMarker | undefined
@@ -165,15 +199,32 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
     })
 
     registerHandle(sessionId, {
+      // through Electron's clipboard: the page's own clipboard API is refused in this window (RFC 0003)
       copy: () => {
         const text = term.getSelection()
-        if (text) navigator.clipboard.writeText(text)
+        if (text) bridge.clipboard.write({ text }).catch(() => {})
+        term.focus()
       },
+      copyHtml: () => {
+        const text = term.getSelection()
+        if (text) bridge.clipboard.write({ text, html: serialize.serializeAsHTML({ onlySelection: true, includeGlobalBackground: true }) }).catch(() => {})
+        term.focus()
+      },
+      // pasted text goes through xterm.js, which brackets it when the shell asks, so a pasted line is not run at once
       paste: () => {
-        navigator.clipboard.readText().then((text) => {
-          if (text) term.paste(text)
-        })
+        bridge.clipboard.readText().then((text) => { if (text) term.paste(text) }).catch(() => {})
+        term.focus()
       },
+      selectAll: () => {
+        term.selectAll()
+        term.focus()
+      },
+      // clears the scrollback and screen here, like VS Code's Clear; the shell keeps its prompt
+      clear: () => {
+        term.clear()
+        term.focus()
+      },
+      selection: () => term.getSelection(),
       find: () => setFinding(true),
       focus: () => term.focus(),
       writeInput: (text) => {
@@ -185,6 +236,11 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
     return () => {
       disposed = true
       registerHandle(sessionId, null)
+      clearTimeout(selectionTimer)
+      selectionChange.dispose()
+      container.removeEventListener('contextmenu', onContextMenu)
+      container.removeEventListener('mousedown', onMiddleClick)
+      container.removeEventListener('auxclick', onMiddleClick)
       unsubscribe()
       input.dispose()
       observer.disconnect()
@@ -195,9 +251,10 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId])
 
+  // the appearance object changes when the scheme does, and when extension themes arrive (RFC 0011)
   useEffect(() => {
     if (termRef.current) termRef.current.options.theme = terminalTheme(appearance.scheme, dark)
-  }, [dark, appearance.scheme])
+  }, [dark, appearance])
 
   // a new font or size changes how many columns fit, so the shell is told the new size (RFC 0004)
   useEffect(() => {

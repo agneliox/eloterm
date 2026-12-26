@@ -1,7 +1,7 @@
 // The process panel (RFC 0003): what runs in the focused session, its figures, and its recent commands.
 import { useEffect, useState } from 'react'
 import { Copy, Play } from 'lucide-react'
-import { eloterm, formatBytes, formatDuration } from '../bus'
+import { eloterm, copyText, formatBytes, formatDuration } from '../bus'
 import type { CommandEntry, SessionStats } from '../types'
 
 type Props = {
@@ -73,7 +73,7 @@ export function ProcessPanel({ sessionId, commands, onRun }: Props) {
             <span className={`process-dot ${c.exitCode === 0 ? 'running' : 'failed'}`} />
             <code title={c.command ?? ''}>{c.command}</code>
             <span className="process-meta">{formatDuration(c.durationMs)}</span>
-            <button className="pane-action" title="Copy" aria-label="Copy command" onClick={() => c.command && navigator.clipboard.writeText(c.command)}><Copy size={13} /></button>
+            <button className="pane-action" title="Copy" aria-label="Copy command" onClick={() => c.command && copyText(c.command)}><Copy size={13} /></button>
             <button className="pane-action" title="Put on the command line" aria-label="Put command on the line" onClick={() => c.command && onRun(c.command)}><Play size={13} /></button>
           </div>
         ))}

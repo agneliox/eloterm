@@ -3,7 +3,7 @@
 - **Status**: Accepted; built with real shells (25 December 2026)
 - **Module**: Terminal workspace (tabs, panes, process panel, status bar, shortcuts)
 - **Needs**: RFC 0002 (the Eloterm host and its pseudo-terminals)
-- **Updated**: 25 December 2026 (Split & Move: up to eight panes per tab in any arrangement, resizable; the menu in the rail)
+- **Updated**: 26 December 2026 (the terminal's right-click menu; copy and paste through the system clipboard)
 
 ## 1. Summary
 
@@ -38,7 +38,7 @@ with copy and put-on-the-line buttons.
 | Ctrl+Shift+PageUp / Ctrl+Shift+PageDown | Move the tab left / right |
 | Ctrl+Shift+O | Workspaces (save the open tabs, open a saved set) |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |
-| Ctrl+Shift+C / Ctrl+Shift+V | Copy / paste |
+| Ctrl+Shift+C / Ctrl+Shift+V | Copy / paste (also on the right-click menu) |
 | Ctrl+Shift+F | Find in the pane |
 | Ctrl+R | Search history (can be given back to the shell, RFC 0006) |
 | Ctrl+Shift+B / Ctrl+Shift+A / Ctrl+Shift+G | Side panel / assistant / changes |
@@ -72,6 +72,15 @@ All other keys go to the shell.
   space.
 - A tab holds at most eight panes, and no split or drag makes a pane smaller than 160 × 96 pixels; a split with no
   room is refused with a note saying why. Closing the last pane of a tab closes the tab.
+- **Right-click menu** on a terminal, as in VS Code's terminal: **Explain Selection** (the assistant explains the
+  selected text, RFC 0008), **Ask the Assistant**, **Copy**, **Copy as HTML** (with colours, for documents and chat),
+  **Paste**, **Select All**, **Find…**, **Search History…**, **Clear** (the screen and scrollback of this pane; the
+  shell keeps its prompt), **Split Right**, **Split Down**, **Close Pane**. Copy needs a selection; Explain Selection
+  also needs an AI provider. When a program reads the mouse (vim, htop, tmux), a right-click goes to the program;
+  Shift+right-click still opens the menu. The Edit menu has the same copy, paste, select and clear commands.
+- **Clipboard.** Copy and paste use the system clipboard. Pasted text goes through xterm.js, which brackets it when the
+  shell asks, so a pasted line is put on the line and not run at once. On Linux, selecting text also copies it to the
+  primary selection and a middle click pastes it, as in other Linux terminals.
 - If the connection to the host drops, a banner says so and the window reconnects (restarting the host if needed).
 - Output is announced to screen readers by xterm.js's own accessibility layer.
 
@@ -102,6 +111,14 @@ All other keys go to the shell.
   without overlapping, each terminal fits its pane, a divider drags 120 px, a split with no room is refused, closing a
   pane gives its space back), plus smoke screenshots in both themes.
 
+- *Built (26 December 2026):* the right-click menu and the clipboard. Before, copy and paste used the page's own
+  clipboard API, which the locked-down window refuses, so neither worked; they now go through Electron's clipboard in
+  the main process, reached by two calls in the preload bridge (`clipboard.readText`, `clipboard.write`), which every
+  Copy button in the window uses too. Copy as HTML uses `@xterm/addon-serialize`. Checked with `tests/unit.test.cjs`
+  (which items need a selection, which action each sends), in the real window (Select All, Copy, Clear and Paste put
+  the copied text back on the line, unrun), and by right-clicking a selection in the real window and capturing the
+  native menu.
+
 **Where the code lives**
 
 - Window and workspace state (`src/App.tsx`): tabs, panes, side panel, shortcuts, saved layout.
@@ -112,7 +129,10 @@ All other keys go to the shell.
 - Profiles: `electron/lib/profiles.cjs` (checks, the ssh command line, `~/.ssh/config`), started by
   `electron/host/session.cjs`; Settings → Profiles in `src/components/SettingsDialog.tsx`; the menu next to + in
   `src/App.tsx`.
-- Terminal pane (`src/components/TerminalPane.tsx`): xterm.js, find, command marks, which keys go to the window.
+- Terminal pane (`src/components/TerminalPane.tsx`): xterm.js, find, command marks, which keys go to the window, the
+  right-click menu, copy and paste, Linux's primary selection.
+- Right-click menu (`electron/lib/terminal-menu.cjs`), shown by `app:popup-menu` in `electron/main.cjs`; the clipboard
+  calls `clipboard:read-text` and `clipboard:write` there; `copyText` in `src/bus.ts` for the window's Copy buttons.
 - Processes panel (`src/components/ProcessPanel.tsx`), status bar (`src/components/StatusBar.tsx`).
 - Session figures from `/proc`, from `ps` on macOS and PowerShell on Windows (`electron/lib/procstats.cjs`, RFC 0002); sessions and scrollback (`electron/host/`).
 - Styles (`src/App.css`).
@@ -137,6 +157,9 @@ All other keys go to the shell.
 | Move goes to an edge of the tab (25 December 2026) | Editors move a file to a new group beside the current one; a terminal pane already fills its group, so Move Left and the others take the pane to that edge of the tab, across its whole height or width. Move into New Tab takes it out of the split, its shell still running. |
 | At most eight panes, none under 160 × 96 pixels (25 December 2026) | A pane smaller than that shows too few columns to use. A split with no room says so rather than doing nothing. |
 | Saved splits name panes by place (25 December 2026) | A saved workspace starts new shells, so its layout refers to the first, second… pane rather than to sessions; a layout that does not name each pane once is dropped and the panes open side by side. |
+| A native right-click menu like VS Code's (26 December 2026) | People expect copy and paste on a right-click; the items and shortcuts follow VS Code's terminal, which most of them know, plus Eloterm's own (Explain Selection, Search History, Split). It is the system's menu, drawn outside the page, so it never covers the terminal for longer than the click. |
+| The clipboard goes through the main process (26 December 2026) | The page's clipboard API is refused in a window with `contextIsolation` and no Node.js; two narrow bridge calls, text and HTML only, keep the window locked down (RFC 0002). |
+| The mouse belongs to programs that ask for it (26 December 2026) | vim, htop and tmux read right and middle clicks; taking them would break those programs. Shift+right-click opens the menu anyway, as in other terminals. |
 | The folder comes from the shell when it reports one, otherwise from the system (25 December 2026) | Shell integration reports the folder with each prompt, which also works over SSH. Without it, the host reads the shell's current folder from the system at each sample; before, the starting folder stuck after the first `cd`, so the status bar and the Changes panel showed the wrong folder. |
 
 ## 5. Open questions

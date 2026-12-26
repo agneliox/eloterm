@@ -198,6 +198,12 @@ class AccountClient {
     throw new Error('The code expired. Start again.')
   }
 
+  // Sign-in with an account the editor already has (RFC 0012): GitHub's access token or Microsoft's ID token from
+  // VS Code, which the service accepts only when VS Code's own application was given it.
+  async signInWithEditor(provider, token) {
+    return this.save(await this.request('POST', '/auth/editor', { provider, token, device_name: this.deviceName }, { auth: false }))
+  }
+
   async link(provider) {
     const { ticket } = await this.request('POST', '/account/link', {})
     const { code, verifier } = await this.browserFlow({ provider, link: ticket })

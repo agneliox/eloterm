@@ -3,7 +3,7 @@
 - **Status**: Accepted; built (25 December 2026)
 - **Module**: AI (models and providers, assistant, agents, MCP, skills)
 - **Needs**: RFC 0002 (a real shell), RFC 0010 (what AI may see and do); RFC 0005 for hosted AI
-- **Updated**: 26 December 2026 (local models found on first use)
+- **Updated**: 26 December 2026 (tools from VS Code extensions)
 
 ## 1. Summary
 
@@ -161,6 +161,7 @@ limit stands in). Conversations sync through RFC 0009.
 | An agent runs in its own tab and host session (25 December 2026) | The person watches every command run and can type there; the agent never uses their working terminal. |
 | "Always" is scoped to one agent for commands, kept for MCP tools (25 December 2026) | A new agent starts cautious again; MCP tools are allowed one by one in Settings. |
 | Offer local models before any other provider, never bundle Ollama (26 December 2026) | A local model keeps everything on the computer, which suits a terminal best, and many people already run Ollama. Bundling it would add gigabytes and a second service for people who do not want AI; detecting the person's own install costs one local request, made only while no provider is chosen. |
+| Tools and MCP servers from VS Code extensions join the assistant (26 December 2026) | An extension's language-model tools and MCP servers ([RFC 0011](0011-vs-code-extensions.md)) are offered with the person's own; each use asks first like any MCP tool, so installing an extension never lets it act without a step. |
 
 ## 5. Open questions
 

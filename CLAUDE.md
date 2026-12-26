@@ -30,6 +30,12 @@ Code comments cite the RFC (`(RFC 0003)`), not section numbers.
 - **The server never reads people's data.** Synced data and live-session traffic are end-to-end encrypted on the
   devices; the Eloterm server (`server/`) stores and passes on ciphertext only, and secrets never sync (RFC 0009, RFC 0010).
 - **Hide, don't overlap.** Narrow windows remove secondary information instead of covering the terminal (RFC 0004).
+- **Extensions run in the extension host.** VS Code extensions run in their own process (`electron/extensions/host.cjs`),
+  never in the window or the main process, and reach Eloterm only through the manager's narrow calls (RFC 0011).
+- **The command line is a host client.** `cli/` asks the same Eloterm host as the window and never runs shells itself
+  (RFC 0013).
+- **One codebase for the VS Code extension.** `apps/vscode/` bundles the desktop app's own files from `electron/lib`,
+  `electron/ai` and `electron/features`; code those files keep window-free, so the extension can use it (RFC 0012).
 
 ## Checks
 `npm run build`, `npm run lint` and `npm test` must pass before a change is done. After changing the window, run

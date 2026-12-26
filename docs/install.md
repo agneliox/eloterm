@@ -164,3 +164,35 @@ Uninstall**.
 - Help → **Check for Updates** works at any time.
 - Upgrading from a build called Orbit Terminal: your settings, history and saved keys are moved over on the first start
   ([RFC 0001](rfcs/0001-product-vision-and-scope.md)).
+
+## Eloterm in your own terminal
+
+From version 0.1.3, the same `eloterm` program works in any terminal (GNOME Terminal, iTerm2, an SSH session) without
+opening the window ([RFC 0013](rfcs/0013-command-line.md)). Linux and macOS for now.
+
+Start a shell you can open from your phone (it signs in with a code if needed, and shows a QR code):
+
+```bash
+eloterm share
+```
+
+Start a session that keeps running when the terminal closes or the SSH connection drops:
+
+```bash
+eloterm new --name build
+```
+
+List the sessions, then go back to one:
+
+```bash
+eloterm ls
+```
+
+```bash
+eloterm attach build
+```
+
+While attached, press Enter, then `~.` to detach (the session keeps running), `~d` to answer a device waiting for
+approval, or `~?` for the list. `eloterm help` lists every command. On a server without a keychain the device token is
+kept in memory until the background process stops; `eloterm login --store-token-in-file` keeps it in a file only you
+can read.

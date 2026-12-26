@@ -1,0 +1,208 @@
+{
+  "name": "eloterm",
+  "displayName": "Eloterm",
+  "description": "Eloterm's command history, sync, @eloterm in chat, sign-in and live sessions in VS Code's terminal.",
+  "version": "0.1.0",
+  "publisher": "agneliox",
+  "license": "MIT",
+  "icon": "icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/agneliox/eloterm"
+  },
+  "homepage": "https://github.com/agneliox/eloterm/blob/main/docs/rfcs/0012-eloterm-for-vs-code.md",
+  "engines": {
+    "vscode": "^1.101.0"
+  },
+  "categories": [
+    "AI",
+    "Chat",
+    "Other"
+  ],
+  "keywords": [
+    "terminal",
+    "history",
+    "shell",
+    "eloterm"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "eloterm.searchHistory",
+        "title": "Search history",
+        "category": "Eloterm"
+      },
+      {
+        "command": "eloterm.attach",
+        "title": "Attach to session",
+        "category": "Eloterm"
+      },
+      {
+        "command": "eloterm.signIn",
+        "title": "Sign in",
+        "category": "Eloterm"
+      },
+      {
+        "command": "eloterm.signOut",
+        "title": "Sign out",
+        "category": "Eloterm"
+      },
+      {
+        "command": "eloterm.sync.turnOn",
+        "title": "Turn on sync",
+        "category": "Eloterm"
+      },
+      {
+        "command": "eloterm.sync.turnOff",
+        "title": "Turn off sync",
+        "category": "Eloterm"
+      },
+      {
+        "command": "eloterm.sync.now",
+        "title": "Sync now",
+        "category": "Eloterm"
+      },
+      {
+        "command": "eloterm.sync.enterKey",
+        "title": "Enter recovery key or pairing code",
+        "category": "Eloterm"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "eloterm.searchHistory",
+        "key": "ctrl+alt+r",
+        "mac": "cmd+alt+r",
+        "when": "terminalFocus"
+      }
+    ],
+    "configuration": {
+      "title": "Eloterm",
+      "properties": {
+        "eloterm.history.enabled": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null,
+          "description": "Record commands run in VS Code's terminal in Eloterm's history on this computer. Asked once when empty."
+        },
+        "eloterm.history.secretAction": {
+          "type": "string",
+          "enum": [
+            "mask",
+            "drop"
+          ],
+          "default": "mask",
+          "description": "What to do with a command that contains a secret: mask the secret, or keep nothing."
+        },
+        "eloterm.server": {
+          "type": "string",
+          "default": "",
+          "description": "The Eloterm service for sign-in and live sessions. Empty uses the Eloterm app's setting on this computer."
+        },
+        "eloterm.sync.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Sync Eloterm history with your other devices, end-to-end encrypted. Turn it on with Eloterm: Turn on sync."
+        },
+        "eloterm.chat.models": {
+          "type": "string",
+          "enum": [
+            "vscode",
+            "eloterm"
+          ],
+          "enumDescriptions": [
+            "The model you pick in VS Code's chat",
+            "Your Eloterm AI settings: the provider and model chosen in the Eloterm app, or Eloterm AI"
+          ],
+          "default": "vscode",
+          "description": "Which models answer @eloterm."
+        }
+      }
+    },
+    "authentication": [
+      {
+        "id": "eloterm",
+        "label": "Eloterm"
+      }
+    ],
+    "chatParticipants": [
+      {
+        "id": "eloterm.chat",
+        "name": "eloterm",
+        "fullName": "Eloterm",
+        "description": "Your terminal: explain a failure, a command from words, your history",
+        "isSticky": true,
+        "commands": [
+          {
+            "name": "explain",
+            "description": "Why the last command failed, and the fix"
+          },
+          {
+            "name": "command",
+            "description": "A shell command from words"
+          },
+          {
+            "name": "history",
+            "description": "Ask about the commands you ran"
+          }
+        ]
+      }
+    ],
+    "languageModelTools": [
+      {
+        "name": "eloterm_history",
+        "displayName": "Eloterm history",
+        "toolReferenceName": "elotermHistory",
+        "canBeReferencedInPrompt": true,
+        "modelDescription": "Search the commands the person ran in their terminals (Eloterm history): command, folder and exit code, newest first. Secrets are masked.",
+        "userDescription": "Search your Eloterm command history",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "description": "Text the command contains"
+            },
+            "failedOnly": {
+              "type": "boolean",
+              "description": "Only commands that failed"
+            },
+            "limit": {
+              "type": "number",
+              "description": "How many, at most 100"
+            }
+          }
+        }
+      },
+      {
+        "name": "eloterm_skills",
+        "displayName": "Eloterm skills",
+        "toolReferenceName": "elotermSkills",
+        "canBeReferencedInPrompt": true,
+        "modelDescription": "The person's Eloterm skills: written instructions for tasks they do often. With no name, lists each skill's name and description; with a name, returns that skill's instructions to follow.",
+        "userDescription": "Read your Eloterm skills",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The skill to read; leave out to list them"
+            }
+          }
+        }
+      }
+    ],
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "eloterm.mcp",
+        "label": "Eloterm"
+      }
+    ]
+  }
+}

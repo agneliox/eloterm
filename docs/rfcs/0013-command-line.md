@@ -1,6 +1,6 @@
 # RFC 0013: Eloterm Command Line
 
-- **Status**: Proposed (26 December 2026)
+- **Status**: Accepted; built (26 December 2026)
 - **Module**: Command line (`eloterm` commands in any terminal)
 - **Needs**: RFC 0002 (the Eloterm host), RFC 0005 (device sign-in), RFC 0006 (history), RFC 0009 (live sessions),
   RFC 0010 (approval, keys, secrets)
@@ -53,7 +53,7 @@ desktop app, and the other way round, on a machine that has both.
 - **History and shell integration work as in the window** (RFC 0006): the same consent, asked once in text, the same
   scripts, the same secret masking, the same history database.
 - **Secrets stay in the system keychain** (RFC 0010): the device token after `eloterm login` is saved where the window
-  saves it. Where there is no keychain (a server without a Secret Service), see the open questions.
+  saves it. Where there is none (a server without a Secret Service), the host keeps it in memory until it stops, or a file only the person can read keeps it when they ask for that (see the decisions).
 - **The terminal's size follows the person's terminal**: a resize is passed to the session; when two terminals attach
   to one session, the session takes the size of the one that typed last.
 - **It says what it does.** Every command that connects out (sign-in, sharing, pairing) names the server it talks to.
@@ -64,40 +64,56 @@ usual terminal.
 
 ## 3. Implementation
 
-*Not yet built.* The pieces exist and are reused, not rewritten:
+*Built (26 December 2026)*, for Linux and macOS:
 
-- the host and its socket protocol (`electron/host/host.cjs`, `electron/lib/host-client.cjs`), including starting a
-  host when none is running;
-- device sign-in (`electron/features/account.cjs`, server endpoints `/auth/device` and `/auth/device/token`);
-- live sessions, approval and pairing in the host (`electron/host/remote.cjs`: `remote:configure`, `remote:approve`,
-  `remote:deny`, `remote:revoke`, `remote:pair-start`), today driven from the window through
-  `electron/features/sync.cjs`;
-- the keychain (`electron/lib/keychain.cjs`), which already uses command-line tools and so works without Electron.
+- **The program.** Every command in the table above: `share`, `attach`, `ls`, `new`, `login`, `logout`, `devices`,
+  `approve`, `deny`, `revoke`, `pair`, `status` and `host stop`, plus `help` and `--version`. The installed `eloterm`
+  program hands a command to the command line before any window code runs (`electron/main.cjs`): it runs itself again
+  as plain Node (`ELECTRON_RUN_AS_NODE`), with the terminal passed through, so it starts fast and needs no display.
+  With no command, or with anything else (an `eloterm://` link), it opens the window as before.
+- **Attaching.** Raw terminal mode; the screen is redrawn from the host's snapshot; the person's input goes to the
+  session; a resize, or the first key after someone else typed, gives the session this terminal's size. Escapes after
+  Enter (or as the first key): `~.` detaches, `~?` lists the escapes, `~d` answers devices waiting for approval, `~~`
+  types a `~`. A device waiting for approval sets the terminal's title and rings the bell; the screen is left alone.
+  Closing the terminal (end of input, SIGHUP) detaches; the session keeps running.
+- **Approval in text.** `share`, `pair` and `~d` ask about each waiting device with its name and fingerprint, and say
+  when its key changed; only `y` approves, anything else denies. Session output that arrives during the question is held
+  back and shown after it.
+- **Sharing.** `share` signs in first if needed (the device code), says which server it turns live sessions on through,
+  waits until the relay answers, starts the session, shows the pairing address and its QR code drawn with text
+  (`cli/qr-text.cjs`), waits for a device or for Enter, withdraws the code, then attaches.
+- **History.** The first `new` or `share` asks the shell-integration question once in text, saves the answer in the
+  same settings as the window and sends the host the same configuration (`hostConfig` in `electron/lib/settings.cjs`).
+- **The device token** goes to the system keychain. Where saving there fails, the host keeps it in memory until it
+  stops (`token:get` and `token:set`, local only); `eloterm login --store-token-in-file` keeps it in a file only the
+  person can read (`account-token` in the data folder) and says so.
+- `eloterm ls` shows how many terminals are attached to each session (the host's list now carries `attached`).
 
-To build: the `eloterm` program (argument parsing, raw terminal mode, resize, the escape reader, a text QR code);
-moving the parts of `account.cjs` and `sync.cjs` that the command line needs out of the Electron feature modules into
-plain modules both can use; and packaging (see the decisions and open questions).
+*Not yet:* the package for Node.js without the app (`npm install -g eloterm`, which needs the terminal library built
+for Node.js), Windows (the host's named pipe and the console's raw mode), the user service for a host that starts at
+login, and the one-line status bar.
 
-**Where the code would live**: `cli/` (the program), sharing `electron/lib/` and `electron/host/`; tests in
-`tests/cli.test.cjs` with a real host and a pseudo-terminal standing in for the person's terminal.
+**Where the code lives**: `cli/eloterm.cjs` (the commands and the attached terminal), `cli/escape.cjs` (the escape
+reader), `cli/qr-text.cjs` (the text QR code), `cli/commands.cjs` (the command names the window checks); the host's
+memory token in `electron/host/host.cjs` and `electron/host/remote.cjs`. Tests: `tests/cli.unit.test.cjs` (escapes,
+arguments, the token's places, the QR code) and `tests/cli.test.cjs` (a real host and server, the command line on a
+pseudo-terminal: new, history, detach, ls, attach, status, devices, share, host stop).
 
 ## 4. Decisions
 
-*Proposed (26 December 2026):*
-
 | Decision | Detail |
 | --- | --- |
-| A client of the existing host, not a new backend | One place where shells run keeps sessions, history and sharing the same whatever the person uses to look at them, and lets the window and the command line attach to the same session. |
-| SSH-style escapes for detaching | Enter then `~.` is known from SSH and never collides with what shells and editors use, unlike a control-key prefix such as tmux's Ctrl+B. |
-| Two ways to get it | With the desktop app: the installed `eloterm` program runs the command line when given a command (`eloterm share`), and opens the window when given none. Without the app: a package for Node.js (`npm install -g eloterm`; the name is free) that carries the host and the terminal library built for Node.js instead of Electron. Linux and macOS first; Windows after, with the host's named pipe. |
-| Approval stays in this terminal or this machine's window | A remote device can never approve itself or another device; the command line asks in text, the window keeps its own prompt, and either answers for the host. |
+| A client of the existing host, not a new backend (26 December 2026) | One place where shells run keeps sessions, history and sharing the same whatever the person uses to look at them, and lets the window and the command line attach to the same session. |
+| SSH-style escapes for detaching (26 December 2026) | Enter then `~.` is known from SSH and never collides with what shells and editors use, unlike a control-key prefix such as tmux's Ctrl+B. |
+| Two ways to get it (proposed) | With the desktop app: the installed `eloterm` program runs the command line when given a command (`eloterm share`), and opens the window when given none. Without the app: a package for Node.js (`npm install -g eloterm`; the name is free) that carries the host and the terminal library built for Node.js instead of Electron. Linux and macOS first; Windows after, with the host's named pipe. |
+| Approval stays in this terminal or this machine's window (26 December 2026) | A remote device can never approve itself or another device; the command line asks in text, the window keeps its own prompt, and either answers for the host. |
+| One program (26 December 2026) | Tried on Linux: Electron's program runs its main script with no display, so the app's `eloterm` program runs the command line itself, as plain Node, before any window code. No separate launcher. |
+| The token without a keychain: memory first, a file on request (26 December 2026) | The proposal from the open questions, as built: the host keeps the token in memory until it stops; `--store-token-in-file` writes a file only the person can read, and says where. Refusing would leave servers without sharing; a file by default would put a secret on disk without the person choosing it (RFC 0010). |
+| The screen stays the session's (26 December 2026) | No status bar while attached: a waiting device is announced with the title and a bell, and `~d` answers. A bar can come later if people miss it. |
 
 ## 5. Open questions
 
 | Topic | Proposal on the table |
 | --- | --- |
-| Secrets where there is no keychain | Servers often have no Secret Service, so `secret-tool` cannot save the device token. Options: refuse and explain (strict RFC 0010); keep the token only in the host's memory until it stops (sign in again after a reboot); or, only when the person passes `--store-token-in-file`, a file readable only by them, said plainly. Proposal: memory only by default, the file only on request. |
-| One program or two | Whether the desktop app's `eloterm` program can run commands without starting Electron's window machinery (it must start fast and work over SSH with no display), or whether the app installs a small separate launcher. To try on each system before choosing. |
 | A host without the app on servers | Whether the Node.js package should also install a user service (systemd user unit, launchd agent) so the host starts at login, or whether starting on first use is enough. |
-| Showing other devices while attached | Whether to draw a one-line status bar (devices watching, who is typing) at the bottom of the terminal, as tmux does, or keep the screen untouched and use only the title and `~d`. Proposal: untouched by default. |
 | Remote commands without attaching | Whether `eloterm run <session> -- command` should exist for scripts. It would be the first way to type into a session without seeing it, so it needs its own look at RFC 0010 first. |

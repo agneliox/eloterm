@@ -13,6 +13,7 @@ import {
   Moon,
   PanelRightClose,
   Plus,
+  Puzzle,
   Server,
   Settings as SettingsIcon,
   Sun,
@@ -21,8 +22,8 @@ import {
   X,
 } from 'lucide-react'
 import './App.css'
-import { terminalTheme } from './theme'
-import { onHostEvent, eloterm } from './bus'
+import { interfaceColours, setExtensionSchemes, terminalTheme } from './theme'
+import { onHostEvent, eloterm, copyText } from './bus'
 import { TerminalPane } from './components/TerminalPane'
 import type { PaneHandle } from './components/TerminalPane'
 import { ProcessPanel } from './components/ProcessPanel'
@@ -33,11 +34,13 @@ import { WorkspacesDialog } from './components/WorkspacesDialog'
 import { ChangesPanel } from './components/ChangesPanel'
 import { AssistantPanel } from './components/AssistantPanel'
 import { AccountPanel } from './components/AccountPanel'
+import { ExtensionsPanel } from './components/ExtensionsPanel'
+import { ExtensionPrompt } from './components/ExtensionPrompt'
 import { MAX_PANES, branchAt, fromPanes, fromSaved, leaves, measure, moveToEdge, normalize, remove, resize, split, toSaved } from './layout'
 import type { Layout, Sash, Side } from './layout'
-import type { CommandEntry, GitStatus, Profile, TerminalAppearance, SessionInfo, SavedWorkspace, Settings, SessionStats, Tab, UpdateState, Workspace } from './types'
+import type { CommandEntry, ExtensionPrompt as ExtensionQuestion, ExtensionStatusItem, ExtensionsStatus, GitStatus, Profile, TerminalAppearance, SessionInfo, SavedWorkspace, Settings, SessionStats, Tab, UpdateState, Workspace } from './types'
 
-type Panel = 'processes' | 'changes' | 'assistant' | 'account' | null
+type Panel = 'processes' | 'changes' | 'assistant' | 'account' | 'extensions' | null
 
 const AI_TOOLS = ['claude', 'codex', 'gemini', 'aider', 'opencode', 'goose', 'cursor-agent', 'amp', 'qwen']
 
@@ -79,6 +82,10 @@ export default function App() {
   const [cwds, setCwds] = useState<Record<string, string>>({})
   const [commands, setCommands] = useState<Record<string, CommandEntry[]>>({})
   const [panel, setPanel] = useState<Panel>('processes')
+  // VS Code extensions (RFC 0011): their state, the questions they ask, and the output channel on show
+  const [extensions, setExtensions] = useState<ExtensionsStatus | null>(null)
+  const [questions, setQuestions] = useState<ExtensionQuestion[]>([])
+  const [extensionOutput, setExtensionOutput] = useState<string | null>(null)
   const [showHistory, setShowHistory] = useState(false)
   const [showSettings, setShowSettings] = useState<false | 'general' | 'profiles' | 'git'>(false)
   const [newMenu, setNewMenu] = useState<{ x: number; y: number } | null>(null)
@@ -107,8 +114,11 @@ export default function App() {
 
   const dark = settings ? settings.theme === 'dark' || (settings.theme === 'system' && systemDark) : true
   // the chosen colour scheme also colours the pane around the terminal text (RFC 0004)
-  const appearance = settings?.terminal ?? DEFAULT_APPEARANCE
-  const terminalBackground = useMemo(() => ({ '--terminal': terminalTheme(appearance.scheme, dark).background }) as CSSProperties, [appearance.scheme, dark])
+  // a new object when extension themes change, so open terminals take the new colours (RFC 0011)
+  const terminalSettings = settings?.terminal
+  const extensionThemes = extensions?.themes
+  const appearance = useMemo(() => ({ ...(terminalSettings ?? DEFAULT_APPEARANCE), extensionThemes: extensionThemes?.length ?? 0 }), [terminalSettings, extensionThemes])
+  const terminalBackground = useMemo(() => ({ ...interfaceColours(appearance.scheme, dark), '--terminal': terminalTheme(appearance.scheme, dark).background }) as CSSProperties, [appearance, dark])
   const tab = tabs.find((t) => t.id === activeTab) ?? null
   const paneId = focusedPane && tab?.panes.includes(focusedPane) ? focusedPane : tab?.panes[0] ?? null
   const session = paneId ? sessions[paneId] ?? null : null
@@ -349,6 +359,56 @@ export default function App() {
     return () => clearTimeout(timer)
   }, [bridge, ready, tabs, activeTab])
 
+  // ---- extensions (RFC 0011) ----
+  useEffect(() => {
+    if (!bridge?.extensions) return
+    const take = (status: ExtensionsStatus) => {
+      setExtensionSchemes(status.themes)
+      setExtensions(status)
+    }
+    bridge.extensions.status().then(take).catch(() => {})
+    return bridge.extensions.onEvent((event) => {
+      if (event.type === 'changed') take(event.status)
+      else if (event.type === 'prompt') setQuestions((q) => [...q, event.prompt])
+      else if (event.type === 'show-output') {
+        setPanel('extensions')
+        setExtensionOutput(event.channel)
+      } else if (event.type === 'show-terminal') {
+        const owner = tabsRef.current.find((t) => t.panes.includes(event.id))
+        if (owner) {
+          setActiveTab(owner.id)
+          setFocusedPane(event.id)
+        }
+      }
+    })
+  }, [bridge])
+
+  // Keyboard shortcuts extensions contribute for their commands (RFC 0011): single key combinations with Ctrl, Alt
+  // or Cmd only, so plain typing always reaches the shell; chords (two combinations in a row) are not bound.
+  useEffect(() => {
+    const bindings = (extensions?.keybindings ?? []).filter((b) => !b.key.includes(' ') && /(ctrl|alt|cmd|meta)\+/i.test(b.key))
+    if (!bindings.length || !bridge) return
+    const pressed = (e: KeyboardEvent) => {
+      const parts = [e.ctrlKey && 'ctrl', e.shiftKey && 'shift', e.altKey && 'alt', e.metaKey && (bridge.platform === 'darwin' ? 'cmd' : 'meta')].filter(Boolean)
+      return [...parts, e.key.length === 1 ? e.key.toLowerCase() : e.key.toLowerCase()].join('+')
+    }
+    const normal = (key: string) => {
+      const parts = key.toLowerCase().split('+')
+      const order = ['ctrl', 'shift', 'alt', 'cmd', 'meta']
+      return [...order.filter((m) => parts.includes(m)), ...parts.filter((p) => !order.includes(p))].join('+')
+    }
+    const table = new Map(bindings.map((b) => [normal(b.key), b.command]))
+    const onKey = (e: KeyboardEvent) => {
+      const command = table.get(pressed(e))
+      if (!command) return
+      e.preventDefault()
+      e.stopPropagation()
+      bridge.extensions.run(command).catch(() => {})
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [bridge, extensions?.keybindings])
+
   // ---- host events ----
   useEffect(() => {
     if (!bridge) return
@@ -441,6 +501,11 @@ export default function App() {
     }).catch(() => setNotice('Could not look for updates.'))
   }, [bridge])
 
+  const askAssistant = useCallback((mode: string, text?: string) => {
+    setPanel('assistant')
+    setAssistantSeed({ mode, text, key: Date.now() })
+  }, [])
+
   const runShortcut = useCallback((action: string) => {
     const handle = paneId ? handles.current.get(paneId) : undefined
     switch (action) {
@@ -463,7 +528,15 @@ export default function App() {
       case 'move-to-new-tab': moveToNewTab(); break
       case 'close-pane': if (paneId) closePane(paneId); break
       case 'copy': handle?.copy(); break
+      case 'copy-html': handle?.copyHtml(); break
       case 'paste': handle?.paste(); break
+      case 'select-all': handle?.selectAll(); break
+      case 'clear': handle?.clear(); break
+      case 'explain-selection': {
+        const text = handle?.selection().trim()
+        if (text) askAssistant('explain', text.slice(0, 4000))
+        break
+      }
       case 'find': handle?.find(); break
       case 'history': setShowHistory(true); break
       case 'settings': setShowSettings('general'); break
@@ -473,6 +546,7 @@ export default function App() {
       case 'assistant': setPanel('assistant'); break
       case 'changes': setPanel('changes'); break
       case 'account': setPanel('account'); break
+      case 'extensions': setPanel('extensions'); break
       case 'check-updates': checkForUpdates(); break
       case 'toggle-theme': bridge?.settings.update({ theme: dark ? 'light' : 'dark' }); break
       case 'next-tab':
@@ -486,7 +560,7 @@ export default function App() {
       }
       default: break
     }
-  }, [paneId, tab, tabs, activeTab, addTab, closeTab, closePane, splitPane, movePane, moveToNewTab, moveTab, bridge, dark, checkForUpdates])
+  }, [paneId, tab, tabs, activeTab, addTab, closeTab, closePane, splitPane, movePane, moveToNewTab, moveTab, bridge, dark, checkForUpdates, askAssistant])
 
   useEffect(() => bridge?.app.onMenu(runShortcut), [bridge, runShortcut])
 
@@ -569,11 +643,6 @@ export default function App() {
 
   const openAssistant = useCallback(() => setPanel('assistant'), [])
 
-  const askAssistant = useCallback((mode: string, text?: string) => {
-    setPanel('assistant')
-    setAssistantSeed({ mode, text, key: Date.now() })
-  }, [])
-
   const lastFailure = useMemo(() => (paneId ? (commands[paneId] ?? []).find((c) => c.exitCode !== 0 && c.exitCode !== null) ?? null : null), [commands, paneId])
 
   if (!bridge) {
@@ -624,6 +693,9 @@ export default function App() {
         <button className={panel === 'account' ? 'rail-button active' : 'rail-button'} onClick={() => setPanel(panel === 'account' ? null : 'account')} aria-label={asking ? `Account and sync: ${asking} waiting to be allowed` : 'Account and sync'} title={asking ? 'A device asks to open your terminals' : 'Account and sync'}>
           <UserRound size={18} />
           {asking > 0 && <span className="rail-badge">{asking}</span>}
+        </button>
+        <button className={panel === 'extensions' ? 'rail-button active' : 'rail-button'} onClick={() => setPanel(panel === 'extensions' ? null : 'extensions')} aria-label="Extensions" title="Extensions (Ctrl+Shift+X)">
+          <Puzzle size={18} />
         </button>
         <button className="rail-button" onClick={() => setShowSettings('general')} aria-label="Settings" title="Settings (Ctrl+,)">
           <SettingsIcon size={18} />
@@ -847,9 +919,19 @@ export default function App() {
             </div>
           )}
           {panel === 'account' && settings && <AccountPanel settings={settings} />}
+          {panel === 'extensions' && <ExtensionsPanel status={extensions} showOutput={extensionOutput} onShowOutput={setExtensionOutput} />}
         </div>
 
-        <StatusBar session={session} cwd={cwd} home={home} git={git} aiTool={paneId ? aiTools[paneId] ?? null : null} onGitClick={() => setPanel('changes')} />
+        <StatusBar
+          session={session}
+          cwd={cwd}
+          home={home}
+          git={git}
+          aiTool={paneId ? aiTools[paneId] ?? null : null}
+          onGitClick={() => setPanel('changes')}
+          extensionItems={extensions?.statusItems}
+          onExtensionItem={(item: ExtensionStatusItem) => { if (item.command) bridge.extensions.run(item.command, item.args).catch(() => {}) }}
+        />
       </section>
 
       {showHistory && (
@@ -873,12 +955,23 @@ export default function App() {
           onClose={() => setShowWorkspaces(false)}
         />
       )}
+      {questions[0] && (
+        <ExtensionPrompt
+          key={questions[0].id}
+          prompt={questions[0]}
+          onAnswer={(value) => {
+            const asked = questions[0]
+            setQuestions((q) => q.slice(1))
+            bridge.extensions.answer(asked.id, value).catch(() => {})
+          }}
+        />
+      )}
       {showSettings && settings && <SettingsDialog settings={settings} initialSection={showSettings} onClose={() => setShowSettings(false)} />}
       {markMenu && (
         <div className="overlay transparent" onMouseDown={() => setMarkMenu(null)}>
           <div className="mark-menu" style={{ left: markMenu.x - 160, top: markMenu.y + 8 }} onMouseDown={(e) => e.stopPropagation()}>
             <code>{markMenu.entry.command}</code>
-            <button className="text-button" onClick={() => { navigator.clipboard.writeText(markMenu.entry.command ?? ''); setMarkMenu(null) }}>Copy</button>
+            <button className="text-button" onClick={() => { void copyText(markMenu.entry.command ?? ''); setMarkMenu(null) }}>Copy</button>
             <button className="text-button" onClick={() => { putOnLine(markMenu.entry.command ?? ''); setMarkMenu(null) }}>Put on the line</button>
             {markMenu.entry.exitCode !== 0 && (
               <button className="text-button" onClick={() => { askAssistant('fix'); setMarkMenu(null) }}>Ask why it failed</button>

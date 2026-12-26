@@ -96,6 +96,10 @@ class Session extends EventEmitter {
     if (ssh) launch.args = ssh.args
     else if (profile?.args?.length) launch.args = [...(launch.args[0] === '--private' ? ['--private'] : []), ...profile.args]
     this.integrated = launch.integrated
+    // variables an extension sets for the terminals it opens (RFC 0011); names and values are checked here
+    for (const [name, value] of Object.entries(options.env && typeof options.env === 'object' ? options.env : {}).slice(0, 100)) {
+      if (/^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(name) && !/^(ELOTERM_|ZDOTDIR$|HISTFILE$)/.test(name) && typeof value === 'string' && value.length < 32768) launch.env[name] = value
+    }
     const run = this.sandboxed ? sandboxLaunch(this.shell, launch.args, launch.env, this.cwd) : { file: this.shell, args: launch.args, env: launch.env }
     this.pty = pty.spawn(run.file, run.args, {
       name: 'xterm-256color',

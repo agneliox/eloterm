@@ -1,7 +1,7 @@
 // Local models before any provider is chosen (RFC 0008): if Ollama runs on this computer, offer its models in one step;
 // if it has none, say how to pull one; if it is not there, say where to get it. Asking only reaches Ollama's address.
 import { useCallback, useEffect, useState } from 'react'
-import { eloterm } from '../bus'
+import { eloterm, copyText } from '../bus'
 import type { Settings } from '../types'
 import { pickModel } from '../models'
 
@@ -54,7 +54,7 @@ export function LocalModels({ settings }: { settings: Settings }) {
         <p><strong>Ollama is running</strong> but has no models yet. Pull one in a terminal, then check again:</p>
         <code className="big-code">ollama pull qwen3.5</code>
         <div className="row-actions">
-          <button className="text-button" onClick={() => navigator.clipboard.writeText('ollama pull qwen3.5')}>Copy</button>
+          <button className="text-button" onClick={() => copyText('ollama pull qwen3.5')}>Copy</button>
           {again}
         </div>
       </div>
