@@ -44,6 +44,8 @@ December 2026. See [development/guide.md](development/guide.md#4-checks).
   shell. Fixed in 0.1.1 (26 December 2026), whose native modules need glibc 2.34 ([RFC 0002](rfcs/0002-architecture-and-technology.md)).
 - Installed builds 0.1.0 and 0.1.1 record no history: bash cannot read the shell-integration script inside the app's
   archive ("Not a directory" when a terminal opens). Fixed in 0.1.2 (26 December 2026) ([RFC 0006](rfcs/0006-command-history.md)).
+- Installed builds up to 0.1.2 have no command line: `eloterm login` only starts the window (Chromium's start-up messages,
+  then nothing). The command line ships from 0.1.3 (26 December 2026) ([RFC 0013](rfcs/0013-command-line.md)).
 - A real update from one published release to the next: 0.1.0 was published on 26 December 2026 (unsigned), so the
   first update can be tried with 0.1.1. macOS updates also need the app signed.
 - The macOS and Windows builds: written and unit-tested on Linux, not yet built or run on those systems.
