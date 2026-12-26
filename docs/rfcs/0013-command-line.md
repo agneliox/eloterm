@@ -4,7 +4,7 @@
 - **Module**: Command line (`eloterm` commands in any terminal)
 - **Needs**: RFC 0002 (the Eloterm host), RFC 0005 (device sign-in), RFC 0006 (history), RFC 0009 (live sessions),
   RFC 0010 (approval, keys, secrets)
-- **Updated**: 26 December 2026
+- **Updated**: 27 December 2026
 
 ## 1. Summary
 
@@ -68,7 +68,8 @@ usual terminal.
 
 - **The program.** Every command in the table above: `share`, `attach`, `ls`, `new`, `login`, `logout`, `devices`,
   `approve`, `deny`, `revoke`, `pair`, `status` and `host stop`, plus `help` and `--version`. The installed `eloterm`
-  program hands a command to the command line before any window code runs (`electron/main.cjs`): it runs itself again
+  program hands a command, or `--version`, `--help` or `-h`, to the command line before any window code runs
+  (`electron/main.cjs`, the check in `cli/commands.cjs`): it runs itself again
   as plain Node (`ELECTRON_RUN_AS_NODE`), with the terminal passed through, so it starts fast and needs no display.
   With no command, or with anything else (an `eloterm://` link), it opens the window as before.
 - **Attaching.** Raw terminal mode; the screen is redrawn from the host's snapshot; the person's input goes to the
@@ -109,6 +110,7 @@ pseudo-terminal: new, history, detach, ls, attach, status, devices, share, host 
 | Approval stays in this terminal or this machine's window (26 December 2026) | A remote device can never approve itself or another device; the command line asks in text, the window keeps its own prompt, and either answers for the host. |
 | One program (26 December 2026) | Tried on Linux: Electron's program runs its main script with no display, so the app's `eloterm` program runs the command line itself, as plain Node, before any window code. No separate launcher. |
 | The token without a keychain: memory first, a file on request (26 December 2026) | The proposal from the open questions, as built: the host keeps the token in memory until it stops; `--store-token-in-file` writes a file only the person can read, and says where. Refusing would leave servers without sharing; a file by default would put a secret on disk without the person choosing it (RFC 0010). |
+| `--version` and `--help` go to the command line too (27 December 2026) | Found with the installed 0.1.3: `eloterm --version` opened the window, because only a command word was checked. The switches the command line answers alone now count as well; Chromium's own switches still open the window. |
 | The screen stays the session's (26 December 2026) | No status bar while attached: a waiting device is announced with the title and a bell, and `~d` answers. A bar can come later if people miss it. |
 
 ## 5. Open questions

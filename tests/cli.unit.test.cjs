@@ -12,6 +12,7 @@ process.env.ELOTERM_KEYCHAIN = 'memory'
 const { EscapeReader } = require('../cli/escape.cjs')
 const { parseArgs, tokenStore } = require('../cli/eloterm.cjs')
 const { qrText } = require('../cli/qr-text.cjs')
+const { isCommandLine } = require('../cli/commands.cjs')
 const paths = require('../electron/lib/paths.cjs')
 
 const feed = (reader, text) => reader.feed(text)
@@ -38,6 +39,11 @@ test('arguments: commands, values and switches', () => {
   assert.deepEqual(parseArgs(['new', '--name', 'build', '--cwd=/tmp', '--private']), { positional: ['new'], flags: { name: 'build', cwd: '/tmp', private: true } })
   assert.deepEqual(parseArgs(['host', 'stop', '-y']), { positional: ['host', 'stop'], flags: { yes: true } })
   assert.throws(() => parseArgs(['new', '--name']), /needs a value/)
+})
+
+test('the window or the command line: commands and --version/--help go to the command line, nothing else does', () => {
+  for (const args of [['login'], ['share', '--private'], ['--version'], ['--help'], ['-h'], ['help']]) assert.equal(isCommandLine(args), true, args.join(' '))
+  for (const args of [[], ['--ozone-platform=x11'], ['--no-sandbox', '.'], ['notacommand']]) assert.equal(isCommandLine(args), false, args.join(' '))
 })
 
 test('the token: the keychain first; a file only on request; otherwise the host keeps it in memory', async () => {

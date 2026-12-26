@@ -5,9 +5,9 @@ require('./lib/legacy.cjs') // ORBIT_* settings from before the rename (RFC 0001
 // `eloterm <command>` runs the command line instead of opening the window (RFC 0013): the same program, run as plain
 // Node, so it starts fast and needs no display (over SSH, on a server).
 {
-  const { COMMANDS } = require('../cli/commands.cjs')
+  const { isCommandLine } = require('../cli/commands.cjs')
   const args = process.argv.slice(require('electron').app.isPackaged ? 1 : 2)
-  if (COMMANDS.includes(args.find((a) => !a.startsWith('-')))) {
+  if (isCommandLine(args)) {
     const result = require('node:child_process').spawnSync(process.execPath, [require('node:path').join(__dirname, '..', 'cli', 'eloterm.cjs'), ...args], {
       stdio: 'inherit',
       env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', ELOTERM_APP_VERSION: require('electron').app.getVersion() },
