@@ -35,7 +35,7 @@ import { AssistantPanel } from './components/AssistantPanel'
 import { AccountPanel } from './components/AccountPanel'
 import { MAX_PANES, branchAt, fromPanes, fromSaved, leaves, measure, moveToEdge, normalize, remove, resize, split, toSaved } from './layout'
 import type { Layout, Sash, Side } from './layout'
-import type { CommandEntry, GitStatus, Profile, TerminalAppearance, SessionInfo, SavedWorkspace, Settings, SessionStats, Tab, Workspace } from './types'
+import type { CommandEntry, GitStatus, Profile, TerminalAppearance, SessionInfo, SavedWorkspace, Settings, SessionStats, Tab, UpdateState, Workspace } from './types'
 
 type Panel = 'processes' | 'changes' | 'assistant' | 'account' | null
 
@@ -93,6 +93,9 @@ export default function App() {
   const [agentsWaiting, setAgentsWaiting] = useState<string[]>([])
   const [renaming, setRenaming] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [appInfo, setAppInfo] = useState<{ version: string; packaged: boolean; hostVersion: string | null } | null>(null)
+  const [update, setUpdate] = useState<UpdateState | null>(null)
+  const [updateLater, setUpdateLater] = useState<string | null>(null) // the version the person put off
   const areaRef = useRef<HTMLElement>(null)
   const handles = useRef(new Map<string, PaneHandle>())
   // Sessions this window is creating: their tab is added by the code that created them.
@@ -302,6 +305,7 @@ export default function App() {
       bridge.ai.agents('status').then((s) => setAgentsWaiting(s.pending)).catch(() => {})
       setSystemDark(info.dark)
       setHome(info.home)
+      setAppInfo({ version: info.version, packaged: info.packaged, hostVersion: info.hostVersion })
       setSessions(Object.fromEntries(list.map((s) => [s.id, s])))
       const live = new Set(list.map((s) => s.id))
       const saved = values.workspace?.tabs ?? []
@@ -379,6 +383,7 @@ export default function App() {
         setHostDown(true)
       } else if (event.t === 'host-reconnected') {
         setHostDown(false)
+        bridge.app.info().then((info) => setAppInfo({ version: info.version, packaged: info.packaged, hostVersion: info.hostVersion })).catch(() => {})
       }
     })
   }, [bridge, removeSession, settings?.ai.aiToolsNotify])
@@ -417,6 +422,25 @@ export default function App() {
     handles.current.get(paneId)?.writeInput(text)
   }, [paneId])
 
+  // updates (RFC 0002): where the update stands, and what a check the person asked for found
+  useEffect(() => {
+    if (!bridge) return
+    bridge.updates.state().then(setUpdate).catch(() => {})
+    return bridge.updates.onState(setUpdate)
+  }, [bridge])
+
+  const checkForUpdates = useCallback(() => {
+    if (!bridge) return
+    setNotice('Looking for updates…')
+    bridge.updates.check().then((s) => {
+      setUpdate(s)
+      setUpdateLater(null)
+      if (s.phase === 'latest') setNotice(`Orbit Terminal ${s.current} is the latest version.`)
+      else if (s.phase === 'error' || s.phase === 'unsupported') setNotice(s.message ?? 'Could not look for updates.')
+      else setNotice(null) // available, downloading or ready have their own banner
+    }).catch(() => setNotice('Could not look for updates.'))
+  }, [bridge])
+
   const runShortcut = useCallback((action: string) => {
     const handle = paneId ? handles.current.get(paneId) : undefined
     switch (action) {
@@ -449,6 +473,7 @@ export default function App() {
       case 'assistant': setPanel('assistant'); break
       case 'changes': setPanel('changes'); break
       case 'account': setPanel('account'); break
+      case 'check-updates': checkForUpdates(); break
       case 'toggle-theme': bridge?.settings.update({ theme: dark ? 'light' : 'dark' }); break
       case 'next-tab':
       case 'previous-tab': {
@@ -461,7 +486,7 @@ export default function App() {
       }
       default: break
     }
-  }, [paneId, tab, tabs, activeTab, addTab, closeTab, closePane, splitPane, movePane, moveToNewTab, moveTab, bridge, dark])
+  }, [paneId, tab, tabs, activeTab, addTab, closeTab, closePane, splitPane, movePane, moveToNewTab, moveTab, bridge, dark, checkForUpdates])
 
   useEffect(() => bridge?.app.onMenu(runShortcut), [bridge, runShortcut])
 
@@ -705,6 +730,41 @@ export default function App() {
             <button className="text-button" onClick={() => bridge?.ai.agents('deny', name)}>Deny</button>
           </div>
         ))}
+        {!consentNeeded && appInfo?.packaged && settings?.updates?.auto === null && (
+          <div className="banner" role="region" aria-label="Updates">
+            <div>
+              <strong>Check for updates automatically?</strong> Orbit asks GitHub for the latest version a few times a day.
+              GitHub sees your IP address and this version; nothing else is sent. Help → Check for Updates works either way.
+            </div>
+            <button className="text-button primary" onClick={() => bridge.settings.update({ updates: { auto: true } })}>Turn on</button>
+            <button className="text-button" onClick={() => bridge.settings.update({ updates: { auto: false } })}>Not now</button>
+          </div>
+        )}
+        {update?.phase === 'ready' && updateLater !== update.next && (
+          <div className="banner" role="status">
+            <div><strong>Orbit Terminal {update.next} is ready.</strong> Restart to finish updating. Your terminals keep running in the background.</div>
+            <button className="text-button primary" onClick={() => bridge.updates.install().catch((e: Error) => setNotice(e.message))}>Restart to update</button>
+            <button className="text-button" onClick={() => setUpdateLater(update.next ?? null)}>Later</button>
+          </div>
+        )}
+        {update?.phase === 'available' && updateLater !== update.next && (
+          <div className="banner" role="status">
+            <div><strong>Orbit Terminal {update.next} is available.</strong> This copy is updated by your package manager, or with the new package from the release page.</div>
+            {update.url && <button className="text-button primary" onClick={() => bridge.app.openExternal(update.url as string)}>Open the release</button>}
+            <button className="text-button" onClick={() => setUpdateLater(update.next ?? null)}>Later</button>
+          </div>
+        )}
+        {appInfo && appInfo.hostVersion !== appInfo.version && (
+          <div className="banner subtle" role="status">
+            <div>
+              Your terminals run in a background process from {appInfo.hostVersion ? `version ${appInfo.hostVersion}` : 'an older version'}, so
+              some features of {appInfo.version} may not work until it restarts. Restarting it ends the running terminals.
+            </div>
+            <button className="text-button" onClick={() => {
+              if (window.confirm('End all running terminals and restart the background process?')) bridge.app.endAllSessions().catch(() => {})
+            }}>Restart background process</button>
+          </div>
+        )}
         {notice && <div className="banner subtle" role="status"><div>{notice}</div><button className="text-button" onClick={() => setNotice(null)}>Dismiss</button></div>}
         {hostDown && <div className="banner warning">Lost the connection to the Orbit host. Reconnecting…</div>}
 

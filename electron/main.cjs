@@ -38,8 +38,13 @@ function hostConfigFromSettings(values) {
   }
 }
 
+// The host says which app version started it: after an update it may still be the old one (RFC 0002).
+process.env.ORBIT_APP_VERSION = app.getVersion()
+let hostVersion = null
+
 async function connectHost() {
   await host.connect()
+  hostVersion = (await host.request({ t: 'hello' }).catch(() => ({})))?.version ?? null
   await host.request({ t: 'config', config: hostConfigFromSettings(settings.get()) })
 }
 
@@ -123,6 +128,8 @@ function registerCore() {
   ipcMain.handle('app:info', () => ({
     platform: process.platform,
     version: app.getVersion(),
+    packaged: app.isPackaged,
+    hostVersion,
     dark: nativeTheme.shouldUseDarkColors,
     home: app.getPath('home'),
   }))
@@ -180,7 +187,7 @@ function registerCore() {
 }
 
 function loadFeatures() {
-  for (const name of ['git', 'ai', 'account', 'workspaces', 'sync', 'remote-machines']) {
+  for (const name of ['git', 'ai', 'account', 'workspaces', 'sync', 'remote-machines', 'updates']) {
     try {
       require(`./features/${name}.cjs`).register(context)
     } catch (error) {
@@ -273,7 +280,11 @@ function buildMenu() {
     },
     {
       label: 'Help',
-      submenu: [{ label: 'Documentation', click: () => shell.openExternal('https://github.com/agneliox/eterminal/tree/main/docs') }],
+      submenu: [
+        { label: 'Check for Updates…', click: run('check-updates') },
+        { type: 'separator' },
+        { label: 'Documentation', click: () => shell.openExternal('https://github.com/agneliox/eterminal/tree/main/docs') },
+      ],
     },
   ]
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))

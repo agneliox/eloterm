@@ -39,6 +39,6 @@ Each phase ships complete pieces. Struck-through items are built; the rest is op
    server ([running it](operations/server.md)).
 6. **Quality**: ~~automated checks for narrow layouts~~ built 25 December 2026; ~~an end-to-end test of sign-in and
    the relay with the real app and a real browser~~ built 25 December 2026; automated tests for other interactions; a
-   packaged Linux release (~~AppImage and deb builds~~ built 25 December 2026; publishing them is next); ~~macOS and
+   packaged Linux release (~~AppImage and deb builds~~ built 25 December 2026; ~~updates from GitHub Releases~~ built 26 December 2026; publishing the first release is next); ~~macOS and
    Windows builds from the same code~~ built 25 December 2026, to be tried on those systems; an outside security
    review before the service opens to the public.

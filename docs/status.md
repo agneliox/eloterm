@@ -4,12 +4,12 @@ What runs today, how it is checked and what is still missing. Per-area detail (w
 where the code lives) is in each RFC's *Implementation* section ([index](rfcs/README.md)); the plan is in
 [roadmap.md](roadmap.md).
 
-Updated: 25 December 2026
+Updated: 26 December 2026
 
 ## How it is checked
 
 Before each commit: `npm run build` (TypeScript and the Vite build), `npm run lint` (oxlint) and `npm test`:
-`tests/unit.test.cjs` (marks parser, secret filters, history store), `tests/git.unit.test.cjs` (git and code hosts), `tests/split.unit.test.cjs` (split layouts), `tests/ai.unit.test.cjs` (AI providers against local fakes, approval
+`tests/unit.test.cjs` (marks parser, secret filters, history store), `tests/git.unit.test.cjs` (git and code hosts), `tests/split.unit.test.cjs` (split layouts), `tests/updates.unit.test.cjs` (updates against a fake updater), `tests/ai.unit.test.cjs` (AI providers against local fakes, approval
 rules, agent loop, context, skills), `tests/service.unit.test.cjs` (the Orbit server: sign-in, devices, encrypted sync
 between devices), `tests/remote.test.cjs` (live sessions through the relay with a real host), `tests/agents.test.cjs` (Orbit's MCP server
 with a real MCP client), `tests/host.test.cjs` (real Bash sessions on a pseudo-terminal in the Orbit host) and
@@ -26,6 +26,7 @@ December 2026. See [development/guide.md](development/guide.md#4-checks).
 | Workspace: tabs and split panes with their own shells (Split & Move, up to eight per tab, resizable), the menu in the rail, private tabs, processes panel from `/proc`, status bar, find, shortcuts, menus, renaming and moving tabs, profiles and SSH hosts, saved layout, saved workspaces that sync | Built; checked in the real window | [0003](rfcs/0003-terminal-workspace.md) |
 | Themes (follow the system, dark, light), terminal colour schemes and fonts, narrow layouts | Built; narrow layouts checked by `tests/layout.test.cjs` in the real window | [0004](rfcs/0004-design-themes-and-layout.md) |
 | Command history: Bash, Zsh and Fish shell integration with consent, import from the shell, a retention limit, recording, search, delete, clear, marks, secret masking, private tabs | Built; host tests pass (Zsh 5.9 from an unpacked package) | [0006](rfcs/0006-command-history.md) |
+| Updates from GitHub Releases with electron-updater: asked once, Help → Check for Updates, download and restart (AppImage, macOS, Windows), a release link for the .deb, a notice when the background process is older | Built; tested with a fake updater | [0002](rfcs/0002-architecture-and-technology.md) |
 | Keychain, secret filters, Privacy page, no statistics collected | Built | [0010](rfcs/0010-security-and-privacy.md) |
 | AI: Anthropic, OpenAI-compatible, Ollama and Gemini providers; a running Ollama found and offered on first use; assistant panel (ask, command from words, fix, explain, next-command chips, preview before sending); commit messages; agents in their own tab with approval modes and a log; MCP client; Orbit as an MCP server for outside agents; skills; saved conversations; a model per task; agents in a bubblewrap sandbox; past agents with replay; Orbit AI through the account | Built; tested against fake providers and a real local model (Ollama, qwen3.5) | [0008](rfcs/0008-ai-assistant-agents-and-mcp.md) |
 | Orbit service: account service with GitHub, Google, Microsoft, GitLab, Apple, company (OpenID Connect) and passkey sign-in (browser with PKCE, the orbit:// link or loopback, or device code), linked providers, signed-in devices, sign-out, account deletion | Built; tested with the development sign-in, local fakes of GitHub, an OpenID Connect provider and Apple, a software authenticator, and the passkey page in Chromium | [0005](rfcs/0005-accounts-and-sign-in.md) |
@@ -36,6 +37,8 @@ December 2026. See [development/guide.md](development/guide.md#4-checks).
 
 - The packaged build on a machine other than the development one (the Linux AppImage and deb are built; the unpacked
   package runs here).
+- A real update from one published release to the next: no release is published yet, and the repository must be
+  public for installed copies to read its releases. macOS updates also need the app signed.
 - The macOS and Windows builds: written and unit-tested on Linux, not yet built or run on those systems.
 - GitHub and GitLab for real: Orbit has no registered OAuth app yet.
 - Anthropic, OpenAI and Gemini with real keys (no keys on the development machine; tested against local fakes of their

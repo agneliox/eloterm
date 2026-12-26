@@ -13,7 +13,7 @@ encrypted and lets you open your running terminals from another device or a brow
 | --- | --- | --- | --- |
 | Terminal workspace | Tabs, split panes, private tabs, processes panel, status bar, find, shortcuts | `src/App.tsx`, `src/components/` | [0003](docs/rfcs/0003-terminal-workspace.md) |
 | Design, themes and layout | Dark and light themes, colour names, narrow-window rules, accessibility | `src/App.css`, `src/index.css` | [0004](docs/rfcs/0004-design-themes-and-layout.md) |
-| Desktop shell and host | Electron window, preload bridge, Orbit host with node-pty sessions, packages for Linux, macOS and Windows | `electron/` | [0002](docs/rfcs/0002-architecture-and-technology.md) |
+| Desktop shell and host | Electron window, preload bridge, Orbit host with node-pty sessions, packages for Linux, macOS and Windows, updates from GitHub Releases | `electron/` | [0002](docs/rfcs/0002-architecture-and-technology.md) |
 | Accounts and sign-in | GitHub, Google, Microsoft, GitLab sign-in; optional; devices | `server/`, `electron/features/account.cjs`, `src/components/AccountPanel.tsx` | [0005](docs/rfcs/0005-accounts-and-sign-in.md) |
 | Command history | Shell integration, record, search, rerun; secret filtering | `electron/shell-integration/`, `electron/lib/history.cjs` | [0006](docs/rfcs/0006-command-history.md) |
 | Version control | Git status and Changes panel; GitHub and GitLab pull requests | `electron/features/git.cjs`, `src/components/ChangesPanel.tsx` | [0007](docs/rfcs/0007-version-control.md) |

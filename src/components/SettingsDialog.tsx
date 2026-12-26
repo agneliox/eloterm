@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import { orbit } from '../bus'
 import { SCHEMES, fontStack, terminalTheme } from '../theme'
-import type { AgentsStatus, AiTask, McpServerConfig, Profile, ProviderId, Settings } from '../types'
+import type { AgentsStatus, AiTask, McpServerConfig, Profile, ProviderId, Settings, UpdateState } from '../types'
 
 type Section = 'general' | 'profiles' | 'history' | 'ai' | 'mcp' | 'git' | 'privacy'
 type Props = { settings: Settings; initialSection?: Section; onClose: () => void }
@@ -311,6 +311,41 @@ function Profiles({ settings }: { settings: Settings }) {
   )
 }
 
+// Updates (RFC 0002): the automatic check is off until the person agrees; "Check now" always works.
+function Updates({ settings }: { settings: Settings }) {
+  const bridge = orbit()!
+  const [state, setState] = useState<UpdateState | null>(null)
+  useEffect(() => {
+    bridge.updates.state().then(setState).catch(() => {})
+    return bridge.updates.onState(setState)
+  }, [bridge])
+  const busy = state?.phase === 'checking' || state?.phase === 'downloading'
+  const line = !state ? '' : {
+    idle: '',
+    checking: 'Looking for a new version…',
+    latest: 'You have the latest version.',
+    available: `Version ${state.next} is available. Install it with your package manager.`,
+    downloading: `Downloading ${state.next ?? 'the update'}${state.percent ? ` (${state.percent}%)` : ''}…`,
+    ready: `Version ${state.next} is ready. Restart to finish updating.`,
+    error: state.message ?? 'The check failed.',
+    unsupported: state.message ?? 'Updates apply to installed builds.',
+  }[state.phase]
+  return (
+    <>
+      <h3 className="setting-heading">Updates</h3>
+      <Toggle label="Check for updates automatically" hint="Looks at the project's GitHub Releases at start and every six hours." checked={settings.updates?.auto === true} onChange={(v) => bridge.settings.update({ updates: { auto: v } })} />
+      <div className="setting-row">
+        <span>Version {state?.current ?? ''}<small>{line}</small></span>
+        {state?.phase === 'ready'
+          ? <button className="text-button" onClick={() => bridge.updates.install().catch(() => {})}>Restart to update</button>
+          : state?.phase === 'available' && state.url
+            ? <button className="text-button" onClick={() => bridge.app.openExternal(state.url as string)}>Open the release</button>
+            : <button className="text-button" disabled={busy} onClick={() => bridge.updates.check().then(setState).catch(() => {})}>Check now</button>}
+      </div>
+    </>
+  )
+}
+
 export function SettingsDialog({ settings, initialSection = 'general', onClose }: Props) {
   const bridge = orbit()!
   const [section, setSection] = useState<Section>(initialSection)
@@ -387,6 +422,7 @@ export function SettingsDialog({ settings, initialSection = 'general', onClose }
                   <input className="text-input" value={settings.account.server} onChange={(e) => update({ account: { server: e.target.value.trim() } })} />
                 </label>
                 <button className="text-button danger" onClick={() => bridge.app.endAllSessions()}>End all sessions now</button>
+                <Updates settings={settings} />
               </>
             )}
             {section === 'profiles' && <Profiles settings={settings} />}
@@ -530,6 +566,7 @@ export function SettingsDialog({ settings, initialSection = 'general', onClose }
                     <tr><td>Settings, history, workspaces, AI conversations</td><td>Only with sync on, end-to-end encrypted</td><td>{settings.sync.enabled ? 'On' : 'Off'}</td></tr>
                     <tr><td>Terminal context</td><td>When you ask the assistant, within the tab's setting</td><td>{ai.provider ?? 'No provider chosen'}</td></tr>
                     <tr><td>Session traffic</td><td>When another device attaches, end-to-end encrypted</td><td>Account panel</td></tr>
+                    <tr><td>Update checks (the version number, to GitHub)</td><td>Only with automatic checks on, or when you choose Check for Updates</td><td>{settings.updates?.auto ? 'On' : 'Off'}</td></tr>
                     <tr><td>Usage statistics and crash reports</td><td>Never: Orbit Terminal does not collect them</td><td>Off</td></tr>
                   </tbody>
                 </table>

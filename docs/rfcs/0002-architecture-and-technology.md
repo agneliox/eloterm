@@ -2,7 +2,7 @@
 
 - **Status**: Accepted; real terminal built (25 December 2026)
 - **Module**: Cross-cutting: stack, desktop shell, terminal backend
-- **Updated**: 26 December 2026 (the .deb depends on libsecret-tools)
+- **Updated**: 26 December 2026 (updates with electron-updater)
 
 ## 1. Summary
 
@@ -50,10 +50,22 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
 - **Packaging**: `electron-builder`, app ID `com.orbit.terminal`, output in `release/`. Linux: AppImage and deb
   (`npm run electron:build:linux`; the deb depends on `libsecret-tools`, which provides `secret-tool` for the keychain,
   besides Electron's usual libraries; an AppImage cannot declare it, so a missing `secret-tool` says what to install), or an unpacked folder for quick checks (`npm run electron:build`). macOS: dmg
-  (`npm run electron:build:mac`, built on a Mac). Windows: an NSIS installer for the current user
+  (with a zip for updates; `npm run electron:build:mac`, built on a Mac). Windows: an NSIS installer for the current user
   (`npm run electron:build:win`, built on Windows). Each package registers the `orbit://` link (RFC 0005) and carries the app icon
   (`build/icon.svg`, the rail's brand mark; `build/icon.png` is rendered from it at 1024 px). A build is
   made on the system it is for, because node-pty is compiled for it.
+- **Updates**: installed builds update from the project's GitHub Releases (`agneliox/eterminal`) through
+  electron-updater, which reads the `latest*.yml` files electron-builder publishes next to the packages.
+  - Nothing is checked until the person agrees: a one-time banner (Turn on / Not now) sets **Settings → General →
+    Check for updates automatically**; Help → Check for Updates and **Check now** always work (RFC 0010).
+  - With automatic checks on: a check 30 seconds after start, then every six hours.
+  - The AppImage, the macOS app (from the zip, signed) and the Windows installer download the update in the
+    background and install it on restart (**Restart to update**, or the next quit). A .deb is owned by the package
+    manager, so Orbit only says a new version exists and links to the release. A development copy says updates do
+    not apply.
+  - Sessions run in the host (RFC 0002), which keeps running across the update; the host reports its version in its
+    hello, and when it differs from the window's, a banner offers **Restart background process** (ends the sessions,
+    after a confirmation).
 - **Checks**: TypeScript (`tsc -b`) and oxlint must pass before a change is done.
 
 ## 3. Implementation
@@ -73,6 +85,11 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
 - *Built (25 December 2026):* the Orbit server (`server/`): account service, sync store and relay in one Node.js process
   with `node:http`, `ws` and `node:sqlite`; the web client as a second Vite entry (`web.html`) served by it
   ([running it](../operations/server.md)).
+- *Built (26 December 2026):* updates with electron-updater: the consent banner, Help → Check for Updates, the
+  **Updates** part of Settings → General, download and restart for self-updating installs, a release link for the
+  .deb, and the background-process version check. Publishing set to GitHub Releases; the mac build adds a zip
+  ([releasing](../operations/releasing.md)). Tested with a fake updater. *Not yet:* a real update from one published
+  release to the next; macOS updates need the app signed.
 
 **Where the code lives**
 
@@ -87,6 +104,7 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
   Electron's Node: `npm run test:host`).
 - Orbit server (`server/index.cjs`, `server/db.cjs`, `server/providers.cjs`); web client (`web.html`, `src/web/`);
   its container (`deploy/server/`).
+- Updates (`electron/features/updates.cjs`, tested in `tests/updates.unit.test.cjs`); the banners in `src/App.tsx`.
 - Build settings (`vite.config.ts`, `tsconfig*.json`, `.oxlintrc.json`, `package.json` `build` section).
 
 ## 4. Decisions
@@ -109,6 +127,8 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
 | Windows process list in the background (25 December 2026) | Starting PowerShell takes a moment, so the host keeps the latest list and refreshes it between samples instead of waiting. The foreground is the shell's newest program, since Windows has no process groups. |
 | Keep the interface runnable in a browser (25 December 2026) | The web client shares the theme, terminal colours and styles; system access stays behind the preload bridge or the relay. |
 | The .deb depends on libsecret-tools (26 December 2026) | The keychain on Linux runs `secret-tool` (RFC 0010); without it, keys and sign-in cannot be saved. electron-builder's own list replaced by the same list plus `libsecret-tools`. Checked with `dpkg-deb -f … Depends`. |
+| Updates through electron-updater from GitHub Releases (26 December 2026) | The packaging tool's own updater: no server of ours, and the update files are made by the same build. Self-updating installs download and install; the .deb is left to the package manager, which owns it. Checks wait for consent (RFC 0010). |
+| The host is not restarted by an update (26 December 2026) | Restarting it would end the person's sessions; instead the window notices a different host version and offers the restart. |
 
 *Proposed (25 December 2026):*
 

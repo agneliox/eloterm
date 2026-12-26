@@ -114,6 +114,7 @@ export type Settings = {
   profiles: Profile[]
   terminal: TerminalAppearance
   workspace: Workspace | null
+  updates: { auto: boolean | null }
 }
 
 // A named layout that can be opened again, on this or another device (RFC 0003, RFC 0009).
@@ -133,6 +134,18 @@ export type Tab = {
   profile?: string // the profile id the tab was opened with; a split uses it too
   aiContext?: AiContextLevel
   noAi?: boolean
+}
+
+// Where an update stands (RFC 0002): 'self' installs download and install it; a package-manager install only hears of it.
+export type UpdateState = {
+  phase: 'idle' | 'checking' | 'latest' | 'available' | 'downloading' | 'ready' | 'error' | 'unsupported'
+  current: string
+  kind: 'self' | 'package-manager' | 'development'
+  next?: string
+  percent?: number
+  url?: string
+  message?: string
+  checkedAt?: number
 }
 
 export type Workspace = { tabs: Tab[]; activeTab: string | null }
@@ -254,13 +267,19 @@ export type OrbitBridge = {
   }
   secrets: { set: (name: string, value: string | null) => Promise<boolean>; has: (name: string) => Promise<boolean> }
   app: {
-    info: () => Promise<{ platform: string; version: string; dark: boolean; home: string }>
+    info: () => Promise<{ platform: string; version: string; packaged: boolean; hostVersion: string | null; dark: boolean; home: string }>
     openExternal: (url: string) => Promise<void>
     notify: (title: string, body: string) => Promise<boolean>
     endAllSessions: () => Promise<boolean>
     popupMenu: (kind: 'app' | 'pane', x: number, y: number) => Promise<boolean>
     onTheme: (cb: (dark: boolean) => void) => Unsubscribe
     onMenu: (cb: (action: string) => void) => Unsubscribe
+  }
+  updates: {
+    state: () => Promise<UpdateState>
+    check: () => Promise<UpdateState>
+    install: () => Promise<boolean>
+    onState: (cb: (state: UpdateState) => void) => Unsubscribe
   }
   history: {
     search: (filters: Record<string, unknown>) => Promise<CommandEntry[]>

@@ -183,7 +183,7 @@ class Host {
     }
     switch (message.t) {
       case 'hello':
-        return { hostId: this.hostId(), pid: process.pid, config: client.kind === 'local' ? this.config : undefined }
+        return { hostId: this.hostId(), pid: process.pid, version: process.env.ORBIT_APP_VERSION || null, config: client.kind === 'local' ? this.config : undefined }
       case 'list':
         return this.list(client)
       case 'create': {

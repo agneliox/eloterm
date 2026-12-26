@@ -41,6 +41,7 @@ const DEFAULTS = {
   telemetry: false,
   profiles: [], // terminal profiles: shells and SSH hosts (RFC 0003); they sync with the settings
   workspace: null,
+  updates: { auto: null }, // null until the person answers; checking contacts GitHub, so it is asked (RFC 0010)
 }
 
 function merge(base, extra) {

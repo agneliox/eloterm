@@ -46,6 +46,7 @@ function commandsFor(id) {
 test('connects and creates a bash session with shell integration', { timeout: 15000 }, async () => {
   const hello = await client.connect({ spawnIfMissing: false })
   assert.ok(hello.hostId)
+  assert.ok('version' in hello) // the window compares it with its own after an update (RFC 0002)
   const session = await newSession({ name: 'first' })
   assert.equal(session.shell, 'bash')
   assert.equal(session.integrated, true)

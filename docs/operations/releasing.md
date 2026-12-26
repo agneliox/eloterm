@@ -1,0 +1,69 @@
+# Releasing Orbit Terminal
+
+Installed copies of Orbit Terminal look for updates on the GitHub Releases of `agneliox/eterminal`
+([RFC 0002](../rfcs/0002-architecture-and-technology.md)). electron-updater reads the `latest*.yml` files that
+electron-builder writes next to the packages, so a release must carry both. Installed copies can only read the
+releases of a public repository.
+
+## 1. Set the version
+
+Raise `version` in `package.json` (for example `0.1.0` to `0.2.0`). An installed copy updates only to a higher version.
+
+```bash
+npm version minor --no-git-tag-version
+```
+
+## 2. Build on each system
+
+Each package is built on the system it is for, because node-pty is compiled for it. Building with `--publish always`
+uploads the packages and the `latest*.yml` files to a draft release named after the version. It needs a GitHub token
+that can write to the repository's releases:
+
+```bash
+export GH_TOKEN=<a token with contents: write on agneliox/eterminal>
+```
+
+On Linux (AppImage and deb, plus `latest-linux.yml`):
+
+```bash
+npm run build && npx electron-builder --linux AppImage deb --publish always
+```
+
+On macOS (dmg and zip, plus `latest-mac.yml`; the zip is what updates use):
+
+```bash
+npm run build && npx electron-builder --mac dmg zip --publish always
+```
+
+On Windows (the NSIS installer, plus `latest.yml`):
+
+```bash
+npm run build && npx electron-builder --win nsis --publish always
+```
+
+Without `--publish always`, the same commands build into `release/` and upload nothing.
+
+## 3. Publish the release
+
+On GitHub, open the draft release, check that every system's files and its `latest*.yml` are there, write the notes,
+and publish it. Installed copies with automatic checks on find it within six hours, or at once with
+Help → Check for Updates.
+
+## What each install does
+
+| Install | On a new release |
+| --- | --- |
+| AppImage, macOS app, Windows installer | Downloads it in the background; **Restart to update** installs it (or the next quit does) |
+| .deb | Says a new version exists and links to the release; the person installs it with their package manager |
+| Development copy (`npm run electron:dev`) | Help → Check for Updates says updates apply to installed builds |
+
+Sessions run in the Orbit host, which keeps running through an update. When the window finds the host is an older
+version, it offers **Restart background process**, which ends the sessions after asking.
+
+## Signing
+
+- macOS refuses to install an update into an unsigned app: sign and notarise the macOS build with an Apple Developer
+  ID (electron-builder reads `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and
+  `APPLE_TEAM_ID`).
+- Windows updates work unsigned, but SmartScreen warns on every new version until the installer is signed.
+- Linux packages are not signed; electron-updater checks each download against the SHA-512 in `latest-linux.yml`.

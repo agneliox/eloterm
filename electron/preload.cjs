@@ -46,6 +46,12 @@ contextBridge.exposeInMainWorld('orbit', {
     onTheme: listen('app:theme'),
     onMenu: listen('menu:action'),
   },
+  updates: {
+    state: invoke('updates:state'),
+    check: invoke('updates:check'),
+    install: invoke('updates:install'),
+    onState: listen('updates:state'),
+  },
   history: {
     search: invoke('history:search'),
     delete: invoke('history:delete'),

@@ -2,7 +2,7 @@
 
 - **Status**: Accepted; built in part (25 December 2026)
 - **Module**: Cross-cutting: secrets, data leaving the device, AI permissions
-- **Updated**: 25 December 2026 (pairing a phone by QR code)
+- **Updated**: 26 December 2026 (update checks asked once)
 
 ## 1. Summary
 
@@ -28,6 +28,7 @@ other RFCs point to; the window's own rules are in [RFC 0002](0002-architecture-
 | Settings, history, workspaces, AI conversations | Sync is on | Sync store, end-to-end encrypted (RFC 0009) |
 | Terminal context (commands, output, git state) | The person asks AI, within the tab's context setting | The chosen AI provider; nothing if a local model (RFC 0008). With Orbit AI, through the Orbit server, which passes it on without storing it; this path is not end-to-end encrypted, and Settings says so |
 | Session traffic | Attaching from another device | Relay, end-to-end encrypted (RFC 0009) |
+| Update checks (the installed version, as any download from GitHub does) | Automatic checks are on (asked once in installed builds), or the person chooses Help → Check for Updates | GitHub Releases of the project (RFC 0002) |
 | Usage statistics and crash reports | Only if the person opts in | Orbit, without commands, paths or output |
 
 - Before AI receives terminal output, the person can see exactly what will be sent. A tab can be marked **No AI**.
@@ -76,6 +77,8 @@ same, so the panel says to show it only to one's own phone, names the device tha
   pairing codes); secrets never sync and command output does not either; live sessions end-to-end encrypted with
   pinned device keys, approval on the machine with fingerprints, replay protection, private tabs never shared, and no
   starting, ending or running from another device.
+- *Built (26 December 2026):* update checks off until the person answers a one-time banner; the Privacy page lists
+  them with their state (RFC 0002).
 - *Built (25 December 2026), AI (RFC 0008):* secret filters applied to everything sent to AI; the preview of what is
   sent, with the number of secrets masked; **No AI** per tab; output, files, skills and tool results wrapped as data and
   the model told never to follow instructions inside them; approval rules for agent commands with always-ask rules;
@@ -102,6 +105,7 @@ same, so the panel says to show it only to one's own phone, names the device tha
 | The server stores only ciphertext of synced data (25 December 2026) | Tested: the server's database never holds commands, settings, conversations or skills in plain text. |
 | Device keys are files readable only by the person (25 December 2026) | The host's live-session identity key is in `remote-identity.json` (mode 0600) so the host can start without the window; it is a device key like an SSH key, not an account secret. |
 | The pairing QR code is a short-lived credential (25 December 2026) | Accepted in exchange for adding a phone without a passkey or a fingerprint check: five minutes, one use, shown on request, cancellable, and every device it adds is named and removable. |
+| Update checks are asked for once (26 December 2026) | A check reaches GitHub, so it waits for the person's answer like any other data leaving the device; a check they start themselves always runs. electron-updater checks each download against the SHA-512 in the release's update file. |
 | Private tabs share at most their folder with AI (25 December 2026) | Replaces "send nothing": the person can still ask a general question from a private tab. |
 
 ## 5. Open questions
