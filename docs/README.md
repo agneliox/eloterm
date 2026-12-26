@@ -2,6 +2,7 @@
 
 | Where | What it holds |
 | --- | --- |
+| [`install.md`](install.md) | Installing Eloterm on Linux (.deb, AppImage), macOS and Windows, with the commands |
 | [`rfcs/`](rfcs/README.md) | **Source of truth**, one RFC per module or cross-cutting area: specification, what is built and where, decisions with dates, open questions |
 | [`status.md`](status.md) | What runs today, how it is checked, what is not yet tested, the gaps |
 | [`roadmap.md`](roadmap.md) | Phases and what each still needs |

@@ -7,6 +7,21 @@ MCP, skills, with your own key or a local model) and, with an optional account o
 encrypted and lets you open your running terminals from another device or a browser. Scope and phases:
 [RFC 0001](docs/rfcs/0001-product-vision-and-scope.md).
 
+## Install
+
+Download Eloterm from the [releases page](https://github.com/agneliox/eloterm/releases/latest). On Debian and Ubuntu:
+
+```bash
+curl -LO https://github.com/agneliox/eloterm/releases/download/v0.1.0/eloterm-0.1.0-amd64.deb
+```
+
+```bash
+sudo apt install ./eloterm-0.1.0-amd64.deb
+```
+
+Any Linux (AppImage), macOS (Apple silicon and Intel) and Windows, checking a download, and getting past the warnings
+for unsigned builds: [docs/install.md](docs/install.md).
+
 ## Scope
 
 | Area | Responsibilities | Code | RFC |

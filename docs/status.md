@@ -37,8 +37,8 @@ December 2026. See [development/guide.md](development/guide.md#4-checks).
 
 - The packaged build on a machine other than the development one (the Linux AppImage and deb are built; the unpacked
   package runs here).
-- A real update from one published release to the next: no release is published yet, and the repository must be
-  public for installed copies to read its releases. macOS updates also need the app signed.
+- A real update from one published release to the next: 0.1.0 was published on 26 December 2026 (unsigned), so the
+  first update can be tried with 0.1.1. macOS updates also need the app signed.
 - The macOS and Windows builds: written and unit-tested on Linux, not yet built or run on those systems.
 - GitHub and GitLab for real: Eloterm has no registered OAuth app yet.
 - Anthropic, OpenAI and Gemini with real keys (no keys on the development machine; tested against local fakes of their
