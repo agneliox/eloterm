@@ -2,7 +2,7 @@
 
 - **Status**: Accepted; real terminal built (25 December 2026)
 - **Module**: Cross-cutting: stack, desktop shell, terminal backend
-- **Updated**: 26 December 2026 (the release workflow)
+- **Updated**: 26 December 2026 (Linux packages built on glibc 2.35)
 
 ## 1. Summary
 
@@ -134,6 +134,7 @@ Eloterm host (Electron binary run as Node) ── node-pty ──► shell (bash
 | Releases built by GitHub Actions on each system (26 December 2026) | node-pty must be compiled on the system it runs on, and GitHub has Linux, macOS and Windows machines. The release stays a draft until a person publishes it, so a broken build never reaches installed copies. |
 | Package names without spaces, macOS for both chips (26 December 2026) | `eloterm-<version>-<arch>`: the name in `latest*.yml` is then the name of the uploaded file (GitHub turns spaces into dots). macOS gets an Apple silicon and an Intel build. Checked: the Linux packages built and the AppImage ran here, its host reporting its version. |
 | Interface libraries are build-only (26 December 2026) | React, lucide-react, xterm.js and the QR code library are bundled into `dist/` by Vite, so they are `devDependencies` and the packages do not carry a second, unused copy. Only what the main process and the host `require` stays in `dependencies`. The app's archive went from 76 to 38 MB; the AppImage from 133 to 128 MB and the .deb from 105 to 102 MB (most of the rest is Electron's Chromium). |
+| Linux packages are built in Ubuntu 22.04 (26 December 2026) | node-pty's native module loads only where the C library (glibc) is at least as new as the one it was built against. The 0.1.0 Linux packages were built on GitHub's Ubuntu 26.04 (glibc 2.42), and the host could not start on Debian 13 (glibc 2.41): the window opened with no shell. The release workflow now builds Linux inside an `ubuntu:22.04` container (glibc 2.35, so Debian 12+, Ubuntu 22.04+ and their peers) and fails if any native module in the package needs a newer glibc. |
 | The host is not restarted by an update (26 December 2026) | Restarting it would end the person's sessions; instead the window notices a different host version and offers the restart. |
 
 *Proposed (25 December 2026):*

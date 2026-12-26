@@ -37,14 +37,65 @@ jobs:
       - run: npm run lint
       - run: npm run test:unit
 
+  # Linux is built on an old system on purpose: node-pty's native module only loads on systems whose C library (glibc)
+  # is at least as new as the one it was built against. Built on Ubuntu 26.04 (glibc 2.42), 0.1.0 failed on Debian 13
+  # (glibc 2.41); built in Ubuntu 22.04 (glibc 2.35), it loads on Debian 12+, Ubuntu 22.04+ and their peers (RFC 0002).
+  build-linux:
+    needs: check
+    runs-on: ubuntu-latest
+    container: ubuntu:22.04
+    env:
+      MAX_GLIBC: '2.35'
+    steps:
+      - name: Tools to build node-pty and the packages
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            build-essential python3 git curl ca-certificates binutils xz-utils
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install (rebuilds node-pty for Electron)
+        run: npm ci
+      - run: npm run build
+      - name: Build and upload to the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          publish=always
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then publish=never; fi
+          npx electron-builder --linux AppImage deb --publish "$publish"
+      - name: Native modules load on glibc ${{ env.MAX_GLIBC }}
+        run: |
+          status=0
+          # node-pty also carries ready-made macOS and Windows modules; only the Linux ones matter here
+          for f in $(find release/linux-unpacked/resources/app.asar.unpacked -name '*.node' -not -path '*/prebuilds/darwin-*' -not -path '*/prebuilds/win32-*'); do
+            need=$(objdump -T "$f" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -Vu | tail -1)
+            echo "$f needs glibc $need"
+            if [ "$(printf '%s\n%s\n' "$need" "$MAX_GLIBC" | sort -V | tail -1)" != "$MAX_GLIBC" ]; then
+              echo "::error::$f needs glibc $need, newer than $MAX_GLIBC"
+              status=1
+            fi
+          done
+          exit $status
+      - name: Keep the packages with the run
+        uses: actions/upload-artifact@v4
+        with:
+          name: eloterm-Linux
+          path: |
+            release/*.AppImage
+            release/*.deb
+            release/latest*.yml
+          if-no-files-found: warn
+
   build:
     needs: check
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            targets: --linux AppImage deb
           - os: macos-latest
             targets: --mac dmg zip --arm64 --x64
           - os: windows-latest

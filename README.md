@@ -9,7 +9,8 @@ encrypted and lets you open your running terminals from another device or a brow
 
 ## Install
 
-Download Eloterm from the [releases page](https://github.com/agneliox/eloterm/releases/latest). On Debian and Ubuntu:
+Download Eloterm from the [releases page](https://github.com/agneliox/eloterm/releases/latest). On Debian and Ubuntu,
+download the package, then install it (the first command only saves the file):
 
 ```bash
 curl -LO https://github.com/agneliox/eloterm/releases/download/v0.1.0/eloterm-0.1.0-amd64.deb

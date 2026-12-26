@@ -44,6 +44,10 @@ builds are unsigned:
 | `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` | Notarising the macOS app |
 | `WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD` | The Windows code-signing certificate (.pfx, base64) and its password |
 
+Linux is built inside an Ubuntu 22.04 container, so the packages run on any system with glibc 2.35 or newer; the
+workflow fails if a native module needs more. A package built on a newer system (`ubuntu-latest`, or your own
+workstation) may only run on systems as new as that one.
+
 ## 2b. Build on each system by hand
 
 Each package is built on the system it is for, because node-pty is compiled for it. Building with `--publish always`

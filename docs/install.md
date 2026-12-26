@@ -13,7 +13,7 @@ There are two packages. Use the **.deb** on Debian and Ubuntu; use the **AppImag
 
 ### Debian and Ubuntu (.deb)
 
-Download the package:
+Download the package. This only saves the file in the current folder; nothing is installed yet:
 
 ```bash
 curl -LO https://github.com/agneliox/eloterm/releases/download/v0.1.0/eloterm-0.1.0-amd64.deb
@@ -25,19 +25,21 @@ Check it (compare with the checksum on the releases page):
 sha256sum eloterm-0.1.0-amd64.deb
 ```
 
-Install it. `apt` also installs what it needs, including `libsecret-tools` for the keychain:
+Install it, from the folder where you downloaded it. Keep the `./`: without it, `apt` looks for a package of that name
+online instead of using your file. `apt` also installs what Eloterm needs, including `libsecret-tools` for the keychain:
 
 ```bash
 sudo apt install ./eloterm-0.1.0-amd64.deb
 ```
 
-Open **Eloterm** from the applications menu, or start it from a terminal:
+Open **Eloterm** from the applications menu, or start it from a terminal (`eloterm: command not found` means the
+install step above was skipped or failed):
 
 ```bash
 eloterm
 ```
 
-To update, download the new .deb and run the same `apt install` again: Eloterm tells you when a new version is out, but
+You can delete the downloaded .deb file now. To update, download the new .deb and run the same `apt install` again: Eloterm tells you when a new version is out, but
 the package manager installs it. To remove Eloterm:
 
 ```bash
