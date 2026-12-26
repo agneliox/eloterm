@@ -2,7 +2,7 @@
 
 - **Status**: Accepted; real terminal built (25 December 2026)
 - **Module**: Cross-cutting: stack, desktop shell, terminal backend
-- **Updated**: 26 December 2026 (updates with electron-updater)
+- **Updated**: 26 December 2026 (the release workflow)
 
 ## 1. Summary
 
@@ -90,6 +90,8 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
   .deb, and the background-process version check. Publishing set to GitHub Releases; the mac build adds a zip
   ([releasing](../operations/releasing.md)). Tested with a fake updater. *Not yet:* a real update from one published
   release to the next; macOS updates need the app signed.
+- *Built (26 December 2026):* the release workflow: a `v*` tag checks the code and builds every system's packages on
+  GitHub's machines into a draft release, signed when the signing secrets are set. *Not yet:* run for the first time.
 
 **Where the code lives**
 
@@ -105,6 +107,7 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
 - Orbit server (`server/index.cjs`, `server/db.cjs`, `server/providers.cjs`); web client (`web.html`, `src/web/`);
   its container (`deploy/server/`).
 - Updates (`electron/features/updates.cjs`, tested in `tests/updates.unit.test.cjs`); the banners in `src/App.tsx`.
+- Release workflow (`.github/workflows/release.yml`).
 - Build settings (`vite.config.ts`, `tsconfig*.json`, `.oxlintrc.json`, `package.json` `build` section).
 
 ## 4. Decisions
@@ -128,6 +131,7 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
 | Keep the interface runnable in a browser (25 December 2026) | The web client shares the theme, terminal colours and styles; system access stays behind the preload bridge or the relay. |
 | The .deb depends on libsecret-tools (26 December 2026) | The keychain on Linux runs `secret-tool` (RFC 0010); without it, keys and sign-in cannot be saved. electron-builder's own list replaced by the same list plus `libsecret-tools`. Checked with `dpkg-deb -f … Depends`. |
 | Updates through electron-updater from GitHub Releases (26 December 2026) | The packaging tool's own updater: no server of ours, and the update files are made by the same build. Self-updating installs download and install; the .deb is left to the package manager, which owns it. Checks wait for consent (RFC 0010). |
+| Releases built by GitHub Actions on each system (26 December 2026) | node-pty must be compiled on the system it runs on, and GitHub has Linux, macOS and Windows machines. The release stays a draft until a person publishes it, so a broken build never reaches installed copies. |
 | The host is not restarted by an update (26 December 2026) | Restarting it would end the person's sessions; instead the window notices a different host version and offers the restart. |
 
 *Proposed (25 December 2026):*

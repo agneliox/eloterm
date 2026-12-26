@@ -13,7 +13,38 @@ Raise `version` in `package.json` (for example `0.1.0` to `0.2.0`). An installed
 npm version minor --no-git-tag-version
 ```
 
-## 2. Build on each system
+## 2. Build: push a tag (usual way)
+
+The release workflow (`.github/workflows/release.yml`) does the builds on GitHub's Linux, macOS and Windows machines.
+Commit the version change, then tag it with the same version and push both:
+
+```bash
+git commit -am "release: v0.2.0"
+```
+
+```bash
+git tag v0.2.0
+```
+
+```bash
+git push && git push origin v0.2.0
+```
+
+The workflow first checks that the tag matches `package.json`, then runs the build, lint and unit tests, then builds
+each system's packages and uploads them with their `latest*.yml` files to a draft release named after the version.
+Each run also keeps the packages as downloads on its page. Running it by hand (Actions → Release → Run workflow)
+builds the packages without uploading them to a release, as a trial.
+
+Signing uses repository secrets when they are set (Settings → Secrets and variables → Actions); without them the
+builds are unsigned:
+
+| Secret | For |
+| --- | --- |
+| `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD` | The Developer ID Application certificate (.p12, base64) and its password |
+| `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` | Notarising the macOS app |
+| `WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD` | The Windows code-signing certificate (.pfx, base64) and its password |
+
+## 2b. Build on each system by hand
 
 Each package is built on the system it is for, because node-pty is compiled for it. Building with `--publish always`
 uploads the packages and the `latest*.yml` files to a draft release named after the version. It needs a GitHub token
