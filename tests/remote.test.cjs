@@ -19,7 +19,7 @@ process.env.ORBIT_HOST_IDLE_MS = '600000'
 const paths = require('../electron/lib/paths.cjs')
 const e2e = require('../electron/lib/e2e.cjs')
 const { Host, serveLocal } = require('../electron/host/host.cjs')
-const { RemoteAccess } = require('../electron/host/remote.cjs')
+const { RemoteAccess, pairProof, keyTag } = require('../electron/host/remote.cjs')
 const { HostClient } = require('../electron/lib/host-client.cjs')
 const { OrbitServer } = require('../server/index.cjs')
 
@@ -57,7 +57,7 @@ test.after(async () => {
 })
 
 // A viewer device speaking the relay protocol with electron/lib/e2e.cjs.
-async function viewer({ identity, token = viewerDevice.token } = {}) {
+async function viewer({ identity, token = viewerDevice.token, pair } = {}) {
   identity = identity || (await e2e.newSessionKeys())
   const ws = new WebSocket(`${url.replace('http', 'ws')}/relay`)
   const v = { ws, identity, plain: [], events: [], replies: new Map(), channel: null, frames: [], closed: null, rid: 1 }
@@ -66,7 +66,7 @@ async function viewer({ identity, token = viewerDevice.token } = {}) {
   ws.on('close', (code, reason) => { v.closed = { code, reason: String(reason) } })
   ws.on('message', async (raw) => {
     const m = JSON.parse(raw)
-    if (m.t === 'ready') return ws.send(JSON.stringify({ t: 'data', payload: JSON.stringify({ t: 'hello', publicKey: identity.publicKey, nonce, name: 'tablet' }) }))
+    if (m.t === 'ready') return ws.send(JSON.stringify({ t: 'data', payload: JSON.stringify({ t: 'hello', publicKey: identity.publicKey, nonce, name: 'tablet', ...(pair ? { pair: pair(identity.publicKey) } : {}) }) }))
     if (m.t !== 'data') return
     if (m.payload.startsWith('e:')) {
       const data = JSON.parse(await v.channel.decrypt(m.payload.slice(2)))
@@ -162,4 +162,52 @@ test('a second device attaches after approval, sees only shared sessions, and ty
   const stranger = await viewer({ token: server.store.createDevice(otherAccount, 'x').token })
   await waitFor(() => stranger.closed)
   assert.equal(stranger.closed.code, 4004)
+})
+
+// The pairing QR code (RFC 0009): a device that proves it saw the secret comes in without the Allow step, once, while
+// the code lasts; a wrong proof, a second use, or a cancelled code falls back to asking the person.
+test('a device that scanned the pairing QR code is let in once, without asking', async () => {
+  await client.request({ t: 'remote:configure', enabled: false })
+  await assert.rejects(client.request({ t: 'remote:pair-start' }), /Turn on sharing first/)
+  await client.request({ t: 'remote:configure', enabled: true, server: url, token: hostDevice.token })
+  await waitFor(() => host.remote.connected)
+
+  // a wrong proof waits for the person, like any new device
+  const qr = await client.request({ t: 'remote:pair-start' })
+  assert.equal(qr.hostId, hostDevice.id)
+  assert.equal(qr.keyTag, keyTag(qr.publicKey))
+  assert.equal(qr.keyTag.length, 22, 'a 128-bit tag of the key, for the QR code')
+  assert.equal((await client.request({ t: 'remote:status' })).pairing.expiresAt, qr.expiresAt)
+  const forged = await viewer({ pair: (key) => pairProof('A'.repeat(22), key) })
+  await waitFor(() => forged.plain.some((m) => m.t === 'waiting'))
+  assert.equal(forged.plain.find((m) => m.t === 'waiting').publicKey, qr.publicKey, 'the host key matches the one in the QR code')
+  await client.request({ t: 'remote:deny', id: viewerDevice.id })
+  forged.ws.close()
+
+  // the right proof opens at once and the device is remembered
+  const identity = await e2e.newSessionKeys()
+  const scanned = await viewer({ identity, pair: (key) => pairProof(qr.secret, key) })
+  await waitFor(() => scanned.channel)
+  assert.equal(scanned.hostKey, qr.publicKey)
+  assert.equal((await scanned.send({ t: 'list' })).ok, true)
+  const after = await client.request({ t: 'remote:status' })
+  assert.equal(after.pairing, null, 'the code is used up')
+  assert.equal(after.paired.name, 'tablet')
+  assert.deepEqual(after.viewers.map((v) => v.fingerprint), [e2e.fingerprint(identity.publicKey)])
+  scanned.ws.close()
+
+  // a second use of the same code, with another key, asks the person
+  const reused = await viewer({ pair: (key) => pairProof(qr.secret, key) })
+  await waitFor(() => reused.plain.some((m) => m.t === 'waiting'))
+  await client.request({ t: 'remote:deny', id: viewerDevice.id })
+  reused.ws.close()
+
+  // a cancelled code does nothing
+  const next = await client.request({ t: 'remote:pair-start' })
+  await client.request({ t: 'remote:pair-cancel' })
+  const late = await viewer({ pair: (key) => pairProof(next.secret, key) })
+  await waitFor(() => late.plain.some((m) => m.t === 'waiting'))
+  await client.request({ t: 'remote:deny', id: viewerDevice.id })
+  late.ws.close()
+  await client.request({ t: 'remote:revoke', id: viewerDevice.id })
 })

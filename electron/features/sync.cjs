@@ -454,6 +454,28 @@ function register({ ipcMain, settings, keychain, host, send, features, getHistor
   ipcMain.handle('sync:approve-viewer', (_event, id) => remote('remote:approve', { id: String(id) }))
   ipcMain.handle('sync:deny-viewer', (_event, id) => remote('remote:deny', { id: String(id) }))
   ipcMain.handle('sync:revoke-viewer', (_event, id) => remote('remote:revoke', { id: String(id) }))
+
+  // Pairing by QR code (RFC 0005, RFC 0009): one address that signs the scanning device in (a one-time device link from
+  // the server) and lets it into this machine (a one-time secret of the host, and a hash of the host's key to check it against). Everything
+  // after # stays in the phone's browser: the server sees the link code when it is traded, never the secret.
+  let pairingLink = null
+  ipcMain.handle('sync:pair-device', async () => {
+    const status = await account.status()
+    if (!status.signedIn) throw new Error('Sign in first.')
+    const shared = await remote('remote:status')
+    if (!shared.enabled || !shared.connected || !shared.hostId) throw new Error('Turn on sharing and wait until it says Connected.')
+    if (pairingLink) await account.cancelDeviceLink(pairingLink).catch(() => {})
+    const link = await account.createDeviceLink()
+    pairingLink = link.code
+    const qr = await remote('remote:pair-start')
+    const url = `${account.server().replace(/\/$/, '')}/web/#pair=${[link.code, qr.hostId, qr.secret, qr.keyTag].join('.')}`
+    return { url, expiresAt: Math.min(qr.expiresAt, Date.now() + link.expires_in * 1000) }
+  })
+  ipcMain.handle('sync:cancel-pairing', async () => {
+    if (pairingLink) await account.cancelDeviceLink(pairingLink).catch(() => {})
+    pairingLink = null
+    return remote('remote:pair-cancel')
+  })
 }
 
 module.exports = { register, SyncEngine, syncedSettings }

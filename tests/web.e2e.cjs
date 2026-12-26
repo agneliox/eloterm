@@ -8,6 +8,8 @@
 // real browser). Flow A: the app signs in with a passkey (a new account), shares its sessions, the web client signs in
 // with the same passkey, opens the machine, is allowed in the app after comparing fingerprints, and runs a command.
 // Flow B: a second app signs in with a code entered on the server's /device page (passkey there), and the same again.
+// Flow C: a new phone (the browser with nothing stored) opens the second app's pairing QR code: it is signed in and let
+// in without a passkey or the Allow step, runs a command, and the same QR code is refused a second time.
 // Needs a display, Chrome or Chromium, and `npm run build`. Not part of `npm test`: it is slow and can use the network.
 const fs = require('node:fs')
 const os = require('node:os')
@@ -310,6 +312,8 @@ async function main() {
       await b.page.waitFor(`Boolean(document.querySelector('.device-code .big-code'))`, 'the code in the app')
       const code = await b.page.eval(`document.querySelector('.device-code .big-code').innerText`)
       const where = await b.page.eval(`document.querySelector('.device-code strong').innerText`)
+      const qr = await b.page.eval(`document.querySelector('.device-code svg.qr')?.dataset.text`)
+      if (qr !== `${where}?code=${encodeURIComponent(code)}`) throw new Error(`the sign-in QR code holds ${qr}`)
       await browser.go(where)
       await browser.eval(`document.querySelector('input[name=user_code]').value = ${JSON.stringify(code.toLowerCase())}`)
       await browser.click('Passkey', `document.querySelector('form')`)
@@ -321,6 +325,39 @@ async function main() {
     })
     await step('B3 the second app shares its sessions', () => b.share())
     await step('B4 the web client opens the second machine, is allowed, runs a command', () => openFromWeb(browser, b, server, 'B'))
+
+    // ---- C: pairing QR code ----
+    let pairUrl
+    const freshPhone = async () => {
+      await browser.go(`${server}/health`) // another page, so the QR address is a real page load, not a jump within /web/
+      await browser.eval(`localStorage.clear(); sessionStorage.clear()`)
+    }
+    await step('C1 a new phone scans the pairing QR code: signed in and let in, no passkey, no Allow', async () => {
+      await b.openAccount()
+      await b.page.click('Pair a phone with a QR code')
+      pairUrl = await b.page.waitFor(`document.querySelector('.pairing svg.qr')?.dataset.text`, 'the pairing QR code')
+      if (!pairUrl.startsWith(`${server}/web/#pair=`)) throw new Error(`the QR code holds ${pairUrl}`)
+      await b.page.shot('C-app-qr')
+      await freshPhone()
+      await browser.go(pairUrl)
+      if ((await browser.eval('location.hash')) !== '') throw new Error('the pairing secret stayed in the address bar')
+      await browser.waitFor(`${webRows}.includes('$')`, 'a prompt in the web terminal')
+      const marker = `orbit-C-${Date.now() % 100000}`
+      await browser.eval(`document.querySelector('.web-terminal .xterm-helper-textarea').focus()`)
+      await browser.send('Input.insertText', { text: `echo ${marker}-$((6*7))` })
+      await browser.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' })
+      await browser.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 })
+      await browser.waitFor(`${webRows}.includes(${JSON.stringify(`${marker}-42`)})`, 'the output in the web terminal')
+      await browser.shot('C-web-terminal')
+      await b.page.waitFor(`document.querySelector('.account-panel').innerText.includes('joined your account')`, '"joined your account" in the app')
+      if (await b.page.eval(`Boolean(document.querySelector('.rail-badge'))`)) throw new Error('the app asked for Allow anyway')
+      await browser.click('Disconnect')
+    })
+    await step('C2 the same QR code does not work a second time', async () => {
+      await freshPhone()
+      await browser.go(pairUrl)
+      await browser.waitFor(`document.body.innerText.includes('expired or was already used')`, 'the refusal')
+    })
   } catch {
     // listed below
   } finally {
@@ -338,7 +375,7 @@ async function main() {
     for (const app of apps) await stopHost(app.socket) // the hosts outlive their windows by design (RFC 0002)
     if (local) local.close()
     console.log(`\n${results.join('\n')}\nScreenshots: ${SHOTS}`)
-    process.exit(results.length === 10 && results.every((r) => r.startsWith('✔')) ? 0 : 1)
+    process.exit(results.length === 12 && results.every((r) => r.startsWith('✔')) ? 0 : 1)
   }
 }
 

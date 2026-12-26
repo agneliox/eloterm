@@ -134,6 +134,14 @@ function registerCore() {
     if (Notification.isSupported()) new Notification({ title: String(title).slice(0, 100), body: String(body).slice(0, 300) }).show()
     return true
   })
+  // the window's menu at a point in the window: 'app' is the whole menu (the rail button), 'pane' is Split & Move (RFC 0003)
+  ipcMain.handle('app:popup-menu', (_event, kind, x, y) => {
+    const run = (action) => () => send('menu:action', action)
+    const menu = kind === 'pane' ? paneMenu(run) : kind === 'app' ? Menu.getApplicationMenu() : null
+    if (!menu || !mainWindow) return false
+    menu.popup({ window: mainWindow, x: Math.max(0, Math.round(Number(x) || 0)), y: Math.max(0, Math.round(Number(y) || 0)) })
+    return true
+  })
   ipcMain.handle('app:end-all-sessions', () => host.request({ t: 'shutdown' }))
   nativeTheme.on('updated', () => send('app:theme', nativeTheme.shouldUseDarkColors))
 
@@ -181,6 +189,31 @@ function loadFeatures() {
   }
 }
 
+// Split & Move (RFC 0003), as in other editors: a new terminal on a side of the focused one, or the focused one moved
+// to an edge of the tab. Shared by the Terminal menu and the menu on each pane.
+function splitItems(run) {
+  return [
+    { label: 'Split Up', click: run('split-up') },
+    { label: 'Split Down', accelerator: 'Ctrl+Shift+E', click: run('split-down') },
+    { label: 'Split Left', click: run('split-left') },
+    { label: 'Split Right', accelerator: 'Ctrl+Shift+D', click: run('split-right') },
+    { type: 'separator' },
+    { label: 'Move Above', click: run('move-up') },
+    { label: 'Move Below', click: run('move-down') },
+    { label: 'Move Left', click: run('move-left') },
+    { label: 'Move Right', click: run('move-right') },
+  ]
+}
+
+function paneMenu(run) {
+  return Menu.buildFromTemplate([
+    ...splitItems(run),
+    { type: 'separator' },
+    { label: 'Move into New Tab', click: run('move-to-new-tab') },
+    { label: 'Close Pane', click: run('close-pane') },
+  ])
+}
+
 function buildMenu() {
   const run = (action) => () => send('menu:action', action)
   const template = [
@@ -189,10 +222,7 @@ function buildMenu() {
       submenu: [
         { label: 'New Terminal', accelerator: 'Ctrl+Shift+T', click: run('new-tab') },
         { label: 'New Private Terminal', accelerator: 'Ctrl+Shift+P', click: run('new-private-tab') },
-        { label: 'Split Terminal', accelerator: 'Ctrl+Shift+D', click: run('split') },
         { label: 'Close Terminal', accelerator: 'Ctrl+Shift+W', click: run('close-tab') },
-        { label: 'Move Tab Left', accelerator: 'Ctrl+Shift+PageUp', click: run('move-tab-left') },
-        { label: 'Move Tab Right', accelerator: 'Ctrl+Shift+PageDown', click: run('move-tab-right') },
         { label: 'Rename Terminal…', click: run('rename-tab') },
         { type: 'separator' },
         { label: 'Workspaces…', accelerator: 'Ctrl+Shift+O', click: run('workspaces') },
@@ -228,6 +258,20 @@ function buildMenu() {
       ],
     },
     {
+      label: 'Terminal',
+      submenu: [
+        { label: 'Split Right', accelerator: 'Ctrl+Shift+D', click: run('split-right') },
+        { label: 'Split Down', accelerator: 'Ctrl+Shift+E', click: run('split-down') },
+        { label: 'Split & Move', submenu: splitItems(run) },
+        { type: 'separator' },
+        { label: 'Move into New Tab', click: run('move-to-new-tab') },
+        { label: 'Close Pane', click: run('close-pane') },
+        { type: 'separator' },
+        { label: 'Move Tab Left', accelerator: 'Ctrl+Shift+PageUp', click: run('move-tab-left') },
+        { label: 'Move Tab Right', accelerator: 'Ctrl+Shift+PageDown', click: run('move-tab-right') },
+      ],
+    },
+    {
       label: 'Help',
       submenu: [{ label: 'Documentation', click: () => shell.openExternal('https://github.com/agneliox/eterminal/tree/main/docs') }],
     },
@@ -243,6 +287,8 @@ function createWindow() {
     minHeight: 480,
     title: 'Orbit Terminal',
     backgroundColor: '#171b1d',
+    // no menu bar in the window: the menu opens from the button at the top of the rail, as in code editors (RFC 0004)
+    autoHideMenuBar: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -250,6 +296,8 @@ function createWindow() {
       sandbox: true,
     },
   })
+
+  mainWindow.setMenuBarVisibility(false)
 
   // Links in the page open in the system browser, never inside the app (RFC 0005).
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -276,7 +324,8 @@ function createWindow() {
           if (first) await host.request({ t: 'input', id: first.id, data: process.env.ORBIT_SMOKE_INPUT.replace(/\\r/g, '\r') })
         }, 1500)
       }
-      if (process.env.ORBIT_SMOKE_MENU) setTimeout(() => send('menu:action', process.env.ORBIT_SMOKE_MENU), 2500)
+      // one menu action, or several separated by commas (split-right,split-down), a moment apart
+      if (process.env.ORBIT_SMOKE_MENU) process.env.ORBIT_SMOKE_MENU.split(',').forEach((action, i) => setTimeout(() => send('menu:action', action.trim()), 2500 + i * 700))
       setTimeout(async () => {
         const image = await mainWindow.webContents.capturePage()
         require('node:fs').writeFileSync(process.env.ORBIT_SMOKE_SCREENSHOT, image.toPNG())

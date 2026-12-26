@@ -9,7 +9,7 @@
 | **portable-pty** | A Rust library that opens a pseudo-terminal on several platforms. |
 | **xterm.js** | A library that draws terminal text in a web page; the terminal inside VS Code. |
 | **Mock / mocked** | A fixed, made-up response shown instead of a real one. Every command response in the prototype is mocked. |
-| **Pane** | One terminal view inside a tab. **Split terminal** shows two side by side. |
+| **Pane** | One terminal view inside a tab. **Split & Move** arranges up to eight in a tab, side by side or one above the other. |
 | **Process panel** | The right-hand panel listing the session's processes and figures ([RFC 0003](rfcs/0003-terminal-workspace.md)). |
 | **Electron main process / preload** | The Node.js side of the desktop app, and the small script that decides what the page may reach ([RFC 0002](rfcs/0002-architecture-and-technology.md)). |
 | **Shell integration** | A small script loaded into the shell that marks where each prompt, command and output starts, and the exit code, with OSC 133 escape sequences ([RFC 0006](rfcs/0006-command-history.md)). |

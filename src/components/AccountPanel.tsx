@@ -1,9 +1,11 @@
 // Account, sync and live sessions (RFC 0005, RFC 0009). Signing in is optional; it opens the system browser or shows a
 // device code. Sync is end-to-end encrypted: the recovery key is shown once and never sent anywhere. Sharing live
-// sessions asks on this machine before another device can attach, after comparing fingerprints.
+// sessions asks on this machine before another device can attach, after comparing fingerprints, or lets in once the
+// device that scans the pairing QR code shown here.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Copy, Laptop, LogOut, RefreshCw } from 'lucide-react'
 import { errorText, onHostEvent, orbit } from '../bus'
+import { QrCode } from './QrCode'
 import type { AccountStatus, DeviceInfo, MachineState, RemoteStatus, Settings, SyncStatus } from '../types'
 
 type Props = { settings: Settings }
@@ -41,6 +43,7 @@ export function AccountPanel({ settings }: Props) {
   const [now, setNow] = useState(() => Date.now())
   const [others, setOthers] = useState<{ id: string; name: string }[]>([])
   const [machines, setMachines] = useState<MachineState[]>([])
+  const [qr, setQr] = useState<{ url: string; expiresAt: number; startedAt: number } | null>(null)
 
   const load = useCallback(async () => {
     const s = await bridge.account.status()
@@ -86,6 +89,21 @@ export function AccountPanel({ settings }: Props) {
   useEffect(() => onHostEvent((e) => {
     if (e.t === 'machines') setMachines(e.machines)
   }), [])
+
+  // the pairing QR code (RFC 0009): done when the host reports a device that came in with it, over when it expires
+  const joined = qr && remote?.paired && remote.paired.at >= qr.startedAt ? remote.paired : null
+  const qrLeft = qr ? Math.max(0, qr.expiresAt - now) : 0
+  useEffect(() => {
+    if (!qr || joined) return
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [qr, joined])
+
+  // a new QR code is scrolled into view once; the countdown does not scroll the panel again
+  const qrStarted = qr?.startedAt
+  useEffect(() => {
+    if (qrStarted) document.querySelector('.account-panel .pairing')?.scrollIntoView({ block: 'nearest' })
+  }, [qrStarted])
 
   const act = async <T,>(label: string, fn: () => Promise<T>): Promise<T | undefined> => {
     setBusy(label)
@@ -137,6 +155,8 @@ export function AccountPanel({ settings }: Props) {
             <div className="device-code">
               <p>On any device, open <strong>{deviceCode.verificationUri}</strong> and enter:</p>
               <code className="big-code">{deviceCode.userCode}</code>
+              <p className="setting-note">Or scan it with your phone's camera; the code is filled in for you:</p>
+              <QrCode text={`${deviceCode.verificationUri}?code=${encodeURIComponent(deviceCode.userCode)}`} label={`QR code for ${deviceCode.verificationUri}`} />
               <button className="text-button" onClick={() => bridge.app.openExternal(`${deviceCode.verificationUri}?code=${deviceCode.userCode}`)}>Open here instead</button>
             </div>
           )}
@@ -267,6 +287,33 @@ export function AccountPanel({ settings }: Props) {
                   {remote.connected ? 'Connected.' : remote.error ?? 'Connecting…'} Private tabs are never shared. Open from a browser at <strong>{status.server}/web/</strong>.
                   {remote.fingerprint && <><br />This device's fingerprint: <code>{remote.fingerprint}</code></>}
                 </p>
+                {remote.connected && !qr && (
+                  <button className="text-button" disabled={Boolean(busy)} onClick={() => act('pair', () => bridge.sync.pairDevice()).then((r) => { if (r) { setNow(Date.now()); setQr({ ...r, startedAt: Date.now() }) } })}>
+                    Pair a phone with a QR code
+                  </button>
+                )}
+                {qr && (
+                  <div className="pairing" aria-live="polite">
+                    {joined ? (
+                      <>
+                        <p><strong>{joined.name}</strong> joined your account and can open these terminals. Remove it below at any time.</p>
+                        <button className="text-button" onClick={() => setQr(null)}>Done</button>
+                      </>
+                    ) : qrLeft > 0 ? (
+                      <>
+                        <p className="setting-note">Scan with your phone's camera. It signs the phone in to your account and opens these terminals, without a passkey or the Allow step. Works once; show it only to your own phone.</p>
+                        <QrCode text={qr.url} label="QR code to pair a phone" />
+                        <p className="setting-note">Expires in {Math.floor(qrLeft / 60000)}:{String(Math.floor((qrLeft % 60000) / 1000)).padStart(2, '0')}</p>
+                        <button className="text-button" onClick={() => act('cancel-pair', () => bridge.sync.cancelPairing()).then((r) => { if (r) setRemote(r); setQr(null) })}>Cancel</button>
+                      </>
+                    ) : (
+                      <>
+                        <p className="setting-note">The QR code expired.</p>
+                        <button className="text-button" onClick={() => { bridge.sync.cancelPairing().catch(() => {}); setQr(null) }}>Close</button>
+                      </>
+                    )}
+                  </div>
+                )}
                 {remote.pending.map((p) => (
                   <div className="agent-approval" key={p.id} data-asking={p.id}>
                     <p className="panel-kicker">{p.keyChanged ? 'Key changed: check carefully' : 'Wants to open your terminals'}</p>

@@ -81,3 +81,16 @@ export async function sessionChannel(o: { privateKey: CryptoKey; theirPublicKey:
 export async function pkceChallenge(verifier: string) {
   return b64(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(verifier))))
 }
+
+// 128 bits of the SHA-256 of a public key: how the pairing QR code names the machine's key (keyTag in
+// electron/host/remote.cjs).
+export async function keyTag(publicKey: string) {
+  return b64(new Uint8Array(await crypto.subtle.digest('SHA-256', unb64(publicKey))).slice(0, 16))
+}
+
+// The proof that this browser scanned the pairing QR code (RFC 0009): an HMAC of its public key under the QR's secret,
+// the same as pairProof in electron/host/remote.cjs.
+export async function pairProof(secret: string, publicKey: string) {
+  const key = await crypto.subtle.importKey('raw', unb64(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  return b64(new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(`orbit-pair\n${publicKey}`))))
+}

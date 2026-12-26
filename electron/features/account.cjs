@@ -214,6 +214,15 @@ class AccountClient {
     return this.request('GET', '/devices')
   }
 
+  // A one-time code another device trades for a token of its own: the QR code that adds a phone (RFC 0005).
+  async createDeviceLink() {
+    return this.request('POST', '/auth/device-link', {})
+  }
+
+  async cancelDeviceLink(code) {
+    return this.request('POST', '/auth/device-link/cancel', { code })
+  }
+
   async revokeDevice(id) {
     const status = await this.status()
     if (id === status.deviceId) return this.signOut()

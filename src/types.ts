@@ -1,4 +1,5 @@
 // Shapes shared by the page and the Electron bridge (electron/preload.cjs).
+import type { Layout, SavedLayout } from './layout'
 
 export type SessionInfo = {
   id: string
@@ -116,7 +117,7 @@ export type Settings = {
 }
 
 // A named layout that can be opened again, on this or another device (RFC 0003, RFC 0009).
-export type SavedWorkspace = { id: string; name: string; updatedAt: number; tabs: { title: string; profile?: string; panes: { cwd: string | null }[] }[] }
+export type SavedWorkspace = { id: string; name: string; updatedAt: number; tabs: { title: string; profile?: string; panes: { cwd: string | null }[]; layout?: SavedLayout }[] }
 
 // A named way to start a terminal: a shell of its own or an SSH connection (RFC 0003).
 export type Profile =
@@ -127,7 +128,8 @@ export type Tab = {
   id: string
   title: string
   private: boolean
-  panes: string[]
+  panes: string[] // the tab's sessions, in the order of `layout`'s leaves
+  layout?: Layout // how the panes share the tab (RFC 0003); a tab saved before layouts existed has none: a row
   profile?: string // the profile id the tab was opened with; a split uses it too
   aiContext?: AiContextLevel
   noAi?: boolean
@@ -215,6 +217,8 @@ export type RemoteStatus = {
   error: string | null
   viewers: { id: string; name: string; approved: boolean; fingerprint: string; attached?: boolean }[]
   pending: { id: string; name: string; fingerprint: string; keyChanged?: boolean }[]
+  pairing?: { expiresAt: number } | null // a pairing QR code is shown (RFC 0009)
+  paired?: { id: string; name: string; at: number } | null // the last device that came in with it
 }
 
 export type MachineState = {
@@ -244,7 +248,7 @@ export type OrbitBridge = {
   }
   workspaces: {
     list: () => Promise<SavedWorkspace[]>
-    save: (name: string, tabs: { title: string; private: boolean; panes: { cwd: string | null }[] }[]) => Promise<SavedWorkspace>
+    save: (name: string, tabs: { title: string; private: boolean; panes: { cwd: string | null }[]; layout?: SavedLayout }[]) => Promise<SavedWorkspace>
     delete: (id: string) => Promise<boolean>
     onChange: (cb: (list: SavedWorkspace[]) => void) => Unsubscribe
   }
@@ -254,6 +258,7 @@ export type OrbitBridge = {
     openExternal: (url: string) => Promise<void>
     notify: (title: string, body: string) => Promise<boolean>
     endAllSessions: () => Promise<boolean>
+    popupMenu: (kind: 'app' | 'pane', x: number, y: number) => Promise<boolean>
     onTheme: (cb: (dark: boolean) => void) => Unsubscribe
     onMenu: (cb: (action: string) => void) => Unsubscribe
   }
@@ -318,6 +323,8 @@ export type OrbitBridge = {
     createPairingCode: () => Promise<string>
     usePairingCode: (code: string) => Promise<SyncStatus>
     remoteStatus: () => Promise<RemoteStatus>
+    pairDevice: () => Promise<{ url: string; expiresAt: number }>
+    cancelPairing: () => Promise<RemoteStatus>
     setRemote: (enabled: boolean) => Promise<RemoteStatus>
     approveViewer: (id: string) => Promise<RemoteStatus>
     denyViewer: (id: string) => Promise<RemoteStatus>

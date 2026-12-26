@@ -2,7 +2,7 @@
 
 - **Status**: Accepted; built (24 December 2026); system theme, terminal colours, colour schemes and fonts added (25 December 2026)
 - **Module**: Cross-cutting: colours, type, themes, narrow windows, accessibility
-- **Updated**: 25 December 2026 (colour schemes, fonts, automated narrow-layout check)
+- **Updated**: 25 December 2026 (no menu bar: the menu opens from the rail; colour names for QR codes)
 
 ## 1. Summary
 
@@ -26,6 +26,7 @@ type stack for terminal text, and rules for what disappears when the window gets
 | `--accent`, `--accent-soft` | `#167d69`, `#dcece7` | `#55bda7`, `#203a35` | Active state, success, focus |
 | `--warning` | `#c27832` | `#dfa061` | Warnings, running commands |
 | `--danger` | `#b83a3a` | `#e06c6c` | Failed commands, destructive buttons |
+| `--qr-ink`, `--qr-paper` | `#111516`, `#ffffff` | `#111516`, `#ffffff` | QR codes: dark on light in both themes, as phone cameras read inverted codes badly |
 
 - Terminal text uses `--mono`: IBM Plex Mono, then Cascadia Mono, SF Mono, Consolas, any monospace.
 - The terminal has its own 16 colours for each theme, matched to the names above (`src/theme.ts`).
@@ -35,6 +36,10 @@ type stack for terminal text, and rules for what disappears when the window gets
   it). A preview shows both versions. **Font** (any installed monospace font, falling back to the stack above),
   **Font size** (10 to 24), **Line spacing**, **Cursor** (block, bar, underline) and **Blinking cursor**. Changes apply
   to open terminals at once, and the shell is told the new size. These settings sync with the others (RFC 0009).
+
+**Menu**: on Linux and Windows the window has no menu bar, as in code editors: **Menu** (≡) at the top of the rail
+opens the same menu (File, Edit, View, Terminal, Help) under the button, and its shortcuts work as before. The Alt key
+goes to the shell. macOS keeps its menu at the top of the screen, and the rail shows the brand mark instead.
 
 **Narrow windows**: remove secondary information instead of overlapping it.
 
@@ -62,6 +67,9 @@ pane and the page never scrolls sideways.
   fixed: the last column of the terminal was cut off by up to 10 px (xterm's fit counted the pane's padding as room for
   text), and outside a git repository the 560 px rule hid "no repository" and the shell but left the encoding.
   *Not yet:* VS Code colour themes (RFC 0011).
+- *Built (25 December 2026):* the menu in the rail instead of a menu bar (`electron/main.cjs` hides the bar and opens
+  the menu with `app:popup-menu`). Checked in the real window: the button opens the native menu, and an unknown menu
+  name is refused.
 
 **Where the code lives**
 
@@ -79,4 +87,5 @@ pane and the page never scrolls sideways.
 | Dark by default (24 December 2026) | Matches the Electron window background, so there is no flash on start. Replaced on 25 December 2026. |
 | Follow the system theme by default (25 December 2026) | Answers the open question. The window background stays dark while loading. |
 | Colour schemes come in dark and light pairs (25 December 2026) | Keeps the rule that one theme switches everything; a dark-only scheme in a light window would look broken. The bundled schemes are MIT-licensed palettes plus Orbit's own; VS Code themes come with RFC 0011. |
+| The menu opens from the rail, not a menu bar (25 December 2026) | Gives the terminal the bar's 25 pixels and matches code editors. It is the same native menu, so its shortcuts and keyboard navigation stay; the bar is hidden rather than auto-hidden, so Alt keeps reaching the shell. |
 | The narrow-layout check drives the real window (25 December 2026) | Overlap is a property of the rendered page; a check on the CSS alone would have missed the cut-off column. It skips without a display. |

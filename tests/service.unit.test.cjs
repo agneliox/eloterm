@@ -94,6 +94,25 @@ test('browser sign-in with PKCE, device code, devices, sign-out and delete', asy
   const devices = await a.account.devices()
   assert.deepEqual(devices.map((d) => [d.name, d.current]), [['laptop', true], ['desktop', false]])
 
+  // a device link (the QR code): one use, only for a signed-in device, and it can be cancelled
+  const redeem = (code, name = 'Phone') => fetch(`${url}/auth/device-link/redeem`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, device_name: name }) })
+  assert.equal((await fetch(`${url}/auth/device-link`, { method: 'POST' })).status, 401, 'asking for a link needs a signed-in device')
+  const link = await a.account.createDeviceLink()
+  assert.equal(link.expires_in, 300)
+  assert.ok(link.code.length >= 32, 'the link code cannot be guessed (192 bits)')
+  const phone = await redeem(link.code)
+  assert.equal(phone.status, 200)
+  const joined = await phone.json()
+  assert.match(joined.token, /^orb_/)
+  assert.equal(joined.account.id, status.account.id, 'the phone joins the same account')
+  assert.equal((await redeem(link.code)).status, 400, 'a link works once')
+  assert.equal((await redeem('made-up')).status, 400)
+  const cancelled = await a.account.createDeviceLink()
+  await a.account.cancelDeviceLink(cancelled.code)
+  assert.equal((await redeem(cancelled.code)).status, 400, 'a cancelled link no longer works')
+  assert.deepEqual((await a.account.devices()).map((d) => d.name), ['laptop', 'desktop', 'Phone'])
+  await a.account.revokeDevice(joined.deviceId)
+
   // unlinking the only provider is refused
   await assert.rejects(a.account.unlink('dev'), /only way to sign in/)
 

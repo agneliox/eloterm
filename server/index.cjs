@@ -315,7 +315,30 @@ ${list.length ? list.map((x) => `<button name="provider" value="${escapeHtml(x.i
       return this.json(res, 200, { token: created.token, deviceId: created.id, account: this.store.account(pending.accountId) })
     }
 
+    // A device link (RFC 0005): a signed-in device asks for a one-time code, shows it as a QR code, and the device that
+    // scans it trades it here for a token of its own. Five minutes, one use; the code is long enough not to be guessed.
+    if (method === 'POST' && p === '/auth/device-link/redeem') {
+      const input = await this.body(req)
+      const link = this.store.takePending(String(input.code || ''), 'devicelink')
+      if (!link) throw new Error('This QR code has expired or was already used. Show a new one on your computer.')
+      const created = this.store.createDevice(link.accountId, input.device_name)
+      return this.json(res, 200, { token: created.token, deviceId: created.id, account: this.store.account(link.accountId) })
+    }
+
     // ---- signed-in routes ----
+    if (p === '/auth/device-link' && method === 'POST') {
+      const device = this.device(req)
+      const code = random(24) // 192 bits: never guessed in five minutes, and short enough for a QR code a phone reads easily
+      this.store.putPending(code, 'devicelink', { accountId: device.accountId, by: device.id }, 5 * MINUTE)
+      return this.json(res, 200, { code, expires_in: 300 })
+    }
+    if (p === '/auth/device-link/cancel' && method === 'POST') {
+      const device = this.device(req)
+      const input = await this.body(req)
+      const link = this.store.getPending(String(input.code || ''), 'devicelink')
+      if (link && link.accountId === device.accountId) this.store.takePending(String(input.code), 'devicelink')
+      return this.json(res, 200, { ok: true })
+    }
     if (p === '/account' && method === 'GET') {
       const device = this.device(req)
       return this.json(res, 200, { account: this.store.account(device.accountId), deviceId: device.id })

@@ -5,12 +5,32 @@
 // sessions (one typist at a time), never in private tabs, and cannot start, end or run commands, nor read output tails.
 const fs = require('node:fs')
 const path = require('node:path')
+const crypto = require('node:crypto')
 const WebSocket = require('ws')
 const paths = require('../lib/paths.cjs')
 const keychain = require('../lib/keychain.cjs')
 const e2e = require('../lib/e2e.cjs')
 
 const REMOTE_REQUESTS = new Set(['list', 'attach', 'detach', 'input', 'take', 'resize', 'stats'])
+const PAIRING_MS = 5 * 60 * 1000
+
+// What a device that scanned the pairing QR code sends to prove it: an HMAC of its own public key under the QR's
+// secret. The relay never sees the secret, so it cannot make one, nor reuse it for another key (RFC 0009).
+function pairProof(secret, publicKey) {
+  return crypto.createHmac('sha256', Buffer.from(secret, 'base64url')).update(`orbit-pair\n${publicKey}`).digest('base64url')
+}
+
+// A short, safe stand-in for a public key in the QR code: 128 bits of its SHA-256, enough to tell it from any other.
+function keyTag(publicKey) {
+  return crypto.createHash('sha256').update(Buffer.from(publicKey, 'base64url')).digest().subarray(0, 16).toString('base64url')
+}
+
+function sameText(a, b) {
+  const x = Buffer.from(String(a))
+  const y = Buffer.from(String(b))
+  return x.length === y.length && crypto.timingSafeEqual(x, y)
+}
+
 const identityFile = () => path.join(paths.ensure(paths.dataDir()), 'remote-identity.json')
 
 class RemoteAccess {
@@ -25,6 +45,8 @@ class RemoteAccess {
     this.retry = null
     this.backoff = 1000
     this.error = null
+    this.pairing = null // { secret, expiresAt } while a pairing QR code is shown on this machine
+    this.paired = null // { id, name, at } the last device that came in with it
   }
 
   settings() {
@@ -60,6 +82,8 @@ class RemoteAccess {
       hostId: s.deviceId,
       fingerprint: this.identity ? e2e.fingerprint(this.identity.publicKey) : null,
       error: this.error,
+      pairing: this.pairing && this.pairing.expiresAt > Date.now() ? { expiresAt: this.pairing.expiresAt } : null,
+      paired: this.paired,
       viewers: s.approved.map((v) => ({ id: v.id, name: v.name, approved: true, fingerprint: v.fingerprint, attached: [...this.channels.values()].some((c) => c.viewer.id === v.id && c.state === 'open') })),
       pending: [...this.pending.values()].map((p) => ({ id: p.id, name: p.name, fingerprint: p.fingerprint, keyChanged: Boolean(p.keyChanged) })),
     }
@@ -110,6 +134,19 @@ class RemoteAccess {
         this.notify()
         return this.status()
       }
+      // A QR code another device scans to come in without the Allow step (RFC 0009). One at a time, one use, five minutes.
+      case 'remote:pair-start': {
+        await this.loadIdentity()
+        if (!this.settings().enabled) throw new Error('Turn on sharing first.')
+        this.pairing = { secret: crypto.randomBytes(16).toString('base64url'), expiresAt: Date.now() + PAIRING_MS }
+        this.paired = null
+        this.notify()
+        return { secret: this.pairing.secret, expiresAt: this.pairing.expiresAt, hostId: this.settings().deviceId, publicKey: this.identity.publicKey, keyTag: keyTag(this.identity.publicKey) }
+      }
+      case 'remote:pair-cancel':
+        this.pairing = null
+        this.notify()
+        return this.status()
       case 'remote:disconnect-all':
         for (const id of [...this.channels.keys()]) this.closeChannel(id, true)
         this.notify()
@@ -198,6 +235,16 @@ class RemoteAccess {
         await this.welcome(channelId, channel)
         return
       }
+      // it scanned the QR code shown here: the proof stands for the person's Allow, once
+      const pairing = this.pairing
+      if (pairing && pairing.expiresAt > Date.now() && typeof hello.pair === 'string' && sameText(hello.pair, pairProof(pairing.secret, hello.publicKey))) {
+        this.pairing = null
+        const others = this.settings().approved.filter((v) => v.id !== channel.viewer.id)
+        this.save({ approved: [...others, { id: channel.viewer.id, name: channel.viewer.name, publicKey: hello.publicKey, fingerprint }] })
+        this.paired = { id: channel.viewer.id, name: channel.viewer.name, at: Date.now() }
+        await this.welcome(channelId, channel)
+        return
+      }
       // first time, or the device's key changed: the person decides on this machine
       this.pending.set(channel.viewer.id, { id: channel.viewer.id, name: channel.viewer.name, publicKey: hello.publicKey, fingerprint, channel: channelId, keyChanged: Boolean(approved) })
       this.sendRaw(channelId, JSON.stringify({ t: 'waiting', publicKey: this.identity.publicKey, fingerprint: e2e.fingerprint(this.identity.publicKey) }))
@@ -249,4 +296,4 @@ class RemoteAccess {
   }
 }
 
-module.exports = { RemoteAccess, REMOTE_REQUESTS }
+module.exports = { RemoteAccess, REMOTE_REQUESTS, pairProof, keyTag }

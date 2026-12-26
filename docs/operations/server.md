@@ -76,10 +76,16 @@ devices. Sign-in is by passkey only; no OAuth app is registered and the developm
 - After an update, check the whole workflow against it with `npm run test:e2e -- https://orbit.nkuvu.com` (a throwaway
   account, deleted at the end; see the [development guide](../development/guide.md#4-checks)).
 
-**Opening your terminal from another device** through this server:
+**Pairing a phone with a QR code** (the quickest way, RFC 0009): sign the computer in and turn on sharing (steps 1 to 3
+below), then in the Account panel press **Pair a phone with a QR code** and scan it with the phone's camera. The phone
+is signed in to your account and opens your terminals, with no passkey on the phone and no **Allow** step. The code
+lasts five minutes and works once; show it only to your own phone. The phone then appears under **Signed-in devices**
+and the approved devices, each with a way to remove it.
+
+**Opening your terminal from another device** through this server, step by step:
 
 1. In Orbit Terminal, set **Settings → General → Orbit service** to `https://orbit.nkuvu.com`. A host started before
-   the relay existed must be restarted: **File → End All Sessions and Quit**, then start Orbit again.
+   the relay existed must be restarted: the menu (≡ at the top of the rail) → **File → End All Sessions and Quit**, then start Orbit again.
 2. Open **Account** (the person in the rail) and sign in, either way:
    - **Sign in with Passkey**: the browser opens the passkey page. The first time, type a name and **Create an account
      with a passkey**; after that, **Sign in with a passkey**. The browser says *Signed in* and the app shows the account.

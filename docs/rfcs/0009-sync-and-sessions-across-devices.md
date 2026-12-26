@@ -3,7 +3,7 @@
 - **Status**: Accepted; built (25 December 2026)
 - **Module**: Orbit service (sync, continuing sessions on another device)
 - **Needs**: RFC 0005 (an account), RFC 0006 (history), RFC 0010 (encryption)
-- **Updated**: 25 December 2026 (settings merge by field, phone layout, other machines from the desktop app, self-hosting guide, waiting devices announced, end-to-end test)
+- **Updated**: 25 December 2026 (pairing a phone with a QR code)
 
 ## 1. Summary
 
@@ -36,6 +36,10 @@ A running shell lives on one machine. "Continue on another device" means reachin
 
 - Sessions survive closing the window on the host machine; reopening (on any device) shows the same tabs and scrollback.
 - Attaching from a second device asks for approval on the host the first time; **Signed-in devices** can revoke it.
+- **Pair a phone with a QR code**: instead of signing in on the phone and pressing Allow, the person shows a QR code on
+  the machine and scans it. The code signs the phone in (a device link, RFC 0005) and lets it into this machine once,
+  without the Allow step. It lasts five minutes, works once, and holds a secret the server never sees, and a hash of
+  the machine's key, so neither a dishonest relay nor another machine can stand in for either side.
 - Two devices can view the same session; one types at a time.
 
 **Other devices** need a client: the React interface can run in a browser as well as in Electron, so a **web client**
@@ -93,6 +97,21 @@ A running shell lives on one machine. "Continue on another device" means reachin
   Orbit server, with both passkey and code sign-in, approval after comparing fingerprints, and a command typed in the
   browser running on the machine (about 270 ms there and back, both through the test server and on `localhost`).
 
+- *Built (25 December 2026):* **Pair a phone with a QR code** (Account panel, while sharing says *Connected.*). The QR
+  code opens `<server>/web/#pair=<link>.<machine>.<secret>.<key tag>`. The link is a one-time device link (RFC 0005);
+  the secret (128 bits) is made by the host and kept only while the code is shown; the key tag is 128 bits of the
+  SHA-256 of the host's identity key. Everything after `#` stays in the phone's browser, which removes it from the
+  address bar at once. The web client signs in with the link (unless it is already in that account), sends in its
+  hello an HMAC-SHA256 of its own public key under the secret, and stops if the machine's key does not match the tag.
+  The host checks the proof in constant time: a right proof stands for Allow, once (the device is approved and pinned
+  as usual, and the panel says it joined); a wrong, late or second proof falls back to asking the person. **Cancel**
+  drops both the secret and the link. The phone shows *Pairing with your computer…* meanwhile.
+- Checked by `tests/remote.test.cjs` (a forged proof asks; the right proof opens at once and is remembered; a second use
+  asks; a cancelled code does nothing; pairing needs sharing on) and `tests/web.e2e.cjs` flow C (a browser with nothing
+  stored opens the app's QR address: signed in and let in with no passkey and no Allow, a command runs, the secret is
+  gone from the address bar, and the same QR code is refused a second time). The QR code in the screenshot decodes
+  (QR version 8, 148 characters with the test server's address).
+
 *Not yet:* cloud workspaces (only if wanted, see open questions); phone apps.
 
 **Where the code lives**
@@ -103,6 +122,9 @@ A running shell lives on one machine. "Continue on another device" means reachin
   `src/web/`.
 - Other machines from the desktop app: `electron/features/remote-machines.cjs`; the main process (`electron/main.cjs`)
   lists their sessions with this machine's and sends `remote:` requests there.
+- Pairing by QR code: `remote:pair-start` and the proof check in `electron/host/remote.cjs`, `sync:pair-device` in
+  `electron/features/sync.cjs`, the QR code in `src/components/QrCode.tsx`, the `#pair=` handling in
+  `src/web/WebApp.tsx` and `pairProof`/`keyTag` in `src/web/e2e.ts`.
 - Window: `src/components/AccountPanel.tsx`; phone layout in `src/web/WebApp.tsx` and `src/web/web.css`.
 - Tests: `tests/service.unit.test.cjs` (sync between devices, pairing, recovery, the server sees only ciphertext) and
   `tests/remote.test.cjs` (a real host, the relay and a second device: approval, private tabs, typing, refused requests,
@@ -129,6 +151,7 @@ A running shell lives on one machine. "Continue on another device" means reachin
 | A phone layout for the web client, not a phone app (25 December 2026) | A key row and a layout that follows the on-screen keyboard make a phone usable today with no store review. |
 | The desktop app views other machines as a relay viewer, with the same identity key as its host (25 December 2026) | One protocol for web and desktop; one fingerprint per device. Remote sessions are ordinary tabs; closing one only stops viewing, since a viewer may not end sessions. |
 | A device waiting for approval is announced outside the panel (25 December 2026) | The approval is the security check, and it only works if the person sees it: a system notification and a count on the Account button. The panel is not opened by itself, so a request never moves the layout while someone types. |
+| A pairing QR code stands for Allow, once (25 December 2026) | Comparing fingerprints on a phone is the step people skip. Scanning a code shown on the machine proves the phone was in front of it; the proof binds the phone's own key, so the relay can neither forge it nor reuse it for another key, and the key tag lets the phone check the machine in return. Anything that does not prove it falls back to Allow or Deny, so a failed pairing never lets anyone in. |
 
 ## 5. Open questions
 

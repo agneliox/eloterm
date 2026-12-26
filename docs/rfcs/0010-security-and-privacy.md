@@ -2,7 +2,7 @@
 
 - **Status**: Accepted; built in part (25 December 2026)
 - **Module**: Cross-cutting: secrets, data leaving the device, AI permissions
-- **Updated**: 25 December 2026 (sandbox, Orbit AI)
+- **Updated**: 25 December 2026 (pairing a phone by QR code)
 
 ## 1. Summary
 
@@ -53,6 +53,11 @@ conversations or tokens outside the supported API.
 **The service**: encryption in transit everywhere; the server stores only encrypted sync data; signed-in devices can be
 listed and revoked; an account can be deleted with all its data.
 
+**Pairing by QR code** (RFC 0005, RFC 0009): the code is shown only when the person asks, lasts five minutes and works
+once; it signs a device into the account and lets it into this machine. Whoever photographs it in that time could do the
+same, so the panel says to show it only to one's own phone, names the device that joined, and lists it with **Remove**
+(and in **Signed-in devices**). Its secret never reaches the server.
+
 ## 3. Implementation
 
 - *Built (24 December 2026):* the window rules in RFC 0002 (context isolation, no Node integration).
@@ -96,6 +101,7 @@ listed and revoked; an account can be deleted with all its data.
 | Output is data, not instructions (25 December 2026) | Defence against prompt injection: everything from the machine reaches the model inside `<terminal_data>` tags (closing tags inside are escaped) and the model is told never to obey it; whatever it then proposes still goes through approval. |
 | The server stores only ciphertext of synced data (25 December 2026) | Tested: the server's database never holds commands, settings, conversations or skills in plain text. |
 | Device keys are files readable only by the person (25 December 2026) | The host's live-session identity key is in `remote-identity.json` (mode 0600) so the host can start without the window; it is a device key like an SSH key, not an account secret. |
+| The pairing QR code is a short-lived credential (25 December 2026) | Accepted in exchange for adding a phone without a passkey or a fingerprint check: five minutes, one use, shown on request, cancellable, and every device it adds is named and removable. |
 | Private tabs share at most their folder with AI (25 December 2026) | Replaces "send nothing": the person can still ask a general question from a private tab. |
 
 ## 5. Open questions

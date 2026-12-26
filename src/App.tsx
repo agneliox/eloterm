@@ -1,7 +1,7 @@
-// The Orbit Terminal window (RFC 0003): tabs, one or two panes per tab, the side panel, the status
+// The Orbit Terminal window (RFC 0003): tabs, split panes in each tab, the side panel, the status
 // bar and the dialogs. Real shells come from the Orbit host through the Electron bridge (RFC 0002).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react'
 import {
   Bot,
   ChevronDown,
@@ -9,6 +9,7 @@ import {
   GitBranch,
   History,
   Lock,
+  Menu,
   Moon,
   PanelRightClose,
   Plus,
@@ -32,6 +33,8 @@ import { WorkspacesDialog } from './components/WorkspacesDialog'
 import { ChangesPanel } from './components/ChangesPanel'
 import { AssistantPanel } from './components/AssistantPanel'
 import { AccountPanel } from './components/AccountPanel'
+import { MAX_PANES, branchAt, fromPanes, fromSaved, leaves, measure, moveToEdge, normalize, remove, resize, split, toSaved } from './layout'
+import type { Layout, Sash, Side } from './layout'
 import type { CommandEntry, GitStatus, Profile, TerminalAppearance, SessionInfo, SavedWorkspace, Settings, SessionStats, Tab, Workspace } from './types'
 
 type Panel = 'processes' | 'changes' | 'assistant' | 'account' | null
@@ -40,6 +43,24 @@ const AI_TOOLS = ['claude', 'codex', 'gemini', 'aider', 'opencode', 'goose', 'cu
 
 const newId = () => Math.random().toString(36).slice(2, 10)
 const DEFAULT_APPEARANCE: TerminalAppearance = { scheme: 'orbit', fontFamily: '', fontSize: 13, lineHeight: 1.25, cursorStyle: 'block', cursorBlink: true }
+
+// The smallest pane worth having, in pixels: a split or a drag that would make one smaller is refused (RFC 0003).
+const MIN_PANE = { w: 160, h: 96 }
+
+// A tab saved before layouts existed has its panes side by side; a damaged layout falls back to that too.
+function tabLayout(t: Tab, keep?: Set<string>): Layout | null {
+  try {
+    return normalize(t.layout ?? fromPanes(t.panes), keep)
+  } catch {
+    return normalize(fromPanes(t.panes), keep)
+  }
+}
+
+function withLayout(t: Tab, layout: Layout): Tab {
+  return { ...t, layout, panes: leaves(layout) }
+}
+
+const baseName = (folder: string | null | undefined, home: string) => (!folder ? '' : folder === home ? '~' : folder.split(/[\\/]/).filter(Boolean).pop() ?? folder)
 
 function stripOsc(data: string) {
   // eslint-disable-next-line no-control-regex -- removes escape sequences
@@ -71,6 +92,8 @@ export default function App() {
   const [hostDown, setHostDown] = useState(false)
   const [agentsWaiting, setAgentsWaiting] = useState<string[]>([])
   const [renaming, setRenaming] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const areaRef = useRef<HTMLElement>(null)
   const handles = useRef(new Map<string, PaneHandle>())
   // Sessions this window is creating: their tab is added by the code that created them.
   const creating = useRef(new Set<string>())
@@ -124,14 +147,63 @@ export default function App() {
 
   const findProfile = useCallback((id: string | undefined) => (id ? settings?.profiles.find((p) => p.id === id) ?? null : null), [settings])
 
-  const splitTab = useCallback(async () => {
-    if (!tab || tab.panes.length >= 2) return
+  // Opens a new terminal on one side of the focused pane, with the tab's profile, in the pane's folder (RFC 0003).
+  const splitPane = useCallback(async (side: Side) => {
+    if (!tab || !paneId) return
+    const layout = tabLayout(tab)
+    if (!layout) return
+    if (tab.panes.length >= MAX_PANES) {
+      setNotice(`A tab holds at most ${MAX_PANES} terminals. Open a new tab instead.`)
+      return
+    }
+    const area = areaRef.current?.getBoundingClientRect()
+    const rect = measure(layout).panes[paneId]
+    if (area && rect) {
+      const across = side === 'left' || side === 'right'
+      const room = across ? (area.width * rect.w) / 2 >= MIN_PANE.w : (area.height * rect.h) / 2 >= MIN_PANE.h
+      if (!room) {
+        setNotice('Not enough room to split this terminal. Make it bigger or split another one.')
+        return
+      }
+    }
     const profile = findProfile(tab.profile)
-    const info = await createSession({ name: `${tab.title} (split)`, private: tab.private, cwd: profileFolder(profile), profile })
+    const folder = profile?.kind === 'ssh' ? undefined : cwds[paneId] ?? sessions[paneId]?.cwd ?? profileFolder(profile)
+    const info = await createSession({ name: `${tab.title} (split)`, private: tab.private, cwd: folder, profile })
     if (!info) return
-    setTabs((all) => all.map((t) => (t.id === tab.id ? { ...t, panes: [...t.panes, info.id] } : t)))
+    setTabs((all) => all.map((t) => {
+      if (t.id !== tab.id) return t
+      const current = tabLayout(t)
+      return current && t.panes.includes(paneId) ? withLayout(t, split(current, paneId, info.id, side)) : withLayout(t, split(current ?? { pane: info.id }, t.panes[0] ?? info.id, info.id, side))
+    }))
     setFocusedPane(info.id)
-  }, [tab, createSession, findProfile, profileFolder])
+  }, [tab, paneId, cwds, sessions, createSession, findProfile, profileFolder])
+
+  // Moves the focused pane to an edge of its tab, across the whole width or height (RFC 0003).
+  const movePane = useCallback((side: Side) => {
+    if (!tab || !paneId || tab.panes.length < 2) return
+    setTabs((all) => all.map((t) => {
+      const layout = t.id === tab.id ? tabLayout(t) : null
+      return layout ? withLayout(t, moveToEdge(layout, paneId, side)) : t
+    }))
+  }, [tab, paneId])
+
+  // Takes the focused pane out of a split into a tab of its own, next to this one; the shell keeps running.
+  const moveToNewTab = useCallback(() => {
+    if (!tab || !paneId || tab.panes.length < 2) return
+    const rest = remove(tabLayout(tab), paneId)
+    if (!rest) return
+    const created: Tab = { id: newId(), title: sessions[paneId]?.name?.replace(/ \(split\)$/, '') || tab.title, private: tab.private, panes: [paneId], ...(tab.profile ? { profile: tab.profile } : {}) }
+    setTabs((all) => {
+      const index = all.findIndex((t) => t.id === tab.id)
+      if (index === -1) return all
+      const next = [...all]
+      next[index] = withLayout(tab, rest)
+      next.splice(index + 1, 0, created)
+      return next
+    })
+    setActiveTab(created.id)
+    setFocusedPane(paneId)
+  }, [tab, paneId, sessions])
 
   // Opens a saved workspace next to the open tabs, each terminal in its saved folder (RFC 0003).
   const openWorkspace = useCallback(async (workspace: SavedWorkspace) => {
@@ -144,7 +216,9 @@ export default function App() {
         if (info) panes.push(info.id)
       }
       if (!panes.length) continue
-      const created: Tab = { id: newId(), title: saved.title, private: false, panes, ...(profile ? { profile: profile.id } : {}) }
+      // the saved layout comes back only when every terminal started; otherwise the ones that did sit side by side
+      const layout = panes.length === saved.panes.length ? fromSaved(saved.layout, panes) : fromPanes(panes)
+      const created: Tab = withLayout({ id: newId(), title: saved.title, private: false, panes, ...(profile ? { profile: profile.id } : {}) }, layout ?? { pane: panes[0] })
       first ??= created
       setTabs((t) => [...t, created])
     }
@@ -198,7 +272,12 @@ export default function App() {
     setTabs((all) => {
       const index = all.findIndex((t) => t.panes.includes(sessionId))
       if (index === -1) return all
-      const updated = all.map((t) => (t.panes.includes(sessionId) ? { ...t, panes: t.panes.filter((p) => p !== sessionId) } : t))
+      // the pane's neighbours take its space (RFC 0003)
+      const updated = all.map((t) => {
+        if (!t.panes.includes(sessionId)) return t
+        const layout = remove(tabLayout(t), sessionId)
+        return layout ? withLayout(t, layout) : { ...t, panes: [], layout: undefined }
+      })
       const remaining = updated.filter((t) => t.panes.length > 0)
       setActiveTab((current) => {
         if (remaining.some((t) => t.id === current)) return current
@@ -226,7 +305,10 @@ export default function App() {
       setSessions(Object.fromEntries(list.map((s) => [s.id, s])))
       const live = new Set(list.map((s) => s.id))
       const saved = values.workspace?.tabs ?? []
-      const restored = saved.map((t) => ({ ...t, panes: t.panes.filter((p) => live.has(p)) })).filter((t) => t.panes.length > 0)
+      const restored = saved.flatMap((t) => {
+        const layout = tabLayout(t, live)
+        return layout ? [withLayout(t, layout)] : []
+      })
       const placed = new Set(restored.flatMap((t) => t.panes))
       for (const s of list) {
         if (!placed.has(s.id)) restored.push({ id: newId(), title: s.name, private: s.private, panes: [s.id] })
@@ -345,7 +427,17 @@ export default function App() {
       case 'move-tab-right':
         if (tab) moveTab(tab.id, tabs.findIndex((t) => t.id === tab.id) + (action === 'move-tab-left' ? -1 : 1))
         break
-      case 'split': splitTab(); break
+      case 'split':
+      case 'split-right': splitPane('right'); break
+      case 'split-left': splitPane('left'); break
+      case 'split-up': splitPane('up'); break
+      case 'split-down': splitPane('down'); break
+      case 'move-left': movePane('left'); break
+      case 'move-right': movePane('right'); break
+      case 'move-up': movePane('up'); break
+      case 'move-down': movePane('down'); break
+      case 'move-to-new-tab': moveToNewTab(); break
+      case 'close-pane': if (paneId) closePane(paneId); break
       case 'copy': handle?.copy(); break
       case 'paste': handle?.paste(); break
       case 'find': handle?.find(); break
@@ -369,7 +461,7 @@ export default function App() {
       }
       default: break
     }
-  }, [paneId, tab, tabs, activeTab, addTab, closeTab, splitTab, moveTab, bridge, dark])
+  }, [paneId, tab, tabs, activeTab, addTab, closeTab, closePane, splitPane, movePane, moveToNewTab, moveTab, bridge, dark])
 
   useEffect(() => bridge?.app.onMenu(runShortcut), [bridge, runShortcut])
 
@@ -380,6 +472,70 @@ export default function App() {
     bridge.sync.remoteStatus().then((r) => setAsking(r?.pending?.length ?? 0)).catch(() => {})
     return bridge.sync.onEvent((e) => { if (e.type === 'remote' && e.remote) setAsking(e.remote.pending.length) })
   }, [bridge])
+
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => setNotice(null), 4000)
+    return () => clearTimeout(timer)
+  }, [notice])
+
+  const setShares = useCallback((tabId: string, path: number[], sizes: number[]) => {
+    setTabs((all) => all.map((t) => {
+      const layout = t.id === tabId ? tabLayout(t) : null
+      return layout ? withLayout(t, resize(layout, path, sizes)) : t
+    }))
+  }, [])
+
+  // Dragging a divider moves the space between the two panes beside it; neither gets smaller than MIN_PANE (RFC 0003).
+  const startResize = useCallback((event: ReactMouseEvent, tabId: string, sash: Sash) => {
+    if (event.button !== 0) return
+    event.preventDefault()
+    const area = areaRef.current?.getBoundingClientRect()
+    const t = tabsRef.current.find((x) => x.id === tabId)
+    const layout = t ? tabLayout(t) : null
+    const branch = layout ? branchAt(layout, sash.path) : null
+    if (!area || !branch || 'pane' in branch) return
+    const across = sash.dir === 'row'
+    const total = across ? area.width * sash.node.w : area.height * sash.node.h
+    const start = across ? event.clientX : event.clientY
+    const sizes = branch.sizes
+    const pair = sizes[sash.index] + sizes[sash.index + 1]
+    const min = Math.min(pair / 2, (across ? MIN_PANE.w : MIN_PANE.h) / total)
+    const move = (e: MouseEvent) => {
+      const delta = ((across ? e.clientX : e.clientY) - start) / total
+      const first = Math.max(min, Math.min(pair - min, sizes[sash.index] + delta))
+      const next = [...sizes]
+      next[sash.index] = first
+      next[sash.index + 1] = pair - first
+      setShares(tabId, sash.path, next)
+    }
+    const stop = () => {
+      window.removeEventListener('mousemove', move)
+      window.removeEventListener('mouseup', stop)
+      document.body.classList.remove('resizing', 'resizing-row', 'resizing-column')
+    }
+    document.body.classList.add('resizing', `resizing-${sash.dir}`)
+    window.addEventListener('mousemove', move)
+    window.addEventListener('mouseup', stop)
+  }, [setShares])
+
+  // The same from the keyboard (arrow keys on a focused divider), and a double-click shares the space evenly.
+  const nudgeSash = useCallback((tabId: string, sash: Sash, step: number) => {
+    const t = tabsRef.current.find((x) => x.id === tabId)
+    const layout = t ? tabLayout(t) : null
+    const branch = layout ? branchAt(layout, sash.path) : null
+    if (!branch || 'pane' in branch) return
+    if (step === 0) {
+      setShares(tabId, sash.path, branch.sizes.map(() => 1 / branch.sizes.length))
+      return
+    }
+    const pair = branch.sizes[sash.index] + branch.sizes[sash.index + 1]
+    const first = Math.max(pair * 0.1, Math.min(pair * 0.9, branch.sizes[sash.index] + step))
+    const next = [...branch.sizes]
+    next[sash.index] = first
+    next[sash.index + 1] = pair - first
+    setShares(tabId, sash.path, next)
+  }, [setShares])
 
   const registerHandle = useCallback((id: string, handle: PaneHandle | null) => {
     if (handle) handles.current.set(id, handle)
@@ -418,7 +574,14 @@ export default function App() {
   return (
     <main className={dark ? 'app dark' : 'app'} style={terminalBackground}>
       <aside className="rail" aria-label="Workspace navigation">
-        <span className="brand-mark" aria-label="Orbit Terminal"><TerminalSquare size={18} strokeWidth={2.2} /></span>
+        {/* the menu lives here instead of a menu bar, as in code editors; macOS keeps its menu at the top of the screen (RFC 0004) */}
+        {bridge.platform === 'darwin' ? (
+          <span className="brand-mark" aria-label="Orbit Terminal"><TerminalSquare size={18} strokeWidth={2.2} /></span>
+        ) : (
+          <button className="rail-button" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); bridge.app.popupMenu('app', r.left, r.bottom + 2) }} aria-label="Application menu" aria-haspopup="menu" title="Menu: File, Edit, View, Terminal, Help">
+            <Menu size={18} />
+          </button>
+        )}
         <div className="rail-spacer" />
         <button className={panel === 'processes' ? 'rail-button active' : 'rail-button'} onClick={() => setPanel(panel === 'processes' ? null : 'processes')} aria-label="Processes" title="Processes">
           <TerminalSquare size={18} />
@@ -504,7 +667,7 @@ export default function App() {
             </div>
           </div>
           <div className="top-actions">
-            <button className={tab && tab.panes.length > 1 ? 'icon-button active' : 'icon-button'} onClick={splitTab} aria-label="Split terminal" title="Split terminal (Ctrl+Shift+D)">
+            <button className={tab && tab.panes.length > 1 ? 'icon-button active' : 'icon-button'} onClick={() => splitPane('right')} onContextMenu={(e) => { e.preventDefault(); bridge.app.popupMenu('pane', e.clientX, e.clientY) }} aria-label="Split terminal" title="Split right (Ctrl+Shift+D); Split down (Ctrl+Shift+E); right-click for more">
               <Columns2 size={16} />
             </button>
             <button className="icon-button" onClick={() => runShortcut('toggle-theme')} aria-label="Toggle theme" title="Toggle theme">
@@ -542,30 +705,66 @@ export default function App() {
             <button className="text-button" onClick={() => bridge?.ai.agents('deny', name)}>Deny</button>
           </div>
         ))}
+        {notice && <div className="banner subtle" role="status"><div>{notice}</div><button className="text-button" onClick={() => setNotice(null)}>Dismiss</button></div>}
         {hostDown && <div className="banner warning">Lost the connection to the Orbit host. Reconnecting…</div>}
 
         <div className={panel ? 'main-grid' : 'main-grid no-panel'}>
-          <section className={tab && tab.panes.length > 1 ? 'terminal-area split' : 'terminal-area'}>
-            {tabs.map((t) => (
-              <div key={t.id} className="tab-panes" hidden={t.id !== activeTab}>
-                {t.panes.map((id, index) => (
-                  <TerminalPane
-                    key={id}
-                    sessionId={id}
-                    title={`${sessions[id]?.shell ?? 'shell'}${index > 0 ? ' (split)' : ''}`}
-                    dark={dark}
-                    appearance={appearance}
-                    focused={t.id === activeTab && id === paneId}
-                    ctrlR={settings?.history.ctrlR ?? true}
-                    onFocus={() => setFocusedPane(id)}
-                    onShortcut={runShortcut}
-                    onMarkClick={(entry, x, y) => setMarkMenu({ entry, x, y })}
-                    onClose={t.panes.length > 1 ? () => closePane(id) : undefined}
-                    registerHandle={registerHandle}
-                  />
-                ))}
-              </div>
-            ))}
+          <section ref={areaRef} className={tab && tab.panes.length > 1 ? 'terminal-area split' : 'terminal-area'}>
+            {tabs.map((t) => {
+              const layout = tabLayout(t)
+              if (!layout) return null
+              const { panes, sashes } = measure(layout)
+              const pct = (n: number) => `${n * 100}%`
+              return (
+                <div key={t.id} className="tab-panes" hidden={t.id !== activeTab}>
+                  {/* panes keep one order in the page whatever the layout, so moving one never restarts its terminal */}
+                  {[...t.panes].sort().map((id) => {
+                    const r = panes[id]
+                    if (!r) return null
+                    const edges = `${r.x > 0.0001 ? ' edge-left' : ''}${r.y > 0.0001 ? ' edge-top' : ''}`
+                    return (
+                      <div key={id} className={`pane-slot${edges}`} style={{ left: pct(r.x), top: pct(r.y), width: pct(r.w), height: pct(r.h) }}>
+                        <TerminalPane
+                          sessionId={id}
+                          title={[sessions[id]?.shell ?? 'shell', t.panes.length > 1 ? baseName(cwds[id] ?? sessions[id]?.cwd, home) : ''].filter(Boolean).join(' · ')}
+                          dark={dark}
+                          appearance={appearance}
+                          focused={t.id === activeTab && id === paneId}
+                          ctrlR={settings?.history.ctrlR ?? true}
+                          onFocus={() => setFocusedPane(id)}
+                          onShortcut={runShortcut}
+                          onMarkClick={(entry, x, y) => setMarkMenu({ entry, x, y })}
+                          onClose={t.panes.length > 1 ? () => closePane(id) : undefined}
+                          onMenu={(x, y) => bridge.app.popupMenu('pane', x, y)}
+                          registerHandle={registerHandle}
+                        />
+                      </div>
+                    )
+                  })}
+                  {sashes.map((sash) => (
+                    <div
+                      key={`${sash.path.join('.')}:${sash.index}`}
+                      className={`sash ${sash.dir}`}
+                      role="separator"
+                      tabIndex={0}
+                      aria-orientation={sash.dir === 'row' ? 'vertical' : 'horizontal'}
+                      aria-label="Resize terminals"
+                      title="Drag to resize; double-click to share evenly"
+                      style={sash.dir === 'row'
+                        ? { left: pct(sash.rect.x), top: pct(sash.rect.y), height: pct(sash.rect.h) }
+                        : { left: pct(sash.rect.x), top: pct(sash.rect.y), width: pct(sash.rect.w) }}
+                      onMouseDown={(e) => startResize(e, t.id, sash)}
+                      onDoubleClick={() => nudgeSash(t.id, sash, 0)}
+                      onKeyDown={(e) => {
+                        const keys: Record<string, number> = sash.dir === 'row' ? { ArrowLeft: -0.05, ArrowRight: 0.05 } : { ArrowUp: -0.05, ArrowDown: 0.05 }
+                        const step = keys[e.key]
+                        if (step) { e.preventDefault(); nudgeSash(t.id, sash, step) }
+                      }}
+                    />
+                  ))}
+                </div>
+              )
+            })}
           </section>
 
           {panel === 'processes' && <ProcessPanel sessionId={paneId} commands={paneId ? commands[paneId] ?? [] : []} onRun={putOnLine} />}
@@ -605,7 +804,10 @@ export default function App() {
       {showWorkspaces && (
         <WorkspacesDialog
           home={home}
-          current={tabs.map((t) => ({ title: t.title, private: t.private, profile: t.profile, panes: t.panes.map((p) => ({ cwd: cwds[p] ?? sessions[p]?.cwd ?? null })) }))}
+          current={tabs.map((t) => {
+            const layout = tabLayout(t)
+            return { title: t.title, private: t.private, profile: t.profile, panes: t.panes.map((p) => ({ cwd: cwds[p] ?? sessions[p]?.cwd ?? null })), ...(layout && t.panes.length > 1 ? { layout: toSaved(layout, t.panes) } : {}) }
+          })}
           syncing={Boolean(settings?.sync.enabled && settings.sync.kinds.workspaces)}
           onOpen={(w) => { setShowWorkspaces(false); openWorkspace(w) }}
           onClose={() => setShowWorkspaces(false)}

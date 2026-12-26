@@ -74,8 +74,26 @@ test('saved workspaces: same name replaces, private tabs are skipped, newer wins
   const store = new WorkspaceStore(dir)
   assert.throws(() => store.save('only private', [{ title: 'p', private: true, panes: [{ cwd: '/x' }] }]), /private tabs are never saved/)
   assert.throws(() => store.save('  ', [{ title: 'a', private: false, panes: [{ cwd: '/a' }] }]), /name/)
-  const first = store.save('Web', [{ title: 'a', private: false, panes: [{ cwd: '/a' }, { cwd: '/b' }, { cwd: '/c' }] }])
-  assert.equal(first.tabs[0].panes.length, 2, 'at most two panes per tab')
+  const nine = Array.from({ length: 9 }, (_, i) => ({ cwd: `/p${i}` }))
+  const capped = store.save('many', [{ title: 'a', private: false, panes: nine }])
+  assert.equal(capped.tabs[0].panes.length, 8, 'at most eight panes per tab')
+  store.delete(capped.id)
+  // the split layout is kept when it names each pane once, and dropped otherwise (it can arrive through sync)
+  const layout = { dir: 'row', children: [{ pane: 0 }, { dir: 'column', children: [{ pane: 1 }, { pane: 2 }], sizes: [0.5, 0.5] }], sizes: [0.4, 0.6] }
+  const first = store.save('Web', [{ title: 'a', private: false, panes: [{ cwd: '/a' }, { cwd: '/b' }, { cwd: '/c' }], layout }])
+  assert.equal(first.tabs[0].panes.length, 3)
+  assert.deepEqual(first.tabs[0].layout, layout)
+  const { normalise } = require('../electron/features/workspaces.cjs')
+  const panes = [{ cwd: '/a' }, { cwd: '/b' }]
+  for (const bad of [
+    { dir: 'row', children: [{ pane: 0 }, { pane: 0 }], sizes: [0.5, 0.5] },
+    { dir: 'row', children: [{ pane: 0 }, { pane: 5 }], sizes: [0.5, 0.5] },
+    { dir: 'diagonal', children: [{ pane: 0 }, { pane: 1 }], sizes: [0.5, 0.5] },
+    { dir: 'row', children: [{ pane: 0 }, { pane: 1 }], sizes: [0.5] },
+    { dir: 'row', children: [{ pane: 0 }], sizes: [1] },
+    { pane: 0 },
+    'row',
+  ]) assert.equal(normalise([{ title: 'x', panes, layout: bad }])[0].layout, undefined, JSON.stringify(bad))
   const again = store.save('web', [{ title: 'b', private: false, profile: 'p-build', panes: [{ cwd: null }] }])
   assert.equal(again.tabs[0].profile, 'p-build', 'the profile a tab was opened with is kept')
   assert.equal(again.id, first.id)

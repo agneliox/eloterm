@@ -7,7 +7,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import { SearchAddon } from '@xterm/addon-search'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import '@xterm/xterm/css/xterm.css'
-import { ChevronDown, ChevronUp, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Columns2, X } from 'lucide-react'
 import { onHostEvent, orbit, formatDuration } from '../bus'
 import { fontStack, terminalTheme } from '../theme'
 import type { TerminalAppearance } from '../types'
@@ -32,6 +32,8 @@ type Props = {
   onShortcut: (action: string) => void
   onMarkClick: (entry: CommandEntry, x: number, y: number) => void
   onClose?: () => void
+  // opens Split & Move for this pane at a point in the window (RFC 0003)
+  onMenu: (x: number, y: number) => void
   registerHandle: (sessionId: string, handle: PaneHandle | null) => void
 }
 
@@ -40,7 +42,7 @@ function appShortcut(event: KeyboardEvent, ctrlR: boolean): string | null {
   if (event.type !== 'keydown') return null
   const key = event.key.toLowerCase()
   if (event.ctrlKey && event.shiftKey) {
-    const map: Record<string, string> = { t: 'new-tab', w: 'close-tab', d: 'split', c: 'copy', v: 'paste', f: 'find', b: 'toggle-panel', a: 'assistant', g: 'changes', p: 'new-private-tab', r: 'history', o: 'workspaces' }
+    const map: Record<string, string> = { t: 'new-tab', w: 'close-tab', d: 'split-right', e: 'split-down', c: 'copy', v: 'paste', f: 'find', b: 'toggle-panel', a: 'assistant', g: 'changes', p: 'new-private-tab', r: 'history', o: 'workspaces' }
     if (map[key]) return map[key]
   }
   if (event.ctrlKey && key === 'tab') return event.shiftKey ? 'previous-tab' : 'next-tab'
@@ -51,7 +53,7 @@ function appShortcut(event: KeyboardEvent, ctrlR: boolean): string | null {
   return null
 }
 
-export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrlR, onFocus, onShortcut, onMarkClick, onClose, registerHandle }: Props) {
+export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrlR, onFocus, onShortcut, onMarkClick, onClose, onMenu, registerHandle }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
   const searchRef = useRef<SearchAddon | null>(null)
@@ -221,9 +223,18 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
 
   return (
     <div className={focused ? 'pane focused' : 'pane'} onMouseDown={onFocus}>
-      <div className="pane-title">
-        <span>{title}</span>
+      <div className="pane-title" onContextMenu={(e) => { e.preventDefault(); onFocus(); onMenu(e.clientX, e.clientY) }}>
+        <span className="pane-name">{title}</span>
         {readOnly && <span className="pane-note">Another device is typing · type to take control</span>}
+        <button
+          className="pane-action"
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => { onFocus(); const r = e.currentTarget.getBoundingClientRect(); onMenu(r.left, r.bottom + 2) }}
+          aria-label="Split and move"
+          title="Split and move (right-click the title too)"
+        >
+          <Columns2 size={14} />
+        </button>
         {onClose && (
           <button className="pane-action" onClick={onClose} aria-label="Close pane" title="Close pane">
             <X size={14} />

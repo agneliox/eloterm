@@ -1,15 +1,34 @@
 // The web client (RFC 0009 part B): sign in to the Orbit service from any browser, pick one of your machines that is
 // sharing its sessions, and open its terminals through the relay, end-to-end encrypted. The machine asks its owner to
-// allow this browser the first time; both screens show fingerprints to compare.
+// allow this browser the first time; both screens show fingerprints to compare. Scanning the machine's pairing QR code
+// does both steps at once: it signs this browser in and lets it in, once.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import { darkTerminal, terminalFont } from '../theme'
-import { b64, fingerprint, loadIdentity, nonce, pkceChallenge, random, sessionChannel } from './e2e'
+import { b64, fingerprint, keyTag, loadIdentity, nonce, pairProof, pkceChallenge, random, sessionChannel } from './e2e'
 import type { SessionInfo } from '../types'
 
 type Host = { id: string; name: string }
+type Pairing = { link: string; hostId: string; secret: string; hostKey: string }
+
+// The pairing QR code opens /web/#pair=<link>.<machine>.<secret>.<tag of the machine's key> (RFC 0009). Read once, when the page
+// loads, and taken out of the address bar at once, so it is not kept in history or shared by accident.
+const PAIRING: Pairing | null = (() => {
+  const match = /^#pair=([\w-]+)\.([\w-]+)\.([\w-]+)\.([\w-]+)$/.exec(location.hash)
+  if (!location.hash.startsWith('#pair=')) return null
+  history.replaceState(null, '', location.pathname + location.search)
+  return match ? { link: match[1], hostId: match[2], secret: match[3], hostKey: match[4] } : null
+})()
+
+function deviceName() {
+  const ua = navigator.userAgent
+  if (/iPhone/.test(ua)) return 'iPhone'
+  if (/iPad/.test(ua)) return 'iPad'
+  if (/Android/.test(ua)) return /Mobile/.test(ua) ? 'Android phone' : 'Android tablet'
+  return `Browser (${navigator.platform || 'web'})`
+}
 type Connection = {
   request: <T = unknown>(message: Record<string, unknown>) => Promise<T>
   onEvent: (cb: (event: Record<string, unknown>) => void) => () => void
@@ -50,7 +69,7 @@ async function finishSignIn() {
 }
 
 // Opens an encrypted channel to a host through the relay.
-async function connect(host: Host, onState: (state: { phase: string; hostFingerprint?: string; myFingerprint?: string; message?: string }) => void): Promise<Connection> {
+async function connect(host: Host, onState: (state: { phase: string; hostFingerprint?: string; myFingerprint?: string; message?: string }) => void, pairing?: Pairing | null): Promise<Connection> {
   const identity = await loadIdentity()
   const myFingerprint = await fingerprint(identity.publicKey)
   const ws = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/relay`)
@@ -70,7 +89,8 @@ async function connect(host: Host, onState: (state: { phase: string; hostFingerp
     ws.onmessage = async (event) => {
       const message = JSON.parse(event.data)
       if (message.t === 'ready') {
-        ws.send(JSON.stringify({ t: 'data', payload: JSON.stringify({ t: 'hello', publicKey: identity.publicKey, nonce: viewerNonce, name: 'Browser' }) }))
+        const pair = pairing ? await pairProof(pairing.secret, identity.publicKey) : undefined
+        ws.send(JSON.stringify({ t: 'data', payload: JSON.stringify({ t: 'hello', publicKey: identity.publicKey, nonce: viewerNonce, name: 'Browser', ...(pair ? { pair } : {}) }) }))
         return
       }
       if (message.t !== 'data') return
@@ -87,6 +107,12 @@ async function connect(host: Host, onState: (state: { phase: string; hostFingerp
         return
       }
       const hello = JSON.parse(payload)
+      // the QR code carried the machine's key: anything else answering is not the machine that showed it
+      if (pairing && (hello.t === 'waiting' || hello.t === 'welcome') && (await keyTag(hello.publicKey)) !== pairing.hostKey) {
+        onState({ phase: 'denied', message: 'This is not the computer whose QR code you scanned. Stopped, to be safe.' })
+        ws.close()
+        return
+      }
       if (hello.t === 'waiting') {
         onState({ phase: 'waiting', hostFingerprint: await fingerprint(hello.publicKey), myFingerprint })
       } else if (hello.t === 'denied') {
@@ -95,7 +121,8 @@ async function connect(host: Host, onState: (state: { phase: string; hostFingerp
       } else if (hello.t === 'welcome') {
         // the host's key is pinned after the first welcome; a different key means something is in the middle
         const pins = JSON.parse(localStorage.getItem('orbit.hostKeys') || '{}')
-        if (pins[host.id] && pins[host.id] !== hello.publicKey) {
+        // a key that came in the scanned QR code is trusted over an older pin
+        if (pins[host.id] && pins[host.id] !== hello.publicKey && !pairing) {
           onState({ phase: 'denied', message: 'This machine\'s key changed since last time. Stopped, to be safe. Check the fingerprint on the machine.' })
           ws.close()
           return
@@ -216,10 +243,10 @@ export function WebApp() {
     if (signedIn) void Promise.resolve().then(loadHosts)
   }, [signedIn, loadHosts])
 
-  const open = async (host: Host) => {
+  const open = useCallback(async (host: Host, pairing?: Pairing | null) => {
     setError(null)
     try {
-      const c = await connect(host, setState)
+      const c = await connect(host, setState, pairing)
       setConnection(c)
       const list = await c.request<SessionInfo[]>({ t: 'list' })
       setSessions(list)
@@ -228,6 +255,34 @@ export function WebApp() {
     } catch (e) {
       setError((e as Error).message)
     }
+  }, [])
+
+  // Scanned the pairing QR code: sign in with its one-time link unless already in that account, then open the machine.
+  const paired = useRef(false)
+  useEffect(() => {
+    if (!PAIRING || paired.current) return
+    paired.current = true
+    const pairing = PAIRING
+    ;(async () => {
+      let mine = localStorage.getItem('orbit.token') ? await api<Host[]>('GET', '/hosts').catch(() => null) : null
+      if (!mine?.some((h) => h.id === pairing.hostId)) {
+        const result = await api<{ token: string }>('POST', '/auth/device-link/redeem', { code: pairing.link, device_name: deviceName() })
+        localStorage.setItem('orbit.token', result.token)
+        mine = await api<Host[]>('GET', '/hosts')
+      }
+      setSignedIn(true)
+      setHosts(mine)
+      await open(mine.find((h) => h.id === pairing.hostId) ?? { id: pairing.hostId, name: 'your computer' }, pairing)
+    })().catch((e: Error) => setError(e.message))
+  }, [open])
+
+  if (PAIRING && !connection && !error && state?.phase !== 'denied' && state?.phase !== 'closed') {
+    return (
+      <main className="web-center">
+        <h1>Orbit Terminal</h1>
+        <p>Pairing with your computer from the QR code…</p>
+      </main>
+    )
   }
 
   if (!signedIn) {

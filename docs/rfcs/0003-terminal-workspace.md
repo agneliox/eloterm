@@ -3,12 +3,12 @@
 - **Status**: Accepted; built with real shells (25 December 2026)
 - **Module**: Terminal workspace (tabs, panes, process panel, status bar, shortcuts)
 - **Needs**: RFC 0002 (the Orbit host and its pseudo-terminals)
-- **Updated**: 25 December 2026 (the folder follows cd without shell integration)
+- **Updated**: 25 December 2026 (Split & Move: up to eight panes per tab in any arrangement, resizable; the menu in the rail)
 
 ## 1. Summary
 
-The terminal workspace is the main window: tabs across the top, one or two terminal panes per tab, a side panel on the
-right and a status bar at the bottom. Every pane is a real shell running in the Orbit host, so tabs and their output
+The terminal workspace is the main window: tabs across the top, up to eight terminal panes per tab split in any
+arrangement, a side panel on the right and a status bar at the bottom. Every pane is a real shell running in the Orbit host, so tabs and their output
 come back after the window closes and reopens.
 
 ## 2. Specification
@@ -17,10 +17,10 @@ come back after the window closes and reopens.
 
 | Part | What it does |
 | --- | --- |
-| Side rail | Brand mark; **Processes**, **Search history**, **Changes**, **Assistant** switch the side panel or open a dialog; **Account and sync** and **Settings** at the bottom. |
+| Side rail | **Menu** (≡) at the top opens the window's menu (File, Edit, View, Terminal, Help), which has no menu bar of its own (RFC 0004); macOS shows the brand mark there and keeps its menu at the top of the screen. **Processes**, **Search history**, **Changes**, **Assistant** switch the side panel or open a dialog; **Account and sync** and **Settings** at the bottom. |
 | Tabs | One tab per terminal. **New terminal** (+) opens a shell in the focused pane's folder. A dot shows a running command; a lock marks a private tab; a robot marks a tab running an AI tool (RFC 0008). A server icon marks an SSH tab. Double-click the title (or File → **Rename Terminal…**) to rename it: Enter keeps the name, Esc cancels. Drag a tab, or press Ctrl+Shift+PageUp / PageDown, to move it. × closes the tab and ends its shells. The arrow next to + opens a **private terminal** or a **profile**, with **Manage profiles…**. |
-| Top actions | **Split terminal**, **Toggle theme**, **Toggle side panel**. |
-| Panes | Each pane is its own shell, with a title, **Find** (Ctrl+Shift+F) and, for a second pane, ×. **Split terminal** opens a second shell in the same folder, side by side. |
+| Top actions | **Split terminal** (splits right; right-click for Split & Move), **Toggle theme**, **Toggle side panel**. |
+| Panes | Each pane is its own shell, with a title (the shell and, in a split, its folder), **Find** (Ctrl+Shift+F), **Split and move** and, when the tab has more than one pane, ×. Right-clicking the title opens Split & Move too. Drag the line between two panes to share the space differently, or focus it and use the arrow keys; double-click it to share evenly. |
 | Side panel | **Processes** (below), **Changes** (RFC 0007), **Assistant** (RFC 0008) or **Account and sync** (RFC 0005, RFC 0009). |
 | Status bar | Branch and changes (RFC 0007), shell, encoding, "shell integration off" or "private" when they apply, the AI tool running, and the focused pane's folder. |
 
@@ -33,7 +33,7 @@ with copy and put-on-the-line buttons.
 | Keys | Action |
 | --- | --- |
 | Ctrl+Shift+T / Ctrl+Shift+P | New terminal / new private terminal |
-| Ctrl+Shift+D | Split terminal |
+| Ctrl+Shift+D / Ctrl+Shift+E | Split right / split down |
 | Ctrl+Shift+W | Close terminal |
 | Ctrl+Shift+PageUp / Ctrl+Shift+PageDown | Move the tab left / right |
 | Ctrl+Shift+O | Workspaces (save the open tabs, open a saved set) |
@@ -52,7 +52,7 @@ All other keys go to the shell.
 - When a tab closes, the selection moves to its neighbour.
 - Tabs, splits and the active tab are saved; reopening the window reattaches to the sessions still running in the host
   and replays their output. Sessions started outside the window (an agent, RFC 0008) get a tab of their own.
-- **Saved workspaces** (File → **Workspaces…**): **Save open tabs** stores the tabs, their splits and each pane's folder
+- **Saved workspaces** (File → **Workspaces…**): **Save open tabs** stores the tabs, how their panes are split and each pane's folder
   under a name (the same name replaces the earlier one). **Open** adds them next to the open tabs, each terminal started
   in its saved folder; a folder that no longer exists falls back to the home folder. Private tabs are never saved
   (RFC 0010). Saved workspaces sync to the person's other devices when sync is on (RFC 0009).
@@ -64,6 +64,14 @@ All other keys go to the shell.
   and Orbit keeps none (RFC 0010). The status bar shows `ssh <destination>`. Orbit's shell integration is not
   installed on the remote machine, so an SSH tab has no command marks or history. Profiles sync with the settings
   (RFC 0009).
+- **Split & Move** (Terminal menu, the pane's **Split and move** button, a right-click on its title): **Split Up**,
+  **Split Down**, **Split Left**, **Split Right** open a new shell on that side of the focused pane, in its folder and
+  with the tab's profile; the focused pane gives up half of its space. **Move Above**, **Move Below**, **Move Left**,
+  **Move Right** move the focused pane to that edge of the tab, across its whole width or height. **Move into New
+  Tab** gives it a tab of its own, its shell still running. **Close Pane** ends that shell; its neighbours take the
+  space.
+- A tab holds at most eight panes, and no split or drag makes a pane smaller than 160 × 96 pixels; a split with no
+  room is refused with a note saying why. Closing the last pane of a tab closes the tab.
 - If the connection to the host drops, a banner says so and the window reconnects (restarting the host if needed).
 - Output is announced to screen readers by xterm.js's own accessibility layer.
 
@@ -85,9 +93,20 @@ All other keys go to the shell.
   refused; a shell profile runs its own program) and in the real window (import from `~/.ssh/config`, a shell profile,
   both opened from the menu, moved with Ctrl+Shift+PageUp and by dragging).
 
+- *Built (25 December 2026):* Split & Move: a layout tree per tab (any arrangement of up to eight panes), the four
+  splits and four moves, Move into New Tab, Close Pane, resizable dividers (mouse and keyboard), the room check, splits
+  in saved workspaces, and the menu opened from the rail instead of a menu bar. Checked with
+  `tests/split.unit.test.cjs` (splitting on each side, moving to an edge, closing, resizing, saving and restoring),
+  `tests/unit.test.cjs` (the saved layout is checked before it is stored, as it can arrive through sync) and
+  `tests/layout.test.cjs` (real Ctrl+Shift+D and Ctrl+Shift+E presses in the real window; the panes tile the tab
+  without overlapping, each terminal fits its pane, a divider drags 120 px, a split with no room is refused, closing a
+  pane gives its space back), plus smoke screenshots in both themes.
+
 **Where the code lives**
 
 - Window and workspace state (`src/App.tsx`): tabs, panes, side panel, shortcuts, saved layout.
+- Split layout (`src/layout.ts`): the tree, splitting, moving, closing, resizing and measuring; Split & Move menus and the
+  menu shown from the rail in `electron/main.cjs` (`splitItems`, `app:popup-menu`).
 - Saved workspaces: store `electron/features/workspaces.cjs` (`workspaces.json` in the data folder), dialog
   `src/components/WorkspacesDialog.tsx`, opening in `src/App.tsx` (`openWorkspace`).
 - Profiles: `electron/lib/profiles.cjs` (checks, the ssh command line, `~/.ssh/config`), started by
@@ -114,6 +133,10 @@ All other keys go to the shell.
 | SSH is a profile that runs the person's own ssh in an ordinary tab (25 December 2026) | Answers the open question. The person's ssh already knows their keys, agent, config and known hosts; Orbit holding SSH secrets or speaking the protocol itself would add risk for nothing. The destination goes after `--` and values that start with `-` are refused, so a profile, which can arrive through sync, can never add ssh options. |
 | Imported SSH hosts keep their alias (25 December 2026) | Connecting by alias lets ssh apply everything in `~/.ssh/config`; copying the settings into Orbit would drift from it. |
 | Tabs move by drag and from the keyboard (25 December 2026) | Dragging for the mouse; Ctrl+Shift+PageUp / PageDown, as in other terminals, for the keyboard. |
+| Splits are a tree in each tab (25 December 2026) | Replaces "a second shell side by side": any pane can split up, down, left or right, as in code editors. The tab keeps the list of its sessions next to the tree, so older layouts (a list only) restore as a row. Panes are placed on top of the tab rather than nested, so moving one never restarts its terminal. |
+| Move goes to an edge of the tab (25 December 2026) | Editors move a file to a new group beside the current one; a terminal pane already fills its group, so Move Left and the others take the pane to that edge of the tab, across its whole height or width. Move into New Tab takes it out of the split, its shell still running. |
+| At most eight panes, none under 160 × 96 pixels (25 December 2026) | A pane smaller than that shows too few columns to use. A split with no room says so rather than doing nothing. |
+| Saved splits name panes by place (25 December 2026) | A saved workspace starts new shells, so its layout refers to the first, second… pane rather than to sessions; a layout that does not name each pane once is dropped and the panes open side by side. |
 | The folder comes from the shell when it reports one, otherwise from the system (25 December 2026) | Shell integration reports the folder with each prompt, which also works over SSH. Without it, the host reads the shell's current folder from the system at each sample; before, the starting folder stuck after the first `cd`, so the status bar and the Changes panel showed the wrong folder. |
 
 ## 5. Open questions

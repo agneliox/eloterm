@@ -13,6 +13,9 @@
   --accent-soft: #dcece7;
   --warning: #c27832;
   --danger: #b83a3a;
+  /* QR codes stay dark on light in both themes: phone cameras read inverted codes badly (RFC 0004) */
+  --qr-ink: #111516;
+  --qr-paper: #ffffff;
   --mono: "IBM Plex Mono", "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
 
   color-scheme: light;
@@ -39,6 +42,9 @@
   --accent-soft: #203a35;
   --warning: #dfa061;
   --danger: #e06c6c;
+  /* QR codes stay dark on light in both themes: phone cameras read inverted codes badly (RFC 0004) */
+  --qr-ink: #111516;
+  --qr-paper: #ffffff;
 
   color-scheme: dark;
 }
@@ -245,13 +251,43 @@
 }
 
 .tab-panes {
+  position: relative;
   flex: 1;
   min-width: 0;
   min-height: 0;
-  display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
+  overflow: hidden;
 }
+
+/* each pane takes the place its tab's layout gives it (RFC 0003); the line between two panes is the border of the one
+   to the right or below, and the divider you drag sits over it */
+.pane-slot {
+  position: absolute;
+  /* xterm's own layers stay inside the pane, under the dividers */
+  isolation: isolate;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.pane-slot > .pane { flex: 1; }
+.pane-slot.edge-left { border-left: 1px solid var(--line); }
+.pane-slot.edge-top { border-top: 1px solid var(--line); }
+
+.sash {
+  position: absolute;
+  z-index: 4;
+  background: transparent;
+  transition: background-color 120ms ease 80ms;
+}
+
+.sash.row { width: 4px; margin-left: -2px; cursor: col-resize; }
+.sash.column { height: 4px; margin-top: -2px; cursor: row-resize; }
+.sash:hover,
+.sash:focus-visible { background: var(--accent); outline: none; }
+
+body.resizing { user-select: none; }
+body.resizing-row, body.resizing-row * { cursor: col-resize !important; }
+body.resizing-column, body.resizing-column * { cursor: row-resize !important; }
 
 .tab-panes[hidden] { display: none; }
 
@@ -264,7 +300,6 @@
   background: var(--terminal);
 }
 
-.pane + .pane { border-left: 1px solid var(--line); }
 
 .pane-title {
   height: 30px;
@@ -280,7 +315,9 @@
 }
 
 .pane.focused .pane-title { color: var(--text); }
-.pane-title .pane-action { margin-left: auto; }
+.pane-title { gap: 4px; }
+.pane-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pane-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pane-note { color: var(--warning); font-family: inherit; }
 
 .pane-action {
@@ -931,3 +968,16 @@ textarea:focus-visible {
 .key-entry { display: grid; gap: 6px; margin-top: 8px; }
 .text-button.danger { color: var(--danger); }
 .account-panel code { font-family: var(--mono); }
+
+/* ---- QR code (pairing a device, code sign-in) ---- */
+.qr {
+  display: block;
+  width: 216px;
+  height: 216px;
+  margin: 8px 0;
+  border-radius: 6px;
+  background: var(--qr-paper);
+}
+.qr path { fill: var(--qr-ink); }
+.qr rect { fill: var(--qr-paper); }
+.pairing { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
