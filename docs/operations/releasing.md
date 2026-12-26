@@ -63,7 +63,7 @@ npm run build && npx electron-builder --linux AppImage deb --publish always
 On macOS (dmg and zip, plus `latest-mac.yml`; the zip is what updates use):
 
 ```bash
-npm run build && npx electron-builder --mac dmg zip --publish always
+npm run build && npx electron-builder --mac dmg zip --arm64 --x64 --publish always
 ```
 
 On Windows (the NSIS installer, plus `latest.yml`):
@@ -79,6 +79,17 @@ Without `--publish always`, the same commands build into `release/` and upload n
 On GitHub, open the draft release, check that every system's files and its `latest*.yml` are there, write the notes,
 and publish it. Installed copies with automatic checks on find it within six hours, or at once with
 Help → Check for Updates.
+
+## The files of a release
+
+| File | For |
+| --- | --- |
+| `orbit-terminal-<version>-x86_64.AppImage` | Linux, any distribution; updates itself |
+| `orbit-terminal-<version>-amd64.deb` | Debian and Ubuntu; updated with the package manager |
+| `orbit-terminal-<version>-arm64.dmg`, `orbit-terminal-<version>-x64.dmg` | macOS on Apple silicon and on Intel |
+| `orbit-terminal-<version>-arm64.zip`, `orbit-terminal-<version>-x64.zip` | What macOS updates download |
+| `orbit-terminal-setup-<version>-x64.exe` | Windows installer; updates itself |
+| `latest-linux.yml`, `latest-mac.yml`, `latest.yml` | What installed copies read to find the new version |
 
 ## What each install does
 

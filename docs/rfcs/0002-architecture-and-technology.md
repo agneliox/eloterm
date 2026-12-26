@@ -50,7 +50,7 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
 - **Packaging**: `electron-builder`, app ID `com.orbit.terminal`, output in `release/`. Linux: AppImage and deb
   (`npm run electron:build:linux`; the deb depends on `libsecret-tools`, which provides `secret-tool` for the keychain,
   besides Electron's usual libraries; an AppImage cannot declare it, so a missing `secret-tool` says what to install), or an unpacked folder for quick checks (`npm run electron:build`). macOS: dmg
-  (with a zip for updates; `npm run electron:build:mac`, built on a Mac). Windows: an NSIS installer for the current user
+  for Apple silicon and Intel (with a zip for updates; `npm run electron:build:mac`, built on a Mac). Windows: an NSIS installer for the current user
   (`npm run electron:build:win`, built on Windows). Each package registers the `orbit://` link (RFC 0005) and carries the app icon
   (`build/icon.svg`, the rail's brand mark; `build/icon.png` is rendered from it at 1024 px). A build is
   made on the system it is for, because node-pty is compiled for it.
@@ -132,6 +132,7 @@ Orbit host (Electron binary run as Node) ── node-pty ──► shell (bash, 
 | The .deb depends on libsecret-tools (26 December 2026) | The keychain on Linux runs `secret-tool` (RFC 0010); without it, keys and sign-in cannot be saved. electron-builder's own list replaced by the same list plus `libsecret-tools`. Checked with `dpkg-deb -f … Depends`. |
 | Updates through electron-updater from GitHub Releases (26 December 2026) | The packaging tool's own updater: no server of ours, and the update files are made by the same build. Self-updating installs download and install; the .deb is left to the package manager, which owns it. Checks wait for consent (RFC 0010). |
 | Releases built by GitHub Actions on each system (26 December 2026) | node-pty must be compiled on the system it runs on, and GitHub has Linux, macOS and Windows machines. The release stays a draft until a person publishes it, so a broken build never reaches installed copies. |
+| Package names without spaces, macOS for both chips (26 December 2026) | `orbit-terminal-<version>-<arch>`: the name in `latest*.yml` is then the name of the uploaded file (GitHub turns spaces into dots). macOS gets an Apple silicon and an Intel build. Checked: the Linux packages built and the AppImage ran here, its host reporting its version. |
 | The host is not restarted by an update (26 December 2026) | Restarting it would end the person's sessions; instead the window notices a different host version and offers the restart. |
 
 *Proposed (25 December 2026):*

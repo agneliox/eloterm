@@ -94,7 +94,8 @@
     },
     "nsis": {
       "oneClick": false,
-      "perMachine": false
+      "perMachine": false,
+      "artifactName": "${name}-setup-${version}-${arch}.${ext}"
     },
     "publish": [
       {
@@ -102,7 +103,8 @@
         "owner": "agneliox",
         "repo": "eterminal"
       }
-    ]
+    ],
+    "artifactName": "${name}-${version}-${arch}.${ext}"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
