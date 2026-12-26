@@ -163,6 +163,11 @@ test('other systems: folders, the host pipe on Windows and macOS process lists (
   assert.equal(paths.systemDir('data', 'linux', { XDG_DATA_HOME: '/x' }), '/x/eloterm')
   assert.match(paths.socketPath('win32'), /^\\\\\.\\pipe\\eloterm-[0-9a-f]{16}$/)
   assert.equal(paths.socketPath('win32'), paths.socketPath('win32'))
+  // shells read their start-up scripts themselves, so never from inside app.asar (0.1.1 had no history because of this)
+  assert.equal(paths.unpacked('/opt/Eloterm/resources/app.asar/electron/shell-integration'), '/opt/Eloterm/resources/app.asar.unpacked/electron/shell-integration')
+  assert.equal(paths.unpacked('C:\\E\\resources\\app.asar\\electron\\shell-integration'), 'C:\\E\\resources\\app.asar.unpacked\\electron\\shell-integration')
+  assert.equal(paths.unpacked('/home/a/eloterm/electron/shell-integration'), '/home/a/eloterm/electron/shell-integration')
+  assert.equal(paths.unpacked('/opt/Eloterm/resources/app.asar.unpacked/electron/x'), '/opt/Eloterm/resources/app.asar.unpacked/electron/x')
 
   const { parsePs } = require('../electron/lib/procstats.cjs')
   const procs = parsePs([

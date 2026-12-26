@@ -13,7 +13,8 @@ const profiles = require('../lib/profiles.cjs')
 
 const SCROLLBACK_LIMIT = 2 * 1024 * 1024
 const OUTPUT_TAIL_LIMIT = 16 * 1024
-const integrationDir = path.join(__dirname, '..', 'shell-integration')
+// the shell reads these itself, so never from inside the app's archive (RFC 0002, RFC 0006)
+const integrationDir = require('../lib/paths.cjs').unpacked(path.join(__dirname, '..', 'shell-integration'))
 
 // The person's own shell (RFC 0001); on Windows, PowerShell.
 function defaultShell(platform = process.platform) {

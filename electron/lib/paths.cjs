@@ -42,6 +42,13 @@ function runtimeDir() {
   return path.join(dataDir(), 'run')
 }
 
+// A file other programs open (a shell reading its start-up script) must not be inside the app's archive: Electron reads
+// app.asar like a folder, bash and the others cannot. The files they need are packaged unpacked next to it, in
+// app.asar.unpacked (package.json asarUnpack, RFC 0002).
+function unpacked(file) {
+  return file.replace(/([\\/])app\.asar(?=[\\/])/, '$1app.asar.unpacked')
+}
+
 // Folders are created private to the person (0700): the host socket and the databases live here.
 function ensure(dir) {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
@@ -59,6 +66,7 @@ function socketPath(platform = process.platform) {
 
 module.exports = {
   systemDir,
+  unpacked,
   oldDirs,
   adoptOldFolders,
   socketPath,

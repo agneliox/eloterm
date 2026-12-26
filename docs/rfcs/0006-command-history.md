@@ -3,7 +3,7 @@
 - **Status**: Accepted; built (25 December 2026)
 - **Module**: Command history (record, search, reuse)
 - **Needs**: RFC 0002 (a real shell), RFC 0010 (secret filtering)
-- **Updated**: 25 December 2026 (Fish, import, retention)
+- **Updated**: 26 December 2026 (shell integration in installed builds)
 
 ## 1. Summary
 
@@ -98,6 +98,7 @@ own files through `ZDOTDIR`; for Fish, after `config.fish` with `--init-command`
 | Zsh tested with an unpacked Debian package (25 December 2026) | The development machine has no Zsh installed; the test takes `ELOTERM_TEST_ZSH` so an unpacked copy can be used, and runs by itself wherever Zsh is installed. |
 | Recording happens in the host (25 December 2026) | The host sees every command, even with the window closed. |
 | Sync off by default, end-to-end encrypted (25 December 2026) | History is among the most sensitive data on a machine (RFC 0009). |
+| Shell scripts are read from outside the app's archive (26 December 2026) | Installed builds 0.1.0 and 0.1.1 pointed bash at `app.asar/…/eloterm.bash`, a path inside the app's archive that only Electron can read: bash printed "Not a directory", started without integration, and nothing was recorded. Shells now get the unpacked copy (`app.asar.unpacked`, `paths.unpacked()`); checked by running the built package's host and recording a command. |
 
 ## 5. Open questions
 
