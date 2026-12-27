@@ -52,8 +52,8 @@ December 2026. See [development/guide.md](development/guide.md#4-checks).
 - Downloading and installing an update from the window ships from 0.1.6 (27 December 2026); copies up to 0.1.5 are updated
   by hand once ([RFC 0002](rfcs/0002-architecture-and-technology.md)).
 - The themed prompt and `https://terminal.nkuvu.com` as the default service ship from 0.1.7 (27 December 2026)
-- The app icon at every size on Linux (GNOME showed a generic icon before) ships from 0.1.8 (27 December 2026)
   ([RFC 0004](rfcs/0004-design-themes-and-layout.md), [RFC 0005](rfcs/0005-accounts-and-sign-in.md)).
+- The app icon at every size on Linux (GNOME showed a generic icon before) ships from 0.1.8 (27 December 2026) ([RFC 0002](rfcs/0002-architecture-and-technology.md)).
 - A real update from one published release to the next: 0.1.0 was published on 26 December 2026 (unsigned), so the
   first update can be tried with 0.1.1. macOS updates also need the app signed.
 - The macOS and Windows builds: written and unit-tested on Linux, not yet built or run on those systems.
