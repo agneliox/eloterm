@@ -51,6 +51,9 @@ contextBridge.exposeInMainWorld('eloterm', {
     state: invoke('updates:state'),
     check: invoke('updates:check'),
     install: invoke('updates:install'),
+    download: invoke('updates:download'),
+    restart: invoke('updates:restart'),
+    showFile: invoke('updates:show-file'),
     onState: listen('updates:state'),
   },
   history: {

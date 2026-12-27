@@ -111,3 +111,7 @@ Checks, tests and a walkthrough: [development guide](docs/development/guide.md).
 ## Documentation
 
 Start at [`docs/README.md`](docs/README.md).
+
+## Licence
+
+MIT; see [LICENSE](LICENSE). Eloterm for VS Code (`apps/vscode/`) has the same licence.

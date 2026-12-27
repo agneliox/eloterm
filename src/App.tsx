@@ -551,6 +551,7 @@ export default function App() {
       case 'workspaces': setShowWorkspaces(true); break
       case 'rename-tab': if (tab) setRenaming(tab.id); break
       case 'toggle-panel': setPanel((p) => (p ? null : 'processes')); break
+      case 'processes': setPanel('processes'); break
       case 'assistant': setPanel('assistant'); break
       case 'changes': setPanel('changes'); break
       case 'account': setPanel('account'); break
@@ -863,17 +864,50 @@ export default function App() {
             <button className="text-button" onClick={() => bridge.settings.update({ updates: { auto: false } })}>Not now</button>
           </div>
         )}
-        {update?.phase === 'ready' && updateLater !== update.next && (
+        {/* each step of an update waits for a click: download, install, restart (RFC 0002) */}
+        {update?.phase === 'available' && updateLater !== update.next && (
           <div className="banner" role="status">
-            <div><strong>Eloterm {update.next} is ready.</strong> Restart to finish updating. Your terminals keep running in the background.</div>
-            <button className="text-button primary" onClick={() => bridge.updates.install().catch((e: Error) => setNotice(e.message))}>Restart to update</button>
+            <div>
+              <strong>Eloterm {update.next} is available.</strong>{' '}
+              {update.canDownload
+                ? update.kind === 'self' ? 'Download it now; it installs when Eloterm restarts.' : 'Download it now and install it here; the system asks for your password.'
+                : 'This copy is updated by your package manager, or with the new package from the release page.'}
+              {update.message && <span className="banner-error"> {update.message}</span>}
+            </div>
+            {update.canDownload && <button className="text-button primary" onClick={() => bridge.updates.download().catch((e: Error) => setNotice(e.message))}>Download {update.next}</button>}
+            {update.url && <button className={update.canDownload ? 'text-button' : 'text-button primary'} onClick={() => bridge.app.openExternal(update.url as string)}>Open the release</button>}
             <button className="text-button" onClick={() => setUpdateLater(update.next ?? null)}>Later</button>
           </div>
         )}
-        {update?.phase === 'available' && updateLater !== update.next && (
+        {update?.phase === 'downloading' && updateLater !== update.next && (
           <div className="banner" role="status">
-            <div><strong>Eloterm {update.next} is available.</strong> This copy is updated by your package manager, or with the new package from the release page.</div>
-            {update.url && <button className="text-button primary" onClick={() => bridge.app.openExternal(update.url as string)}>Open the release</button>}
+            <div><strong>Downloading Eloterm {update.next}</strong> {update.percent ? `(${update.percent}%)` : ''}</div>
+            <progress className="banner-progress" max={100} value={update.percent ?? 0} aria-label="Download progress" />
+            <button className="text-button" onClick={() => setUpdateLater(update.next ?? null)}>Hide</button>
+          </div>
+        )}
+        {update?.phase === 'ready' && updateLater !== update.next && (
+          <div className="banner" role="status">
+            {update.kind === 'self' ? (
+              <div><strong>Eloterm {update.next} is ready.</strong> Restart to finish updating. Your terminals keep running in the background.</div>
+            ) : (
+              <div>
+                <strong>Eloterm {update.next} is downloaded and checked.</strong> Installing asks for your password.
+                {update.message && <span className="banner-error"> {update.message}</span>}
+              </div>
+            )}
+            <button className="text-button primary" onClick={() => bridge.updates.install().catch((e: Error) => setNotice(e.message))}>{update.kind === 'self' ? 'Restart to update' : 'Install now'}</button>
+            {update.file && <button className="text-button" onClick={() => bridge.updates.showFile().catch(() => {})}>Show the file</button>}
+            <button className="text-button" onClick={() => setUpdateLater(update.next ?? null)}>Later</button>
+          </div>
+        )}
+        {update?.phase === 'installing' && (
+          <div className="banner" role="status"><div><strong>Installing Eloterm {update.next}…</strong> Answer the password prompt to continue.</div></div>
+        )}
+        {update?.phase === 'installed' && updateLater !== update.next && (
+          <div className="banner" role="status">
+            <div><strong>Eloterm {update.next} is installed.</strong> Restart to use it. Your terminals keep running in the background.</div>
+            <button className="text-button primary" onClick={() => bridge.updates.restart().catch((e: Error) => setNotice(e.message))}>Restart Eloterm</button>
             <button className="text-button" onClick={() => setUpdateLater(update.next ?? null)}>Later</button>
           </div>
         )}

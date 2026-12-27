@@ -145,7 +145,7 @@ export type Tab = {
 
 // Where an update stands (RFC 0002): 'self' installs download and install it; a package-manager install only hears of it.
 export type UpdateState = {
-  phase: 'idle' | 'checking' | 'latest' | 'available' | 'downloading' | 'ready' | 'error' | 'unsupported'
+  phase: 'idle' | 'checking' | 'latest' | 'available' | 'downloading' | 'ready' | 'installing' | 'installed' | 'error' | 'unsupported'
   current: string
   kind: 'self' | 'package-manager' | 'development'
   next?: string
@@ -153,6 +153,8 @@ export type UpdateState = {
   url?: string
   message?: string
   checkedAt?: number
+  canDownload?: boolean // an available update this copy can download and install itself
+  file?: string // a downloaded .deb
 }
 
 export type Workspace = { tabs: Tab[]; activeTab: string | null }
@@ -291,6 +293,9 @@ export type ElotermBridge = {
     state: () => Promise<UpdateState>
     check: () => Promise<UpdateState>
     install: () => Promise<boolean>
+    download: () => Promise<UpdateState>
+    restart: () => Promise<boolean>
+    showFile: () => Promise<void>
     onState: (cb: (state: UpdateState) => void) => Unsubscribe
   }
   history: {

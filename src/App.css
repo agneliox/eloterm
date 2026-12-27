@@ -368,6 +368,9 @@
 
 .banner > div { flex: 1; }
 .banner.subtle { background: var(--surface); }
+/* why the last try failed: bold text rather than a colour, which would not read on every theme's banner */
+.banner-error { font-weight: 600; }
+.banner-progress { flex: 0 1 200px; height: 8px; accent-color: var(--accent); }
 .banner.warning { color: var(--text); background: color-mix(in srgb, var(--warning) 22%, var(--surface)); }
 
 /* ---- main grid ---- */

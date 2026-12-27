@@ -2,7 +2,7 @@
 
 - **Status**: Accepted; built in part (25 December 2026)
 - **Module**: Cross-cutting: secrets, data leaving the device, AI permissions
-- **Updated**: 26 December 2026 (update checks asked once)
+- **Updated**: 27 December 2026 (updates download only after Download; the .deb asks for the password)
 
 ## 1. Summary
 
@@ -106,6 +106,7 @@ same, so the panel says to show it only to one's own phone, names the device tha
 | Device keys are files readable only by the person (25 December 2026) | The host's live-session identity key is in `remote-identity.json` (mode 0600) so the host can start without the window; it is a device key like an SSH key, not an account secret. |
 | The pairing QR code is a short-lived credential (25 December 2026) | Accepted in exchange for adding a phone without a passkey or a fingerprint check: five minutes, one use, shown on request, cancellable, and every device it adds is named and removable. |
 | Update checks are asked for once (26 December 2026) | A check reaches GitHub, so it waits for the person's answer like any other data leaving the device; a check they start themselves always runs. electron-updater checks each download against the SHA-512 in the release's update file. |
+| An update downloads and installs only on the person's click (27 December 2026) | A check only finds out; downloading, installing and restarting each wait for a click. Installing a .deb needs root, so it goes through pkexec, the system's password prompt; the password never passes through Eloterm. The .deb is checked against GitHub's sha256 digest before it can be installed. |
 | Private tabs share at most their folder with AI (25 December 2026) | Replaces "send nothing": the person can still ask a general question from a private tab. |
 
 ## 5. Open questions

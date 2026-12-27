@@ -2,7 +2,7 @@
 
 - **Status**: Accepted; real terminal built (25 December 2026)
 - **Module**: Cross-cutting: stack, desktop shell, terminal backend
-- **Updated**: 26 December 2026 (Linux packages built on glibc 2.35)
+- **Updated**: 27 December 2026 (updates wait for Download; a .deb install downloads, checks and installs the new .deb)
 
 ## 1. Summary
 
@@ -59,10 +59,16 @@ Eloterm host (Electron binary run as Node) ── node-pty ──► shell (bash
   - Nothing is checked until the person agrees: a one-time banner (Turn on / Not now) sets **Settings → General →
     Check for updates automatically**; Help → Check for Updates and **Check now** always work (RFC 0010).
   - With automatic checks on: a check 30 seconds after start, then every six hours.
-  - The AppImage, the macOS app (from the zip, signed) and the Windows installer download the update in the
-    background and install it on restart (**Restart to update**, or the next quit). A .deb is owned by the package
-    manager, so Eloterm only says a new version exists and links to the release. A development copy says updates do
-    not apply.
+  - A new version is offered, never fetched on its own: the banner and Settings show **Download**, **Open the release**
+    and **Later**, and each step after it waits for a click too.
+  - The AppImage, the macOS app (from the zip, signed) and the Windows installer then download the update and install
+    it on restart (**Restart to update**, or the next quit).
+  - A copy installed from the .deb (listed in dpkg's database as `eloterm`) downloads the release's .deb for its
+    processor into the Downloads folder, checks it against the sha256 digest GitHub publishes for that file, and keeps
+    it only if it matches. **Install now** runs `pkexec apt-get install -y <file>`: the system asks for the password,
+    and apt installs the package and anything it needs. **Restart Eloterm** then opens the new version. A closed
+    password prompt or an apt error leaves the file ready and says why; **Show the file** opens its folder. Other
+    package installs only link to the release. A development copy says updates do not apply.
   - Sessions run in the host (RFC 0002), which keeps running across the update; the host reports its version in its
     hello, and when it differs from the window's, a banner offers **Restart background process** (ends the sessions,
     after a confirmation).
@@ -90,6 +96,10 @@ Eloterm host (Electron binary run as Node) ── node-pty ──► shell (bash
   .deb, and the background-process version check. Publishing set to GitHub Releases; the mac build adds a zip
   ([releasing](../operations/releasing.md)). Tested with a fake updater. *Not yet:* a real update from one published
   release to the next; macOS updates need the app signed.
+- *Built (27 December 2026):* **Download** before any update is fetched, and the .deb path: download from the release,
+  sha256 check against GitHub's digest, install through pkexec and apt, restart (`electron/features/deb-update.cjs`,
+  tested in `tests/deb-update.unit.test.cjs` and `tests/updates.unit.test.cjs`). The real 0.1.5 .deb was downloaded and
+  matched its digest. *Not yet:* the password-and-apt step from an installed build, which needs a person at the prompt.
 - *Built (26 December 2026):* the release workflow: a `v*` tag checks the code and builds every system's packages on
   GitHub's machines into a draft release, signed when the signing secrets are set. *Not yet:* run for the first time.
 
@@ -131,6 +141,7 @@ Eloterm host (Electron binary run as Node) ── node-pty ──► shell (bash
 | Keep the interface runnable in a browser (25 December 2026) | The web client shares the theme, terminal colours and styles; system access stays behind the preload bridge or the relay. |
 | The .deb depends on libsecret-tools (26 December 2026) | The keychain on Linux runs `secret-tool` (RFC 0010); without it, keys and sign-in cannot be saved. electron-builder's own list replaced by the same list plus `libsecret-tools`. Checked with `dpkg-deb -f … Depends`. |
 | Updates through electron-updater from GitHub Releases (26 December 2026) | The packaging tool's own updater: no server of ours, and the update files are made by the same build. Self-updating installs download and install; the .deb is left to the package manager, which owns it. Checks wait for consent (RFC 0010). |
+| A .deb install updates itself through apt, after a click and the password (27 December 2026) | Changes the decision above, which left the .deb to the package manager: people asked for an update they can finish in the window. apt still installs the package, so dpkg's records stay right, and the system's own prompt asks for the password; Eloterm never sees it. The file is kept only when it matches the digest GitHub computed on upload. Every install kind now downloads only after **Download**, so all of them work the same way. |
 | Releases built by GitHub Actions on each system (26 December 2026) | node-pty must be compiled on the system it runs on, and GitHub has Linux, macOS and Windows machines. The release stays a draft until a person publishes it, so a broken build never reaches installed copies. |
 | Package names without spaces, macOS for both chips (26 December 2026) | `eloterm-<version>-<arch>`: the name in `latest*.yml` is then the name of the uploaded file (GitHub turns spaces into dots). macOS gets an Apple silicon and an Intel build. Checked: the Linux packages built and the AppImage ran here, its host reporting its version. |
 | Interface libraries are build-only (26 December 2026) | React, lucide-react, xterm.js and the QR code library are bundled into `dist/` by Vite, so they are `devDependencies` and the packages do not carry a second, unused copy. Only what the main process and the host `require` stays in `dependencies`. The app's archive went from 76 to 38 MB; the AppImage from 133 to 128 MB and the .deb from 105 to 102 MB (most of the rest is Electron's Chromium). |

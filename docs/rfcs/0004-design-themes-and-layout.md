@@ -2,7 +2,7 @@
 
 - **Status**: Accepted; built (24 December 2026); system theme, terminal colours, colour schemes and fonts added (25 December 2026); full themes and the screensaver added (27 December 2026)
 - **Module**: Cross-cutting: colours, type, themes, narrow windows, accessibility
-- **Updated**: 27 December 2026 (full themes: Phosphor, Amber CRT, Neon Grid, Paper; the screensaver)
+- **Updated**: 27 December 2026 (full themes: Phosphor, Amber CRT, Neon Grid, Paper; the screensaver; the Help menu)
 
 ## 1. Summary
 
@@ -55,6 +55,13 @@ stops moving to a new place every 20 seconds.
 opens the same menu (File, Edit, View, Terminal, Help) under the button, and its shortcuts work as before. The Alt key
 goes to the shell. macOS keeps its menu at the top of the screen, and the rail shows the brand mark instead.
 
+**Help** holds links to what exists and nothing that would need a new feature: **Documentation**, **Keyboard
+Shortcuts Reference** (RFC 0003), **Show Release Notes** (this version's release), **Report Issue** (a new GitHub issue
+with the version and system filled in, sent only if the person submits it), **Search Feature Requests** (issues
+labelled `enhancement`), **View License** (MIT), **Privacy Statement** (RFC 0010), **Toggle Developer Tools**, **Open
+Process Explorer** (the Processes panel), the update item, and **About Eloterm**. The update item names the next step:
+**Check for Updates…**, then **Download Update**, **Install Update** or **Restart to Update** (RFC 0002).
+
 **Narrow windows**: remove secondary information instead of overlapping it.
 
 | Window width | What changes |
@@ -86,6 +93,8 @@ pane and the page never scrolls sideways.
   Checked in the real window with `npm run smoke`: each theme, each screensaver, the idle start, and a key typed over
   the screensaver (it closed the screensaver and did not reach the shell; the next key did).
   *Not yet:* a screensaver that locks the window; full themes from extensions.
+- *Built (27 December 2026):* the Help menu above and the About box (`buildMenu` in `electron/main.cjs`); the update
+  item is rebuilt when the update moves to another step.
 - *Built (25 December 2026):* the menu in the rail instead of a menu bar (`electron/main.cjs` hides the bar and opens
   the menu with `app:popup-menu`). Checked in the real window: the button opens the native menu, and an unknown menu
   name is refused.
@@ -114,3 +123,4 @@ pane and the page never scrolls sideways.
 | The narrow-layout check drives the real window (25 December 2026) | Overlap is a property of the rendered page; a check on the CSS alone would have missed the cut-off column. It skips without a display. |
 | Full themes are one version and set the window's variant (27 December 2026) | A theme made to look like a green or amber screen has no honest light version, so these are whole themes beside Dark and Light rather than colour schemes, which must come in pairs. Choosing one sets Electron's `nativeTheme` to its variant, so native menus and scroll bars match. |
 | The screensaver is off by default and is not a lock (27 December 2026) | It covers the screen; it does not protect it. Locking would need the system password, which Eloterm does not handle. The key that ends it is held back, so a key pressed only to wake the window never runs in a shell. |
+| Help links only to what exists (27 December 2026) | Modelled on VS Code's Help menu, keeping the items that open a real page or a part of Eloterm; Welcome, walkthroughs, tips and a command palette would be new features, so they are left out rather than shown as empty items. |

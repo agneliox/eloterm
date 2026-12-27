@@ -320,14 +320,16 @@ function Updates({ settings }: { settings: Settings }) {
     bridge.updates.state().then(setState).catch(() => {})
     return bridge.updates.onState(setState)
   }, [bridge])
-  const busy = state?.phase === 'checking' || state?.phase === 'downloading'
+  const busy = state?.phase === 'checking' || state?.phase === 'downloading' || state?.phase === 'installing'
   const line = !state ? '' : {
     idle: '',
     checking: 'Looking for a new version…',
     latest: 'You have the latest version.',
-    available: `Version ${state.next} is available. Install it with your package manager.`,
+    available: state.canDownload ? `Version ${state.next} is available.${state.message ? ` ${state.message}` : ''}` : `Version ${state.next} is available. Install it with your package manager.`,
     downloading: `Downloading ${state.next ?? 'the update'}${state.percent ? ` (${state.percent}%)` : ''}…`,
-    ready: `Version ${state.next} is ready. Restart to finish updating.`,
+    ready: state.kind === 'self' ? `Version ${state.next} is ready. Restart to finish updating.` : `Version ${state.next} is downloaded and checked. Installing asks for your password.${state.message ? ` ${state.message}` : ''}`,
+    installing: `Installing ${state.next}…`,
+    installed: `Version ${state.next} is installed. Restart to use it.`,
     error: state.message ?? 'The check failed.',
     unsupported: state.message ?? 'Updates apply to installed builds.',
   }[state.phase]
@@ -337,8 +339,12 @@ function Updates({ settings }: { settings: Settings }) {
       <Toggle label="Check for updates automatically" hint="Looks at the project's GitHub Releases at start and every six hours." checked={settings.updates?.auto === true} onChange={(v) => bridge.settings.update({ updates: { auto: v } })} />
       <div className="setting-row">
         <span>Version {state?.current ?? ''}<small>{line}</small></span>
-        {state?.phase === 'ready'
-          ? <button className="text-button" onClick={() => bridge.updates.install().catch(() => {})}>Restart to update</button>
+        {state?.phase === 'installed'
+          ? <button className="text-button" onClick={() => bridge.updates.restart().catch(() => {})}>Restart Eloterm</button>
+          : state?.phase === 'ready'
+          ? <button className="text-button" onClick={() => bridge.updates.install().catch(() => {})}>{state.kind === 'self' ? 'Restart to update' : 'Install now'}</button>
+          : state?.phase === 'available' && state.canDownload
+            ? <button className="text-button" onClick={() => bridge.updates.download().catch(() => {})}>Download {state.next}</button>
           : state?.phase === 'available' && state.url
             ? <button className="text-button" onClick={() => bridge.app.openExternal(state.url as string)}>Open the release</button>
             : <button className="text-button" disabled={busy} onClick={() => bridge.updates.check().then(setState).catch(() => {})}>Check now</button>}

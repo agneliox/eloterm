@@ -245,6 +245,24 @@ function paneMenu(run) {
   ])
 }
 
+// Help menu links (RFC 0004). A new issue carries only the version and the system, written in the form the person
+// sees before sending; nothing leaves the device until they submit it on GitHub.
+const REPO = 'https://github.com/agneliox/eloterm'
+function issueUrl() {
+  const body = `\n\n---\nEloterm ${app.getVersion()} on ${process.platform} ${process.arch} (Electron ${process.versions.electron})`
+  return `${REPO}/issues/new?body=${encodeURIComponent(body)}`
+}
+
+// The update item follows where an update stands, so the menu offers the next step (RFC 0002).
+function updateItem(run) {
+  const updates = features.updates
+  const state = updates?.state ?? {}
+  if (state.phase === 'available' && state.canDownload) return { label: `Download Update (${state.next})…`, click: () => updates.download().catch(() => {}) }
+  if (state.phase === 'ready') return { label: `Install Update (${state.next})…`, click: () => updates.install().catch(() => {}) }
+  if (state.phase === 'installed') return { label: 'Restart to Update', click: () => { try { updates.restart() } catch { /* nothing installed */ } } }
+  return { label: 'Check for Updates…', click: run('check-updates') }
+}
+
 function buildMenu() {
   const run = (action) => () => send('menu:action', action)
   const template = [
@@ -311,9 +329,22 @@ function buildMenu() {
     {
       label: 'Help',
       submenu: [
-        { label: 'Check for Updates…', click: run('check-updates') },
+        { label: 'Documentation', click: () => shell.openExternal(`${REPO}/tree/main/docs`) },
+        { label: 'Keyboard Shortcuts Reference', click: () => shell.openExternal(`${REPO}/blob/main/docs/rfcs/0003-terminal-workspace.md`) },
+        { label: 'Show Release Notes', click: () => shell.openExternal(`${REPO}/releases/tag/v${app.getVersion()}`) },
         { type: 'separator' },
-        { label: 'Documentation', click: () => shell.openExternal('https://github.com/agneliox/eloterm/tree/main/docs') },
+        { label: 'Report Issue', click: () => shell.openExternal(issueUrl()) },
+        { label: 'Search Feature Requests', click: () => shell.openExternal(`${REPO}/issues?q=is%3Aissue+label%3Aenhancement`) },
+        { type: 'separator' },
+        { label: 'View License', click: () => shell.openExternal(`${REPO}/blob/main/LICENSE`) },
+        { label: 'Privacy Statement', click: () => shell.openExternal(`${REPO}/blob/main/docs/rfcs/0010-security-and-privacy.md`) },
+        { type: 'separator' },
+        { label: 'Toggle Developer Tools', click: () => mainWindow?.webContents.toggleDevTools() },
+        { label: 'Open Process Explorer', click: run('processes') },
+        { type: 'separator' },
+        updateItem(run),
+        { type: 'separator' },
+        { label: 'About Eloterm', click: () => app.showAboutPanel() },
       ],
     },
   ]
@@ -420,6 +451,17 @@ app.whenReady().then(async () => {
   registerCore()
   loadFeatures()
   buildMenu()
+  app.setAboutPanelOptions({
+    applicationName: 'Eloterm',
+    applicationVersion: app.getVersion(),
+    copyright: 'MIT License. Copyright (c) 2026 Eloterm',
+    website: REPO,
+  })
+  let menuPhase = null
+  features.on('updates:state', (state) => {
+    const phase = `${state.phase}:${state.next ?? ''}`
+    if (phase !== menuPhase) { menuPhase = phase; buildMenu() }
+  })
   try {
     await connectHost()
   } catch (error) {
