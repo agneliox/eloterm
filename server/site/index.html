@@ -40,6 +40,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--cur);outline-offset
 footer{position:fixed;left:0;right:0;bottom:0;padding:8px max(16px,4vw);background:var(--bg);color:var(--dim);font-size:14px;display:flex;flex-wrap:wrap;gap:0 3ch;text-shadow:none}
 footer span{white-space:nowrap}
 footer .sig{margin-inline-start:auto}
+.heart{fill:var(--red);shape-rendering:crispEdges;vertical-align:-1px}
 .crt{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(to bottom,transparent 0 2px,var(--scan) 2px 3px);box-shadow:inset 0 0 90px var(--edge);z-index:5}
 #saver{position:fixed;inset:0;z-index:10;background:var(--bg);display:none}
 #saver.on{display:block}
@@ -47,7 +48,11 @@ footer .sig{margin-inline-start:auto}
 #clock{position:absolute;inset:0;display:none;place-content:center;text-align:center;gap:8px}
 #clock.on{display:grid}
 #clock .t{font-size:clamp(56px,16vw,180px);font-weight:700;line-height:1}
-#clock .s{font-size:clamp(20px,4vw,40px);color:var(--dim)}
+#clock .s{font-size:clamp(18px,3vw,28px);color:var(--dim);margin-top:8px}
+#clock .ss{font-size:.36em;color:var(--cur);margin-inline-start:.3em}
+#clock .drift{animation:drift 48s ease-in-out infinite}
+@keyframes drift{0%,100%{transform:translate(0,0)}25%{transform:translate(12vw,10vh)}50%{transform:translate(-8vw,16vh)}75%{transform:translate(10vw,-12vh)}}
+@media(prefers-reduced-motion:reduce){#clock .drift{animation:none}}
 #wake{position:absolute;left:0;right:0;bottom:24px;text-align:center;color:var(--dim);font-size:14px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(max-width:600px){body{font-size:15px}#cmd{font-size:16px}footer{font-size:13px}}
@@ -68,11 +73,11 @@ footer .sig{margin-inline-start:auto}
   <span>Tab completes</span>
   <span>↑ ↓ history</span>
   <span>Ctrl+L clears</span>
-  <span class="sig">prompted with love by Agnelio Lhavanguane</span>
+  <span class="sig">prompted with <svg class="heart" viewBox="0 0 7 6" width="14" height="12" role="img" aria-label="love"><path d="M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z"/></svg> by Agnelio Lhavanguane</span>
 </footer>
 <div id="saver" aria-hidden="true">
   <canvas id="cv"></canvas>
-  <div id="clock"><div class="t" id="ct"></div><div class="s" id="cs"></div></div>
+  <div id="clock"><div class="drift"><div class="t"><span id="ct"></span><span class="ss" id="css"></span></div><div class="s" id="cs"></div></div></div>
   <div id="wake">Press any key to wake</div>
 </div>
 <script>
@@ -108,6 +113,8 @@ const prompt = () => st.themed
 const drawPrompt = () => { ps.innerHTML = prompt() }
 const run = (name) => `<button type="button" data-run="${esc(name)}">${esc(name)}</button>`
 const copy = (text) => `<span class="b">${esc(text)}</span>  <button type="button" class="copy" data-copy="${esc(text)}" aria-label="Copy command">copy</button>`
+const SAVERS = [['rain', 'digital rain in the theme\'s colours'], ['stars', 'a warp through a starfield'], ['clock', 'a large clock that drifts slowly']]
+const CAPTION = { rain: 'Press any key to return', stars: 'Sessions keep running in the host while you\'re away', clock: 'Any key to return' }
 const pad = (k, n) => ' '.repeat(Math.max(1, n - k.length))
 
 function setLook(id) {
@@ -164,7 +171,7 @@ const CMDS = {
     if (!LOOKS[a]) { st.code = 1; print(`theme: choose one of ${Object.keys(LOOKS).join(', ')}`); return }
     setLook(a); print(`<span class="dim">theme set to</span> ${esc(LOOKS[a])}`)
   } },
-  screensaver: { about: 'rain, stars or clock', args: ['rain', 'stars', 'clock', 'off', 'idle'], run(a, b) {
+  screensaver: { about: 'list the screensavers', args: ['rain', 'stars', 'clock', 'off', 'idle'], run(a, b) {
     if (a === 'off') { st.idle = 0; keep(); print('<span class="dim">the screensaver will not start by itself</span>'); return }
     if (a === 'idle') {
       const n = Number(b)
@@ -172,7 +179,12 @@ const CMDS = {
       st.idle = n; keep(); print(`<span class="dim">starts after ${n} s without typing</span>`); return
     }
     if (a && !['rain', 'stars', 'clock'].includes(a)) { st.code = 1; print('screensaver: rain, stars, clock, off, or idle SECONDS'); return }
-    if (a) { st.saver = a; keep() }
+    if (!a) {
+      for (const [k, d] of SAVERS) print(`${k === st.saver ? '<span class="mark">❯</span>' : ' '} ${run('screensaver ' + k)}<span class="dim">${pad(k, 7)}${esc(d)}</span>`)
+      print(`<span class="dim">starts by itself after ${st.idle ? st.idle + ' s without typing' : 'never (screensaver idle 60 turns it back on)'}; any key wakes it</span>`)
+      return
+    }
+    st.saver = a; keep()
     startSaver()
   } },
   prompt: { about: 'switch the themed prompt', run() {
@@ -266,6 +278,7 @@ function startSaver() {
   saver.classList.add('on')
   const kind = motion ? st.saver : 'clock'
   $('clock').classList.toggle('on', kind === 'clock')
+  $('wake').textContent = CAPTION[kind]
   cv.style.display = kind === 'clock' ? 'none' : ''
   const w = cv.width = innerWidth * devicePixelRatio, h = cv.height = innerHeight * devicePixelRatio
   const fg = colour('--fg'), bg = colour('--bg'), dim = colour('--dim'), hi = colour('--cur')
@@ -273,7 +286,10 @@ function startSaver() {
   if (kind === 'clock') {
     const f = () => {
       const now = new Date()
-      $('ct').textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      const parts = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit' }).formatToParts(now)
+      const period = parts.find((p) => p.type === 'dayPeriod')?.value
+      $('ct').textContent = parts.filter((p) => p.type !== 'dayPeriod').map((p) => p.value).join('').trim()
+      $('css').textContent = String(now.getSeconds()).padStart(2, '0') + (period ? ' ' + period : '')
       $('cs').textContent = now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })
     }
     f(); tick = setInterval(f, 1000)
@@ -297,16 +313,19 @@ function startSaver() {
     }
     raf = requestAnimationFrame(f)
   } else {
-    const s = Array.from({ length: 300 }, () => ({ x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, z: Math.random() }))
+    const s = Array.from({ length: 260 }, () => ({ x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, z: Math.random() }))
+    const at = (p, z) => [w / 2 + (p.x / z) * w / 2, h / 2 + (p.y / z) * h / 2]
+    cx.lineCap = 'round'
     const f = () => {
       raf = requestAnimationFrame(f)
       cx.fillStyle = bg; cx.fillRect(0, 0, w, h)
       for (const p of s) {
-        p.z -= 0.004
-        if (p.z <= 0.01) { p.x = Math.random() * 2 - 1; p.y = Math.random() * 2 - 1; p.z = 1 }
-        const x = w / 2 + (p.x / p.z) * w / 2, y = h / 2 + (p.y / p.z) * h / 2, r = (1 - p.z) * 3 * devicePixelRatio
-        cx.fillStyle = p.z > 0.6 ? dim : fg
-        cx.fillRect(x, y, r, r)
+        p.z -= 0.006
+        if (p.z <= 0.02) { p.x = Math.random() * 2 - 1; p.y = Math.random() * 2 - 1; p.z = 1 }
+        const [x, y] = at(p, p.z), [tx, ty] = at(p, Math.min(1, p.z + 0.05))
+        cx.strokeStyle = p.z > 0.6 ? dim : p.z < 0.25 ? hi : fg
+        cx.lineWidth = (1 - p.z) * 2.5 * devicePixelRatio + 0.5
+        cx.beginPath(); cx.moveTo(tx, ty); cx.lineTo(x, y); cx.stroke()
       }
     }
     raf = requestAnimationFrame(f)
