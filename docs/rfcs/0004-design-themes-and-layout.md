@@ -2,7 +2,7 @@
 
 - **Status**: Accepted; built (24 December 2026); system theme, terminal colours, colour schemes and fonts added (25 December 2026); full themes and the screensaver added (27 December 2026)
 - **Module**: Cross-cutting: colours, type, themes, narrow windows, accessibility
-- **Updated**: 27 December 2026 (full themes: Phosphor, Amber CRT, Neon Grid, Paper; the screensaver; the Help menu)
+- **Updated**: 27 December 2026 (full themes: Phosphor, Amber CRT, Neon Grid, Paper; the screensaver; the Help menu; the themed prompt)
 
 ## 1. Summary
 
@@ -40,8 +40,14 @@ type stack for terminal text, and rules for what disappears when the window gets
   **Paper** (light). A full theme has one version. It sets the window colours, the terminal colours and the window's
   dark or light variant together, so the **Colours** list is locked while one is chosen and says which theme set it.
   Each defines every colour name above (`.app.look-<id>`), and text and secondary text reach 4.5:1 on every background.
-  Phosphor and Amber CRT imitate old screens: thin scan lines over the terminal and a soft glow on its characters. The
-  lines never catch the mouse. **Toggle theme** from a full theme goes to plain Dark or Light, the opposite variant.
+  Phosphor and Amber CRT imitate old screens: thin scan lines over the terminal, darker edges like a curved tube, and
+  a soft glow on its characters. None of it catches the mouse.
+- **Prompt** (Settings → General → Terminal text): **Your shell's own** (the default) or **Eloterm themed prompt**:
+  blocks for user and machine, folder and git branch, then a mark that turns red after a failed command. It uses the
+  terminal's palette in reverse video (a palette colour behind text in the theme's background), so it follows every
+  theme and scheme and needs no special font. It is drawn by shell integration in bash, zsh and fish, so it needs
+  shell integration on, applies to new terminals, and runs after the person's own prompt setup; turned off, their
+  prompt is exactly as their shell sets it. A branch name is shown as text and never run. **Toggle theme** from a full theme goes to plain Dark or Light, the opposite variant.
 
 **Screensaver** (Settings → General → **Screensaver**): **Off** (the default), **Digital rain**, **Starfield** or
 **Clock**, starting after 1, 5, 10, 15 or 30 minutes without typing or using the mouse. **Preview** in Settings and
@@ -93,6 +99,10 @@ pane and the page never scrolls sideways.
   Checked in the real window with `npm run smoke`: each theme, each screensaver, the idle start, and a key typed over
   the screensaver (it closed the screensaver and did not reach the shell; the next key did).
   *Not yet:* a screensaver that locks the window; full themes from extensions.
+- *Built (27 December 2026):* the themed prompt (`ELOTERM_PROMPT=themed` from the host, drawn by
+  `electron/shell-integration/`) and the darker edges of the CRT themes. Tested in `tests/themes.unit.test.cjs`
+  (palette contrast, which shells get it, and real bash with a branch named `x$(id>PWNED)`, which shows as text) and in
+  the real window with Phosphor. *Not yet:* tried in real zsh and fish (not installed on the test machine).
 - *Built (27 December 2026):* the Help menu above and the About box (`buildMenu` in `electron/main.cjs`); the update
   item is rebuilt when the update moves to another step.
 - *Built (25 December 2026):* the menu in the rail instead of a menu bar (`electron/main.cjs` hides the bar and opens
@@ -124,3 +134,4 @@ pane and the page never scrolls sideways.
 | Full themes are one version and set the window's variant (27 December 2026) | A theme made to look like a green or amber screen has no honest light version, so these are whole themes beside Dark and Light rather than colour schemes, which must come in pairs. Choosing one sets Electron's `nativeTheme` to its variant, so native menus and scroll bars match. |
 | The screensaver is off by default and is not a lock (27 December 2026) | It covers the screen; it does not protect it. Locking would need the system password, which Eloterm does not handle. The key that ends it is held back, so a key pressed only to wake the window never runs in a shell. |
 | Help links only to what exists (27 December 2026) | Modelled on VS Code's Help menu, keeping the items that open a real page or a part of Eloterm; Welcome, walkthroughs, tips and a command palette would be new features, so they are left out rather than shown as empty items. |
+| The themed prompt is opt-in and drawn by shell integration (27 December 2026) | Eloterm runs the person's own shell (RFC 0001), so it never changes their prompt unasked. When asked, the integration that already marks each command draws it, after their own setup; reverse video keeps it readable in every theme without choosing text colours per theme. No git status in it, as that can be slow in large repositories. |

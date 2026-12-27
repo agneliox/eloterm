@@ -89,6 +89,7 @@ export type TerminalAppearance = {
   lineHeight: number
   cursorStyle: 'block' | 'bar' | 'underline'
   cursorBlink: boolean
+  prompt?: 'shell' | 'themed' // Eloterm's themed prompt, drawn by shell integration (RFC 0004)
 }
 
 export type Settings = {

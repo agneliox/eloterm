@@ -38,3 +38,17 @@ __eloterm_precmd() {
 
 add-zsh-hook preexec __eloterm_preexec
 add-zsh-hook precmd __eloterm_precmd
+
+# Eloterm's themed prompt (RFC 0004), only when turned on; see eloterm.bash. Added after the person's own hooks, so it
+# is the prompt that shows. The branch loses $, ` and \ and has % doubled, so it shows as text even with PROMPT_SUBST.
+if [[ ${ELOTERM_PROMPT-} == themed ]]; then
+  __eloterm_prompt() {
+    local branch
+    branch=$(git symbolic-ref --short HEAD 2>/dev/null || git rev-parse --short HEAD 2>/dev/null)
+    PROMPT=$'%{\e[0;7m%} %n@%m %{\e[0;7;34m%} %~ '
+    branch=${branch//[\$\`\\]/}
+    [[ -n $branch ]] && PROMPT+=$'%{\e[0;7;32m%} '"${branch//\%/%%}"' '
+    PROMPT+=$'%{\e[0m%} %(?.%{\e[32m%}.%{\e[31m%})\u276f%{\e[0m%} '
+  }
+  add-zsh-hook precmd __eloterm_prompt
+fi

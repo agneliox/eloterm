@@ -40,3 +40,19 @@ function __eloterm_prompt --on-event fish_prompt
     printf '\e]7;file://%s%s\a' $hostname (string escape --style=url -- $PWD)
     printf '\e]133;A\a'
 end
+
+# Eloterm's themed prompt (RFC 0004), only when turned on; see eloterm.bash. This file runs after the person's own
+# config.fish, so this prompt replaces theirs only in Eloterm, and only while the setting is on.
+if test "$ELOTERM_PROMPT" = themed
+    function fish_prompt
+        set -l code $status
+        set -l branch (git symbolic-ref --short HEAD 2>/dev/null; or git rev-parse --short HEAD 2>/dev/null)
+        printf '\e[0;7m %s@%s \e[0;7;34m %s ' $USER (prompt_hostname) (prompt_pwd)
+        test -n "$branch"; and printf '\e[0;7;32m %s ' $branch
+        if test $code -eq 0
+            printf '\e[0m \e[32m❯\e[0m '
+        else
+            printf '\e[0m \e[31m❯\e[0m '
+        end
+    end
+end

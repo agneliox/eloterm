@@ -74,3 +74,40 @@ test('Electron gets the variant of each full theme', () => {
   assert.equal(themeSource('phosphor'), 'dark')
   assert.equal(themeSource('something-else'), 'system')
 })
+
+// The themed prompt (RFC 0004): reverse video puts a palette colour behind text in the theme's background.
+test('the themed prompt reads well on every full theme, and only an integrated shell gets it', () => {
+  for (const look of LOOKS) {
+    const t = look.terminal
+    for (const name of ['blue', 'green', 'red']) {
+      const ratio = contrast(t[name], t.background)
+      assert.ok(ratio >= 4.5, `${look.id}: prompt block or mark in ${name} is ${ratio.toFixed(2)}:1`)
+    }
+  }
+  const { shellLaunch } = require('../electron/host/session.cjs')
+  const { hostConfig, DEFAULTS } = require('../electron/lib/settings.cjs')
+  assert.equal(DEFAULTS.terminal.prompt, 'shell')
+  assert.equal(hostConfig(DEFAULTS).prompt, 'shell')
+  assert.equal(hostConfig({ ...DEFAULTS, terminal: { ...DEFAULTS.terminal, prompt: 'themed' } }).prompt, 'themed')
+  assert.equal(shellLaunch('/bin/bash', { integration: true, prompt: 'themed' }).env.ELOTERM_PROMPT, 'themed')
+  assert.equal(shellLaunch('/bin/bash', { integration: true, prompt: 'shell' }).env.ELOTERM_PROMPT, undefined)
+  assert.equal(shellLaunch('/bin/bash', { integration: false, prompt: 'themed' }).env.ELOTERM_PROMPT, undefined, 'no integration, no themed prompt')
+  assert.equal(shellLaunch('/usr/bin/zsh', { integration: true, prompt: 'themed' }).env.ELOTERM_PROMPT, 'themed')
+})
+
+test('bash draws the themed prompt and shows a branch name as text, never as code', { skip: !fs.existsSync('/bin/bash') }, () => {
+  const { execFileSync } = require('node:child_process')
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'eloterm-prompt-'))
+  try {
+    execFileSync('git', ['init', '-q', '-b', 'x$(id>PWNED)'], { cwd: dir })
+    const script = path.join(__dirname, '../electron/shell-integration/eloterm.bash')
+    const out = execFileSync('bash', ['--norc', '-c', `__eloterm_rc_loaded=1; source '${script}'; __eloterm_code=1; __eloterm_prompt; printf '%s' "\${PS1@P}"`],
+      { cwd: dir, env: { ...process.env, ELOTERM_PROMPT: 'themed', HOME: dir } }).toString()
+    assert.match(out, /\x1b\[0;7;34m/, 'a block for the folder')
+    assert.match(out, /x\$\(id>PWNED\)/, 'the branch, as text')
+    assert.match(out, /\x1b\[31m❯/, 'a red mark after a failed command')
+    assert.equal(fs.existsSync(path.join(dir, 'PWNED')), false, 'the branch name never ran')
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})

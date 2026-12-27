@@ -79,6 +79,7 @@ __eloterm_preexec() {
 
 __eloterm_precmd() {
   local code=$?
+  __eloterm_code=$code
   if [ "$__eloterm_running" = 1 ]; then
     builtin printf '\e]133;D;%s\a' "$code"
     __eloterm_running=0
@@ -101,4 +102,23 @@ if [[ "$(declare -p PROMPT_COMMAND 2>/dev/null)" == "declare -a"* ]]; then
   PROMPT_COMMAND=("__eloterm_precmd" "${PROMPT_COMMAND[@]}")
 else
   PROMPT_COMMAND="__eloterm_precmd${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
+fi
+
+# Eloterm's themed prompt (RFC 0004), only when the person turned it on: blocks in the theme's colours for the user and
+# machine, the folder and the git branch, then a mark that turns red when the last command failed. Reverse video puts
+# a palette colour behind text in the theme's own background, so it reads in every theme. It runs after the person's
+# own PROMPT_COMMAND, so it is the prompt that shows; turned off, their prompt is untouched.
+if [ "${ELOTERM_PROMPT-}" = themed ]; then
+  __eloterm_prompt() {
+    __eloterm_branch=$(git symbolic-ref --short HEAD 2>/dev/null || git rev-parse --short HEAD 2>/dev/null)
+    PS1='\[\e[0;7m\] \u@\h \[\e[0;7;34m\] \w '
+    # the branch name is read through a variable, so characters in it are never run as prompt code
+    [ -n "$__eloterm_branch" ] && PS1+='\[\e[0;7;32m\] ${__eloterm_branch} '
+    if [ "${__eloterm_code:-0}" = 0 ]; then PS1+='\[\e[0m\] \[\e[32m\]❯\[\e[0m\] '; else PS1+='\[\e[0m\] \[\e[31m\]❯\[\e[0m\] '; fi
+  }
+  if [[ "$(declare -p PROMPT_COMMAND 2>/dev/null)" == "declare -a"* ]]; then
+    PROMPT_COMMAND+=("__eloterm_prompt")
+  else
+    PROMPT_COMMAND="${PROMPT_COMMAND:+$PROMPT_COMMAND; }__eloterm_prompt"
+  fi
 fi

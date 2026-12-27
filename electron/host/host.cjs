@@ -19,6 +19,7 @@ const IDLE_EXIT_MS = Number(process.env.ELOTERM_HOST_IDLE_MS || 30000)
 
 const DEFAULT_CONFIG = {
   integration: true, // shell integration (RFC 0006); the window asks for consent before turning it on
+  prompt: 'shell', // 'shell': the person's own prompt; 'themed': Eloterm's prompt in the theme's colours (RFC 0004)
   history: true,
   secretAction: 'mask', // 'mask' or 'drop' (RFC 0010)
   keepFailedOutput: false,
@@ -97,7 +98,7 @@ class Host {
   }
 
   createSession(options) {
-    const session = new Session({ ...options, integration: options.integration ?? this.config.integration })
+    const session = new Session({ ...options, integration: options.integration ?? this.config.integration, prompt: this.config.prompt })
     this.sessions.set(session.id, session)
     this.samplers.set(session.id, new ProcSampler())
     session.on('data', (data) => this.broadcast(session.id, { t: 'data', id: session.id, data }))

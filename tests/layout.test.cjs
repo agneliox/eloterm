@@ -140,8 +140,10 @@ test('narrow windows hide, never overlap', { skip: !hasDisplay ? 'no display' : 
     const waitFor = async (count) => {
       let p
       for (let i = 0; i < 40; i++) { p = await panes(); if (p.slots.length === count) break; await sleep(150) }
-      await sleep(300)
-      return panes()
+      // terminals refit a moment after their pane changes size, later on a busy machine: wait for that (up to 3 s), so
+      // a pane caught mid-resize is not taken for one that never fits
+      for (let i = 0; i < 10; i++) { await sleep(300); p = await panes(); if (p.slots.every((s) => s.fits)) break }
+      return p
     }
     const tiles = (p, label) => {
       const area = p.slots.reduce((n, s) => n + (s.right - s.left) * (s.bottom - s.top), 0)

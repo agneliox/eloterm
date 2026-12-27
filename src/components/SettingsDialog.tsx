@@ -437,6 +437,18 @@ export function SettingsDialog({ settings, initialSection = 'general', onClose, 
                   </select>
                 </label>
                 <Toggle label="Blinking cursor" checked={settings.terminal.cursorBlink} onChange={(v) => update({ terminal: { cursorBlink: v } })} />
+                <label className="setting-row">
+                  <span>
+                    Prompt
+                    <small>{settings.shellIntegration === true
+                      ? 'The themed prompt shows user, folder and git branch in the theme\'s colours, in place of your shell\'s own. Bash, zsh and fish; applies to new terminals.'
+                      : 'The themed prompt needs shell integration (Sessions, below).'}</small>
+                  </span>
+                  <select value={settings.terminal.prompt ?? 'shell'} disabled={settings.shellIntegration !== true} onChange={(e) => update({ terminal: { prompt: e.target.value } })}>
+                    <option value="shell">Your shell's own</option>
+                    <option value="themed">Eloterm themed prompt</option>
+                  </select>
+                </label>
                 <h3 className="setting-heading">Screensaver</h3>
                 <label className="setting-row">
                   <span>Screensaver<small>Covers the window after a time without typing. Any key or click brings the sessions back; that key is not sent to the shell. It is not a lock.</small></span>

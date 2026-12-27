@@ -23,7 +23,7 @@ function defaultShell(platform = process.platform) {
 }
 
 // Builds the command line and environment that load shell integration for the shell, when it is on.
-function shellLaunch(shell, { integration, privateSession }) {
+function shellLaunch(shell, { integration, privateSession, prompt }) {
   const name = path.basename(shell)
   const env = {
     ...process.env,
@@ -52,6 +52,10 @@ function shellLaunch(shell, { integration, privateSession }) {
     args = ['--init-command', `source '${script}'`]
     integrated = true
   }
+  // Eloterm's themed prompt (RFC 0004) is drawn by the integration scripts, so it needs them; off, the person's own
+  // prompt is left exactly as their shell sets it.
+  if (integrated && prompt === 'themed') env.ELOTERM_PROMPT = 'themed'
+  else delete env.ELOTERM_PROMPT
   // Fish keeps its own history file whatever HISTFILE says: private mode keeps nothing (RFC 0010).
   if (privateSession && name === 'fish') args.unshift('--private')
   return { args, env, integrated }
@@ -92,6 +96,7 @@ class Session extends EventEmitter {
       // the remote shell of an SSH session, and a shell started with its own arguments, are not Eloterm's to set up
       integration: options.integration !== false && !ssh && !profile?.args?.length,
       privateSession: this.privateSession,
+      prompt: options.prompt,
     })
     if (ssh) launch.args = ssh.args
     else if (profile?.args?.length) launch.args = [...(launch.args[0] === '--private' ? ['--private'] : []), ...profile.args]
@@ -297,4 +302,4 @@ function isDirectory(folder) {
   }
 }
 
-module.exports = { Session, defaultShell }
+module.exports = { Session, defaultShell, shellLaunch }
