@@ -22,7 +22,7 @@ import {
   X,
 } from 'lucide-react'
 import './App.css'
-import { interfaceColours, setExtensionSchemes, terminalTheme } from './theme'
+import { interfaceColours, lookFor, setExtensionSchemes, terminalTheme } from './theme'
 import { onHostEvent, eloterm, copyText } from './bus'
 import { TerminalPane } from './components/TerminalPane'
 import type { PaneHandle } from './components/TerminalPane'
@@ -36,9 +36,10 @@ import { AssistantPanel } from './components/AssistantPanel'
 import { AccountPanel } from './components/AccountPanel'
 import { ExtensionsPanel } from './components/ExtensionsPanel'
 import { ExtensionPrompt } from './components/ExtensionPrompt'
+import { Screensaver } from './components/Screensaver'
 import { MAX_PANES, branchAt, fromPanes, fromSaved, leaves, measure, moveToEdge, normalize, remove, resize, split, toSaved } from './layout'
 import type { Layout, Sash, Side } from './layout'
-import type { CommandEntry, ExtensionPrompt as ExtensionQuestion, ExtensionStatusItem, ExtensionsStatus, GitStatus, Profile, TerminalAppearance, SessionInfo, SavedWorkspace, Settings, SessionStats, Tab, UpdateState, Workspace } from './types'
+import type { CommandEntry, ExtensionPrompt as ExtensionQuestion, ExtensionStatusItem, ExtensionsStatus, GitStatus, Profile, ScreensaverKind, TerminalAppearance, SessionInfo, SavedWorkspace, Settings, SessionStats, Tab, UpdateState, Workspace } from './types'
 
 type Panel = 'processes' | 'changes' | 'assistant' | 'account' | 'extensions' | null
 
@@ -88,6 +89,7 @@ export default function App() {
   const [extensionOutput, setExtensionOutput] = useState<string | null>(null)
   const [showHistory, setShowHistory] = useState(false)
   const [showSettings, setShowSettings] = useState<false | 'general' | 'profiles' | 'git'>(false)
+  const [screensaver, setScreensaver] = useState<Exclude<ScreensaverKind, 'off'> | null>(null)
   const [newMenu, setNewMenu] = useState<{ x: number; y: number } | null>(null)
   const [dragging, setDragging] = useState<string | null>(null)
   const [showWorkspaces, setShowWorkspaces] = useState(false)
@@ -112,12 +114,18 @@ export default function App() {
     tabsRef.current = tabs
   }, [tabs])
 
-  const dark = settings ? settings.theme === 'dark' || (settings.theme === 'system' && systemDark) : true
+  // a full theme sets the variant, the window colours and the terminal colours together (RFC 0004)
+  const look = lookFor(settings?.theme)
+  const dark = look ? look.dark : settings ? settings.theme === 'dark' || (settings.theme === 'system' && systemDark) : true
   // the chosen colour scheme also colours the pane around the terminal text (RFC 0004)
   // a new object when extension themes change, so open terminals take the new colours (RFC 0011)
   const terminalSettings = settings?.terminal
   const extensionThemes = extensions?.themes
-  const appearance = useMemo(() => ({ ...(terminalSettings ?? DEFAULT_APPEARANCE), extensionThemes: extensionThemes?.length ?? 0 }), [terminalSettings, extensionThemes])
+  const lookId = look?.id
+  const appearance = useMemo(() => {
+    const chosen = terminalSettings ?? DEFAULT_APPEARANCE
+    return { ...chosen, scheme: lookId ? `look:${lookId}` : chosen.scheme, extensionThemes: extensionThemes?.length ?? 0 }
+  }, [terminalSettings, extensionThemes, lookId])
   const terminalBackground = useMemo(() => ({ ...interfaceColours(appearance.scheme, dark), '--terminal': terminalTheme(appearance.scheme, dark).background }) as CSSProperties, [appearance, dark])
   const tab = tabs.find((t) => t.id === activeTab) ?? null
   const paneId = focusedPane && tab?.panes.includes(focusedPane) ? focusedPane : tab?.panes[0] ?? null
@@ -549,6 +557,7 @@ export default function App() {
       case 'extensions': setPanel('extensions'); break
       case 'check-updates': checkForUpdates(); break
       case 'toggle-theme': bridge?.settings.update({ theme: dark ? 'light' : 'dark' }); break
+      case 'screensaver': setScreensaver(settings && settings.screensaver.kind !== 'off' ? settings.screensaver.kind : 'rain'); break
       case 'next-tab':
       case 'previous-tab': {
         const index = tabs.findIndex((t) => t.id === activeTab)
@@ -560,9 +569,51 @@ export default function App() {
       }
       default: break
     }
-  }, [paneId, tab, tabs, activeTab, addTab, closeTab, closePane, splitPane, movePane, moveToNewTab, moveTab, bridge, dark, checkForUpdates, askAssistant])
+  }, [paneId, tab, tabs, activeTab, addTab, closeTab, closePane, splitPane, movePane, moveToNewTab, moveTab, bridge, dark, settings, checkForUpdates, askAssistant])
 
   useEffect(() => bridge?.app.onMenu(runShortcut), [bridge, runShortcut])
+
+  // The screensaver (RFC 0004) starts after the chosen time without typing or using the mouse. It is not a lock. The
+  // key or click that ends it is held back, so it never reaches the shell, and the focused pane gets the focus back.
+  const idleKind = settings?.screensaver.kind ?? 'off'
+  const idleMinutes = settings?.screensaver.idleMinutes ?? 10
+  useEffect(() => {
+    if (idleKind === 'off' || screensaver) return
+    let timer = setTimeout(() => setScreensaver(idleKind), idleMinutes * 60_000)
+    const reset = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => setScreensaver(idleKind), idleMinutes * 60_000)
+    }
+    const events = ['keydown', 'mousedown', 'mousemove', 'wheel', 'touchstart'] as const
+    for (const name of events) window.addEventListener(name, reset, { capture: true, passive: true })
+    return () => {
+      clearTimeout(timer)
+      for (const name of events) window.removeEventListener(name, reset, { capture: true })
+    }
+  }, [idleKind, idleMinutes, screensaver])
+
+  useEffect(() => {
+    if (!screensaver) return
+    let start: { x: number; y: number } | null = null
+    const wake = (event: Event) => {
+      if (event.type === 'mousemove') {
+        const { clientX: x, clientY: y } = event as MouseEvent
+        start ??= { x, y }
+        if (Math.hypot(x - start.x, y - start.y) < 8) return
+      }
+      event.preventDefault()
+      event.stopPropagation()
+      setScreensaver(null)
+      if (paneId) setTimeout(() => handles.current.get(paneId)?.focus(), 0)
+    }
+    const events = ['keydown', 'mousedown', 'mousemove', 'wheel', 'touchstart'] as const
+    // a short pause first, so the click on Preview or the menu does not end it at once
+    const arm = setTimeout(() => { for (const name of events) window.addEventListener(name, wake, { capture: true }) }, 300)
+    return () => {
+      clearTimeout(arm)
+      for (const name of events) window.removeEventListener(name, wake, { capture: true })
+    }
+  }, [screensaver, paneId])
 
   // devices waiting to open these terminals (RFC 0009): counted on the Account button, so a request is not missed
   const [asking, setAsking] = useState(0)
@@ -666,7 +717,7 @@ export default function App() {
   const consentNeeded = settings?.shellIntegration === null
 
   return (
-    <main className={dark ? 'app dark' : 'app'} style={terminalBackground}>
+    <main className={['app', dark && 'dark', look && `look-${look.id}`, look?.crt && 'crt'].filter(Boolean).join(' ')} style={terminalBackground}>
       <aside className="rail" aria-label="Workspace navigation">
         {/* the menu lives here instead of a menu bar, as in code editors; macOS keeps its menu at the top of the screen (RFC 0004) */}
         {bridge.platform === 'darwin' ? (
@@ -966,7 +1017,8 @@ export default function App() {
           }}
         />
       )}
-      {showSettings && settings && <SettingsDialog settings={settings} initialSection={showSettings} onClose={() => setShowSettings(false)} />}
+      {showSettings && settings && <SettingsDialog settings={settings} initialSection={showSettings} onClose={() => setShowSettings(false)} onPreviewScreensaver={(kind) => { setShowSettings(false); setScreensaver(kind) }} />}
+      {screensaver && <Screensaver kind={screensaver} sessions={Object.keys(sessions).length} />}
       {markMenu && (
         <div className="overlay transparent" onMouseDown={() => setMarkMenu(null)}>
           <div className="mark-menu" style={{ left: markMenu.x - 160, top: markMenu.y + 8 }} onMouseDown={(e) => e.stopPropagation()}>

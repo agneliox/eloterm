@@ -195,6 +195,9 @@ ELOTERM_CONFIG_DIR=/tmp/eloterm-smoke/config ELOTERM_DATA_DIR=/tmp/eloterm-smoke
 `ELOTERM_SMOKE_INPUT='ls\r'` also types into the first terminal; `ELOTERM_SMOKE_SCREENSHOT=/path/shot.png` chooses the file.
 `ELOTERM_SMOKE_MENU` runs menu actions first, separated by commas, for example `ELOTERM_SMOKE_MENU=split-right,split-down`
 to look at a split tab (the action names are in `buildMenu` and `splitItems` in `electron/main.cjs`).
+`ELOTERM_SMOKE_KEYS` then types keys into the window as a person would, each as key@milliseconds after the page
+loads: `ELOTERM_SMOKE_MENU=screensaver ELOTERM_SMOKE_KEYS='x@3500,y@4300'` opens the screensaver, ends it with `x` (which
+must not reach the shell) and types `y` into the terminal.
 
 After changing the VS Code extension (`apps/vscode/`), run it in a real VS Code. It needs VS Code installed
 (`ELOTERM_TEST_VSCODE` names its program if it is elsewhere) and a display; it starts a separate VS Code with temporary

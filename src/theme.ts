@@ -3,6 +3,7 @@
 // instead. Every scheme has a dark and a light variant, so the theme still switches the interface and the terminal
 // together.
 import type { ITheme } from '@xterm/xterm'
+import type { LookId } from './types'
 
 export const darkTerminal: ITheme = {
   background: '#111516',
@@ -103,6 +104,36 @@ export const SCHEMES: { id: string; name: string; dark: ITheme; light: ITheme }[
   },
 ]
 
+// Full themes (RFC 0004): each is dark or light and brings its own window colours (`.app.look-<id>` in App.css) and
+// terminal colours, so choosing one changes everything at once and never puts a dark terminal in a light window.
+// `crt` adds scan lines and a soft glow to terminal text, for the two that imitate phosphor screens.
+// electron/lib/looks.cjs repeats which variant each one is, for Electron.
+export type Look = { id: LookId; name: string; dark: boolean; crt: boolean; terminal: ITheme }
+
+export const LOOKS: Look[] = [
+  {
+    id: 'phosphor', name: 'Phosphor', dark: true, crt: true,
+    terminal: fromPalette({ bg: '#040904', fg: '#8dffa6', cursor: '#c9ffd5', selection: '#1d4d28', ansi: ['#0b2412', '#ff9e80', '#8dffa6', '#e6ff8d', '#8de9ff', '#c9a6ff', '#8dffd9', '#c9ffd5', '#3f9f5a', '#ffbfa6', '#b8ffcb', '#f2ffb8', '#b8f2ff', '#dcc6ff', '#b8ffe9', '#f0fff3'] }),
+  },
+  {
+    id: 'amber', name: 'Amber CRT', dark: true, crt: true,
+    terminal: fromPalette({ bg: '#0c0700', fg: '#ffb000', cursor: '#ffd27a', selection: '#5a3a00', ansi: ['#2a1a00', '#ff7a4a', '#ffcf66', '#fff0a0', '#ffc04d', '#ff9f5a', '#ffdf99', '#ffd27a', '#b88000', '#ff9a70', '#ffe08a', '#fff7c2', '#ffd27a', '#ffb98a', '#ffeabf', '#fff7e6'] }),
+  },
+  {
+    id: 'neon', name: 'Neon Grid', dark: true, crt: false,
+    terminal: fromPalette({ bg: '#140a2a', fg: '#ece6ff', cursor: '#2de2e6', selection: '#3a2470', ansi: ['#2a1a52', '#ff6e8a', '#5dffb0', '#ffd319', '#6f9bff', '#ff3ea5', '#2de2e6', '#ece6ff', '#8d7bc0', '#ff9fb2', '#9dffd0', '#ffe680', '#9db8ff', '#ff8fd0', '#8ff3f5', '#ffffff'] }),
+  },
+  {
+    id: 'paper', name: 'Paper', dark: false, crt: false,
+    terminal: fromPalette({ bg: '#f6f1e7', fg: '#2b2620', cursor: '#2f5f8f', selection: '#e3d6bd', ansi: ['#2b2620', '#b3412e', '#4a7326', '#855b00', '#2f5f8f', '#7a4b8f', '#2b7a78', '#d9cfbd', '#6b6253', '#a33a28', '#3f6620', '#7a5300', '#285480', '#6c4080', '#246b69', '#fffdf8'] }),
+  },
+]
+
+// The full theme a theme setting names, if it names one.
+export function lookFor(theme: string | null | undefined): Look | undefined {
+  return LOOKS.find((look) => look.id === theme)
+}
+
 // Colour themes from VS Code extensions (RFC 0011): one variant each, dark or light. Their terminal colours fill a
 // scheme on top of Eloterm's own; their interface colours set Eloterm's colour names, and only when the theme's
 // variant matches the window's, so a light window never gets half a dark theme (RFC 0004).
@@ -118,6 +149,8 @@ export function listExtensionSchemes(): ExtensionScheme[] {
 }
 
 export function terminalTheme(scheme: string | null | undefined, dark: boolean): ITheme {
+  const look = scheme?.startsWith('look:') ? lookFor(scheme.slice(5)) : undefined
+  if (look) return look.terminal
   const extension = extensionSchemes.find((s) => s.id === scheme)
   if (extension) {
     const base = extension.dark ? darkTerminal : lightTerminal

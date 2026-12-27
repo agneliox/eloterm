@@ -18,6 +18,7 @@ require('./lib/legacy.cjs') // ORBIT_* settings from before the rename (RFC 0001
 const { app, BrowserWindow, ipcMain, Menu, nativeTheme, shell, Notification, clipboard } = require('electron')
 const path = require('node:path')
 const { HostClient } = require('./lib/host-client.cjs')
+const { themeSource } = require('./lib/looks.cjs')
 const { Settings, hostConfig } = require('./lib/settings.cjs')
 const { terminalMenuTemplate } = require('./lib/terminal-menu.cjs')
 const { HistoryStore } = require('./lib/history.cjs')
@@ -78,7 +79,7 @@ host.on('disconnect', () => {
 
 settings.onChange((values) => {
   host.request({ t: 'config', config: hostConfigFromSettings(values) }).catch(() => {})
-  nativeTheme.themeSource = values.theme
+  nativeTheme.themeSource = themeSource(values.theme)
   send('settings:changed', values)
 })
 
@@ -280,6 +281,7 @@ function buildMenu() {
       label: 'View',
       submenu: [
         { label: 'Toggle Theme', click: run('toggle-theme') },
+        { label: 'Start Screensaver', click: run('screensaver') },
         { label: 'Toggle Side Panel', accelerator: 'Ctrl+Shift+B', click: run('toggle-panel') },
         { label: 'Assistant', accelerator: 'Ctrl+Shift+A', click: run('assistant') },
         { label: 'Changes', accelerator: 'Ctrl+Shift+G', click: run('changes') },
@@ -365,6 +367,17 @@ function createWindow() {
       }
       // one menu action, or several separated by commas (split-right,split-down), a moment apart
       if (process.env.ELOTERM_SMOKE_MENU) process.env.ELOTERM_SMOKE_MENU.split(',').forEach((action, i) => setTimeout(() => send('menu:action', action.trim()), 2500 + i * 700))
+      // keys typed into the window as a person would, after the menu actions: "x@3500,Escape@4200" (key@milliseconds)
+      if (process.env.ELOTERM_SMOKE_KEYS) {
+        for (const item of process.env.ELOTERM_SMOKE_KEYS.split(',')) {
+          const [keyCode, at] = item.split('@')
+          setTimeout(() => {
+            mainWindow.webContents.sendInputEvent({ type: 'keyDown', keyCode })
+            if (keyCode.length === 1) mainWindow.webContents.sendInputEvent({ type: 'char', keyCode })
+            mainWindow.webContents.sendInputEvent({ type: 'keyUp', keyCode })
+          }, Number(at))
+        }
+      }
       setTimeout(async () => {
         const image = await mainWindow.webContents.capturePage()
         require('node:fs').writeFileSync(process.env.ELOTERM_SMOKE_SCREENSHOT, image.toPNG())
@@ -400,7 +413,7 @@ if (app.isPackaged || process.env.ELOTERM_PROTOCOL === '1') {
 }
 
 app.whenReady().then(async () => {
-  nativeTheme.themeSource = settings.get().theme
+  nativeTheme.themeSource = themeSource(settings.get().theme)
   history = new HistoryStore(paths.historyDb())
   pruneHistory()
   setInterval(pruneHistory, 60 * 60 * 1000).unref()

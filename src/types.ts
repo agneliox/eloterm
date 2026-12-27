@@ -76,6 +76,11 @@ export type ProviderId = 'anthropic' | 'openai' | 'google' | 'ollama' | 'orbit'
 
 export type McpServerConfig = { name: string; command?: string; args?: string[]; url?: string; enabled: boolean; envKeys?: string[] }
 
+// Full themes (RFC 0004): window and terminal colours together, each dark or light.
+export type LookId = 'phosphor' | 'amber' | 'neon' | 'paper'
+// Screensavers (RFC 0004).
+export type ScreensaverKind = 'off' | 'rain' | 'starfield' | 'clock'
+
 // How terminal text looks: colour scheme, font and cursor (RFC 0004).
 export type TerminalAppearance = {
   scheme: string
@@ -87,7 +92,8 @@ export type TerminalAppearance = {
 }
 
 export type Settings = {
-  theme: 'system' | 'dark' | 'light'
+  theme: 'system' | 'dark' | 'light' | LookId
+  screensaver: { kind: ScreensaverKind; idleMinutes: number }
   shellIntegration: boolean | null
   keepSessionsRunning: boolean
   history: { enabled: boolean; secretAction: 'mask' | 'drop'; keepFailedOutput: boolean; ctrlR: boolean; keepDays: number }

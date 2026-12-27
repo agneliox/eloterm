@@ -3,11 +3,11 @@
 import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import { eloterm, copyText } from '../bus'
-import { SCHEMES, fontStack, listExtensionSchemes, terminalTheme } from '../theme'
-import type { AgentsStatus, AiTask, McpServerConfig, Profile, ProviderId, Settings, UpdateState } from '../types'
+import { LOOKS, SCHEMES, fontStack, listExtensionSchemes, lookFor, terminalTheme } from '../theme'
+import type { AgentsStatus, AiTask, McpServerConfig, Profile, ProviderId, ScreensaverKind, Settings, UpdateState } from '../types'
 
 type Section = 'general' | 'profiles' | 'history' | 'ai' | 'mcp' | 'git' | 'privacy'
-type Props = { settings: Settings; initialSection?: Section; onClose: () => void }
+type Props = { settings: Settings; initialSection?: Section; onClose: () => void; onPreviewScreensaver?: (kind: Exclude<ScreensaverKind, 'off'>) => void }
 
 const PROVIDERS: { id: ProviderId; name: string; keyed: boolean; hint: string }[] = [
   { id: 'anthropic', name: 'Anthropic (Claude)', keyed: true, hint: 'For example claude-sonnet-5-5 or claude-opus-5-5' },
@@ -186,11 +186,12 @@ function OutsideAgents() {
 }
 
 // A line of sample text in the chosen scheme, for both themes, with its 16 colours (RFC 0004).
-function SchemePreview({ scheme, fontFamily }: { scheme: string; fontFamily: string }) {
+// A full theme has one version, so it shows one sample.
+function SchemePreview({ scheme, fontFamily, only }: { scheme: string; fontFamily: string; only?: boolean }) {
   const names = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white'] as const
   return (
     <div className="scheme-preview">
-      {[true, false].map((dark) => {
+      {(only === undefined ? [true, false] : [only]).map((dark) => {
         const theme = terminalTheme(scheme, dark)
         const swatch = (name: string) => (theme as Record<string, string>)[name]
         return (
@@ -346,8 +347,16 @@ function Updates({ settings }: { settings: Settings }) {
   )
 }
 
-export function SettingsDialog({ settings, initialSection = 'general', onClose }: Props) {
+const SCREENSAVERS: [Exclude<ScreensaverKind, 'off'>, string][] = [
+  ['rain', 'Digital rain'],
+  ['starfield', 'Starfield'],
+  ['clock', 'Clock'],
+]
+
+export function SettingsDialog({ settings, initialSection = 'general', onClose, onPreviewScreensaver }: Props) {
   const bridge = eloterm()!
+  const look = lookFor(settings.theme)
+  const saver = settings.screensaver
   const [section, setSection] = useState<Section>(initialSection)
   const update = (patch: unknown) => bridge.settings.update(patch)
   const ai = settings.ai
@@ -376,12 +385,15 @@ export function SettingsDialog({ settings, initialSection = 'general', onClose }
                     <option value="system">Follow the system</option>
                     <option value="dark">Dark</option>
                     <option value="light">Light</option>
+                    <optgroup label="Full themes (window and terminal colours together)">
+                      {LOOKS.map((l) => <option key={l.id} value={l.id}>{l.name} ({l.dark ? 'dark' : 'light'})</option>)}
+                    </optgroup>
                   </select>
                 </label>
                 <h3 className="setting-heading">Terminal text</h3>
                 <label className="setting-row">
-                  <span>Colours<small>Each scheme has a dark and a light version that follow the theme.</small></span>
-                  <select value={settings.terminal.scheme} onChange={(e) => update({ terminal: { scheme: e.target.value } })}>
+                  <span>Colours<small>{look ? `Set by the ${look.name} theme. Pick Dark, Light or Follow the system to choose them here.` : 'Each scheme has a dark and a light version that follow the theme.'}</small></span>
+                  <select value={settings.terminal.scheme} disabled={Boolean(look)} onChange={(e) => update({ terminal: { scheme: e.target.value } })}>
                     {SCHEMES.map((scheme) => <option key={scheme.id} value={scheme.id}>{scheme.name}</option>)}
                     {listExtensionSchemes().length > 0 && (
                       <optgroup label="From extensions (one version; their window colours apply when the theme matches)">
@@ -390,7 +402,7 @@ export function SettingsDialog({ settings, initialSection = 'general', onClose }
                     )}
                   </select>
                 </label>
-                <SchemePreview scheme={settings.terminal.scheme} fontFamily={settings.terminal.fontFamily} />
+                <SchemePreview scheme={look ? `look:${look.id}` : settings.terminal.scheme} fontFamily={settings.terminal.fontFamily} only={look?.dark} />
                 <label className="setting-row">
                   <span>Font<small>Any installed monospace font; empty uses IBM Plex Mono or the nearest one installed.</small></span>
                   <input className="text-input" placeholder="IBM Plex Mono" value={settings.terminal.fontFamily} onChange={(e) => update({ terminal: { fontFamily: e.target.value } })} />
@@ -419,6 +431,25 @@ export function SettingsDialog({ settings, initialSection = 'general', onClose }
                   </select>
                 </label>
                 <Toggle label="Blinking cursor" checked={settings.terminal.cursorBlink} onChange={(v) => update({ terminal: { cursorBlink: v } })} />
+                <h3 className="setting-heading">Screensaver</h3>
+                <label className="setting-row">
+                  <span>Screensaver<small>Covers the window after a time without typing. Any key or click brings the sessions back; that key is not sent to the shell. It is not a lock.</small></span>
+                  <select value={saver.kind} onChange={(e) => update({ screensaver: { kind: e.target.value } })}>
+                    <option value="off">Off</option>
+                    {SCREENSAVERS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+                  </select>
+                </label>
+                <label className="setting-row">
+                  <span>Start after</span>
+                  <select value={saver.idleMinutes} disabled={saver.kind === 'off'} onChange={(e) => update({ screensaver: { idleMinutes: Number(e.target.value) } })}>
+                    {[1, 5, 10, 15, 30].map((m) => <option key={m} value={m}>{m === 1 ? '1 minute' : `${m} minutes`}</option>)}
+                  </select>
+                </label>
+                {onPreviewScreensaver && (
+                  <button className="text-button" onClick={() => onPreviewScreensaver(saver.kind === 'off' ? 'rain' : saver.kind)}>
+                    {saver.kind === 'off' ? 'Preview digital rain' : `Preview ${SCREENSAVERS.find(([id]) => id === saver.kind)?.[1].toLowerCase()}`}
+                  </button>
+                )}
                 <h3 className="setting-heading">Sessions</h3>
                 <Toggle label="Shell integration" hint="Needed for history, command marks and AI. Applies to new terminals." checked={settings.shellIntegration === true} onChange={(v) => update({ shellIntegration: v })} />
                 <Toggle label="Keep sessions running when the window closes" hint="Reopening the window brings back the same tabs and output." checked={settings.keepSessionsRunning} onChange={(v) => update({ keepSessionsRunning: v })} />
