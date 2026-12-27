@@ -306,3 +306,15 @@ test('passkeys: create an account, sign in on another device, refuse replays and
     site.close()
   }
 })
+
+// A development build shares the installed app's desktop name, so the system may call it the eloterm:// handler while
+// the links still go to the installed app: it must use the loopback address instead (RFC 0005).
+test('only a copy that takes eloterm:// links waits for one', () => {
+  const { takesLinks, linksReachApp } = require('../electron/features/account.cjs')
+  const app = (isPackaged, handler) => ({ isPackaged, isDefaultProtocolClient: (s) => s === 'eloterm' && handler })
+  assert.equal(linksReachApp(app(false, true), {}), false) // development build, installed app owns the scheme
+  assert.equal(linksReachApp(app(false, true), { ELOTERM_PROTOCOL: '1' }), true)
+  assert.equal(linksReachApp(app(true, true), {}), true) // installed build
+  assert.equal(linksReachApp(app(true, false), {}), false) // installed, but another app owns the scheme
+  assert.equal(takesLinks(app(false, false), {}), false)
+})

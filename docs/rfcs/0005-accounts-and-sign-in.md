@@ -3,7 +3,7 @@
 - **Status**: Accepted; built (25 December 2026; providers tested with the development sign-in and local fakes of GitHub, an OpenID Connect provider and Apple)
 - **Module**: Accounts (sign-in, linked providers, account service)
 - **Needs**: RFC 0010 (where tokens are kept)
-- **Updated**: 27 December 2026 (the default service is `https://terminal.nkuvu.com`)
+- **Updated**: 27 December 2026 (a development build uses the loopback address even when the installed app owns `eloterm://`)
 
 ## 1. Summary
 
@@ -86,7 +86,8 @@ device, git, AI with their own keys or a local model. Signing in only adds what 
   EdDSA and RS256 keys. The page remembers which passkeys it made in that browser and names them when signing in, for
   browsers that cannot list passkeys themselves.
 - **`eloterm://` link**: registered by installed builds (`protocols` in the packaging settings), which also keep a single
-  window so the link reaches the running app.
+  window so the link reaches the running app. A copy waits for the link only if it takes links itself (`takesLinks` and `linksReachApp` in
+  `electron/features/account.cjs`, used by `electron/main.cjs` too).
 - Checked by `tests/signin.unit.test.cjs`: company sign-in and Apple against local fakes (PKCE, the signed client
   secret, the form post, ID token checks); passkeys with a software authenticator (create, sign in on another device,
   add a second, refuse another site, a counter that goes back, a forged signature); the `eloterm://` return. The passkey
@@ -146,6 +147,7 @@ tried against the real GitHub and Microsoft.
 | Sign-in with the account VS Code already has, only through VS Code's own applications (26 December 2026) | Asking someone in VS Code to sign in again with GitHub is a step too many (RFC 0012). A token alone proves little: any application the person allowed holds one. So the service accepts only what VS Code's applications were given, which VS Code hands to an extension only after the person allows it. Operators can change the list or turn it off (`ELOTERM_GITHUB_EDITOR_CLIENTS`, `ELOTERM_MICROSOFT_EDITOR_CLIENTS`). |
 | Microsoft accounts are matched by tenant and object ID too (26 December 2026) | Microsoft's `sub` differs for each application, so VS Code's sign-in and Eloterm's own would make two accounts; the object ID is the same in every application of a tenant. |
 | The code page offers every way the server signs in (25 December 2026) | A device code is finished in the browser like any sign-in, so `/device` lists the same choices as the app, passkeys included; before, a server with passkeys only showed no button and a code could never be finished. |
+| A development build never waits for `eloterm://` (27 December 2026) | It shares the installed app's desktop name, so with the app installed the system called it the link's handler, and it waited for a link that went to the installed app; the end-to-end check stopped at passkey sign-up. Only a copy that takes links (installed, or `ELOTERM_PROTOCOL=1`) and is the handler uses the link. |
 
 ## 5. Open questions
 

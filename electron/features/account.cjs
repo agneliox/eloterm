@@ -252,12 +252,22 @@ class AccountClient {
 
 let client = null
 
+// Whether this copy takes eloterm:// links (RFC 0005): installed builds, or ELOTERM_PROTOCOL=1. A development build
+// shares the installed app's desktop name, so the system can call it the default handler while links still go to the
+// installed app; only a copy that takes them may wait for one.
+function takesLinks(app, env = process.env) {
+  return Boolean(app.isPackaged || env.ELOTERM_PROTOCOL === '1')
+}
+function linksReachApp(app, env = process.env) {
+  return takesLinks(app, env) && app.isDefaultProtocolClient('eloterm')
+}
+
 function register({ ipcMain, settings, keychain, send, features }) {
   client = new AccountClient({
     settings,
     keychain,
     openExternal: (url) => require('electron').shell.openExternal(url),
-    useLink: () => require('electron').app.isDefaultProtocolClient('eloterm'),
+    useLink: () => linksReachApp(require('electron').app),
     onEvent: (event) => {
       send('account:event', event)
       if (event.type === 'signed-in' || event.type === 'signed-out') features.emit('account', event.type)
@@ -279,4 +289,4 @@ function register({ ipcMain, settings, keychain, send, features }) {
   })
 }
 
-module.exports = { register, AccountClient }
+module.exports = { register, AccountClient, takesLinks, linksReachApp }

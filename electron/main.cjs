@@ -426,7 +426,7 @@ function createWindow() {
 function openLink(link) {
   if (typeof link === 'string' && link.startsWith('eloterm://')) features.account?.handleLink(link)
 }
-if (app.isPackaged || process.env.ELOTERM_PROTOCOL === '1') {
+if (require('./features/account.cjs').takesLinks(app)) {
   if (!app.requestSingleInstanceLock()) {
     app.quit()
   } else {
