@@ -49,6 +49,8 @@ December 2026. See [development/guide.md](development/guide.md#4-checks).
 - `eloterm --version`, `--help` and `-h` in 0.1.3 open the window instead of answering; fixed in 0.1.4
   (27 December 2026) ([RFC 0013](rfcs/0013-command-line.md)).
 - Full themes and the screensaver ship from 0.1.5 (27 December 2026) ([RFC 0004](rfcs/0004-design-themes-and-layout.md)).
+- Downloading and installing an update from the window ships from 0.1.6 (27 December 2026); copies up to 0.1.5 are updated
+  by hand once ([RFC 0002](rfcs/0002-architecture-and-technology.md)).
 - A real update from one published release to the next: 0.1.0 was published on 26 December 2026 (unsigned), so the
   first update can be tried with 0.1.1. macOS updates also need the app signed.
 - The macOS and Windows builds: written and unit-tested on Linux, not yet built or run on those systems.
