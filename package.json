@@ -54,7 +54,8 @@
       "dist/**/*",
       "electron/**/*",
       "cli/**/*",
-      "package.json"
+      "package.json",
+      "build/icons/256x256.png"
     ],
     "asarUnpack": [
       "electron/shell-integration/**",
@@ -68,6 +69,7 @@
       ],
       "category": "System;TerminalEmulator",
       "executableName": "eloterm",
+      "icon": "build/icons",
       "maintainer": "Eloterm",
       "syncDesktopName": true
     },

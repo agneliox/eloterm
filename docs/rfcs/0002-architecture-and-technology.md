@@ -2,7 +2,7 @@
 
 - **Status**: Accepted; real terminal built (25 December 2026)
 - **Module**: Cross-cutting: stack, desktop shell, terminal backend
-- **Updated**: 27 December 2026 (updates wait for Download; a .deb install downloads, checks and installs the new .deb)
+- **Updated**: 27 December 2026 (the Linux packages install the app icon at every theme size; the window carries it too)
 
 ## 1. Summary
 
@@ -52,7 +52,8 @@ Eloterm host (Electron binary run as Node) ── node-pty ──► shell (bash
   besides Electron's usual libraries; an AppImage cannot declare it, so a missing `secret-tool` says what to install), or an unpacked folder for quick checks (`npm run electron:build`). macOS: dmg
   for Apple silicon and Intel (with a zip for updates; `npm run electron:build:mac`, built on a Mac). Windows: an NSIS installer for the current user
   (`npm run electron:build:win`, built on Windows). Each package registers the `eloterm://` link (RFC 0005) and carries the app icon
-  (`build/icon.svg`, the rail's brand mark; `build/icon.png` is rendered from it at 1024 px). A build is
+  (`build/icon.svg`, the rail's brand mark; `build/icon.png` is rendered from it at 1024 px). Linux packages install it from `build/icons/` at 16 to 512 px, the
+  sizes the desktop icon theme looks in, and the window sets the 256 px one for X11 and unpackaged runs. A build is
   made on the system it is for, because node-pty is compiled for it.
 - **Updates**: installed builds update from the project's GitHub Releases (`agneliox/eloterm`) through
   electron-updater, which reads the `latest*.yml` files electron-builder publishes next to the packages.
@@ -154,6 +155,7 @@ Eloterm host (Electron binary run as Node) ── node-pty ──► shell (bash
 |---|---|
 | Shared packages for a second client | Split history, sync, AI and session code into packages used by the desktop app and the VS Code extension (RFC 0012). |
 | Extension host process | VS Code extensions run in a separate Node.js process with a partial `vscode` API, never in the window (RFC 0011). |
+| Linux icon sizes (27 Dec 2026) | The packages installed the icon only at 1024 px, a size the `hicolor` theme does not list, so GNOME showed a generic icon. They now install `build/icons/` (16 to 512 px, resized from `build/icon.png`). |
 
 ## 5. Open questions
 

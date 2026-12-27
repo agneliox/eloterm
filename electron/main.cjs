@@ -358,6 +358,8 @@ function createWindow() {
     minWidth: 720,
     minHeight: 480,
     title: 'Eloterm',
+    // the window's own icon, for X11 window managers and unpackaged runs; packages also install it by size (RFC 0002)
+    ...(process.platform === 'linux' ? { icon: path.join(__dirname, '..', 'build', 'icons', '256x256.png') } : {}),
     backgroundColor: '#171b1d',
     // no menu bar in the window: the menu opens from the button at the top of the rail, as in code editors (RFC 0004)
     autoHideMenuBar: false,
