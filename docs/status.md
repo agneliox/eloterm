@@ -56,6 +56,8 @@ December 2026. See [development/guide.md](development/guide.md#4-checks).
 - `https://terminal.nkuvu.com/` shows a landing page that is a small terminal: install, features, themes and screensavers;
   the web client stays at `/web/` (27 December 2026) ([RFC 0009](rfcs/0009-sync-and-sessions-across-devices.md)).
 - The app icon at every size on Linux (GNOME showed a generic icon before) ships from 0.1.8 (27 December 2026) ([RFC 0002](rfcs/0002-architecture-and-technology.md)).
+- Development builds sign in through the loopback address even with the installed app on the same computer; ships from
+  0.1.9 (27 December 2026) ([RFC 0005](rfcs/0005-accounts-and-sign-in.md)).
 - A real update from one published release to the next: 0.1.0 was published on 26 December 2026 (unsigned), so the
   first update can be tried with 0.1.1. macOS updates also need the app signed.
 - The macOS and Windows builds: written and unit-tested on Linux, not yet built or run on those systems.
