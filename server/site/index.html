@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en" data-look="phosphor">
+<!-- The landing page of the Eloterm service, served at / (RFC 0009): a small terminal that shows the app. One inline script, allowed by its hash. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eloterm: a terminal whose sessions outlive the window</title>
+<meta name="description" content="Eloterm is a terminal emulator for Linux, macOS and Windows whose sessions outlive the window. Try it here: type install, features, themes or screensaver.">
+<style>
+:root{color-scheme:dark}
+html[data-look=phosphor]{--bg:#040904;--fg:#8dffa6;--cur:#c9ffd5;--dim:#3f9f5a;--red:#ff9e80;--green:#8dffa6;--blue:#8de9ff;--yellow:#e6ff8d;--sel:#1d4d28;--glow:0 0 6px rgb(141 255 166 / .45);--edge:rgb(0 0 0 / .6);--scan:rgb(0 0 0 / .22)}
+html[data-look=amber]{--bg:#0c0700;--fg:#ffb000;--cur:#ffd27a;--dim:#b88000;--red:#ff7a4a;--green:#ffcf66;--blue:#ffc04d;--yellow:#fff0a0;--sel:#5a3a00;--glow:0 0 6px rgb(255 176 0 / .45);--edge:rgb(0 0 0 / .6);--scan:rgb(0 0 0 / .22)}
+html[data-look=neon]{--bg:#140a2a;--fg:#ece6ff;--cur:#2de2e6;--dim:#8d7bc0;--red:#ff6e8a;--green:#5dffb0;--blue:#6f9bff;--yellow:#ffd319;--sel:#3a2470;--glow:none;--edge:transparent;--scan:transparent}
+html[data-look=paper]{color-scheme:light;--bg:#f6f1e7;--fg:#2b2620;--cur:#2f5f8f;--dim:#6b6253;--red:#b3412e;--green:#4a7326;--blue:#2f5f8f;--yellow:#855b00;--sel:#e3d6bd;--glow:none;--edge:transparent;--scan:transparent}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 ui-monospace,"DejaVu Sans Mono","Cascadia Mono",Menlo,Consolas,monospace;overflow-x:clip;text-shadow:var(--glow)}
+::selection{background:var(--sel)}
+main{min-height:100%;padding:clamp(16px,3vw,40px) max(16px,4vw) 96px;max-width:1100px;cursor:text}
+h1{font:inherit;font-weight:700;margin:0}
+p{margin:0}
+.out{white-space:pre-wrap;overflow-wrap:anywhere}
+.out>div{min-height:1.5em}
+.dim{color:var(--dim)}.red{color:var(--red)}.green{color:var(--green)}.blue{color:var(--blue)}.yellow{color:var(--yellow)}.b{font-weight:700}
+.big{font-size:clamp(28px,6vw,52px);line-height:1.05;font-weight:700;margin:8px 0 12px}
+.blk{padding:0 .5ch;color:var(--bg);text-shadow:none}
+.blk.bl{background:var(--blue)}.blk.gr{background:var(--green)}
+.mark{color:var(--green)}.mark.bad{color:var(--red)}
+.line{display:flex;flex-wrap:wrap;align-items:baseline}
+.line .ps{white-space:pre;flex:none}
+#cmd{flex:1 1 12ch;font:inherit;color:inherit;background:transparent;border:0;padding:0;margin:0;caret-color:var(--cur);text-shadow:inherit;min-height:44px;outline:none}
+button,a{font:inherit;color:var(--blue);text-shadow:inherit}
+button{background:none;border:0;padding:0 .25ch;cursor:pointer;text-decoration:underline;text-underline-offset:3px;min-height:32px}
+button:hover,a:hover{color:var(--cur)}
+button:active{color:var(--yellow)}
+button:focus-visible,a:focus-visible{outline:2px solid var(--cur);outline-offset:2px}
+.copy{color:var(--dim)}
+.try{display:flex;flex-wrap:wrap;gap:0 2ch}
+.try button{min-height:44px}
+footer{position:fixed;left:0;right:0;bottom:0;padding:8px max(16px,4vw);background:var(--bg);color:var(--dim);font-size:14px;display:flex;flex-wrap:wrap;gap:0 3ch;text-shadow:none}
+footer span{white-space:nowrap}
+footer .sig{margin-inline-start:auto}
+.crt{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(to bottom,transparent 0 2px,var(--scan) 2px 3px);box-shadow:inset 0 0 90px var(--edge);z-index:5}
+#saver{position:fixed;inset:0;z-index:10;background:var(--bg);display:none}
+#saver.on{display:block}
+#saver canvas{width:100%;height:100%;display:block}
+#clock{position:absolute;inset:0;display:none;place-content:center;text-align:center;gap:8px}
+#clock.on{display:grid}
+#clock .t{font-size:clamp(56px,16vw,180px);font-weight:700;line-height:1}
+#clock .s{font-size:clamp(20px,4vw,40px);color:var(--dim)}
+#wake{position:absolute;left:0;right:0;bottom:24px;text-align:center;color:var(--dim);font-size:14px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(max-width:600px){body{font-size:15px}#cmd{font-size:16px}footer{font-size:13px}}
+</style>
+</head>
+<body>
+<div class="crt" id="crt" aria-hidden="true"></div>
+<main id="main">
+  <h1 class="sr">Eloterm, a terminal emulator for Linux, macOS and Windows</h1>
+  <div class="out" id="out" role="log" aria-live="polite"></div>
+  <div class="line" id="line">
+    <label for="cmd" class="ps" id="ps"></label>
+    <input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Command">
+  </div>
+</main>
+<footer aria-label="Keys">
+  <span id="look-name">Phosphor</span>
+  <span>Tab completes</span>
+  <span>↑ ↓ history</span>
+  <span>Ctrl+L clears</span>
+  <span class="sig">prompted with love by Agnelio Lhavanguane</span>
+</footer>
+<div id="saver" aria-hidden="true">
+  <canvas id="cv"></canvas>
+  <div id="clock"><div class="t" id="ct"></div><div class="s" id="cs"></div></div>
+  <div id="wake">Press any key to wake</div>
+</div>
+<script>
+{
+const V = '0.1.8'
+const REL = 'https://github.com/agneliox/eloterm/releases'
+const REPO = 'https://github.com/agneliox/eloterm'
+const LOOKS = { phosphor: 'Phosphor', amber: 'Amber CRT', neon: 'Neon Grid', paper: 'Paper' }
+const CRT = { phosphor: 1, amber: 1 }
+const $ = (i) => document.getElementById(i)
+const out = $('out'), cmd = $('cmd'), ps = $('ps'), root = document.documentElement
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
+
+let saved = {}
+try { saved = JSON.parse(localStorage.getItem('eloterm-landing') || '{}') } catch { saved = {} }
+const st = {
+  look: saved.look || (matchMedia('(prefers-color-scheme: light)').matches || root.dataset.theme === 'light' ? 'paper' : 'phosphor'),
+  themed: saved.themed ?? true,
+  saver: saved.saver || 'rain',
+  idle: saved.idle ?? 60,
+  hist: [],
+  code: 0,
+}
+const keep = () => {
+  try { localStorage.setItem('eloterm-landing', JSON.stringify({ look: st.look, themed: st.themed, saver: st.saver, idle: st.idle })) } catch {}
+}
+
+const print = (html = '') => { const d = document.createElement('div'); d.innerHTML = html; out.append(d); return d }
+const prompt = () => st.themed
+  ? `<span class="blk bl"> guest </span><span class="blk gr"> ~/eloterm </span> <span class="mark${st.code ? ' bad' : ''}">❯</span> `
+  : `<span class="green">guest@eloterm</span>:<span class="blue">~</span>$ `
+const drawPrompt = () => { ps.innerHTML = prompt() }
+const run = (name) => `<button type="button" data-run="${esc(name)}">${esc(name)}</button>`
+const copy = (text) => `<span class="b">${esc(text)}</span>  <button type="button" class="copy" data-copy="${esc(text)}" aria-label="Copy command">copy</button>`
+const pad = (k, n) => ' '.repeat(Math.max(1, n - k.length))
+
+function setLook(id) {
+  st.look = id
+  root.dataset.look = id
+  $('crt').style.display = CRT[id] ? '' : 'none'
+  $('look-name').textContent = LOOKS[id]
+  keep()
+}
+
+const CMDS = {
+  help: { about: 'list the commands', run() {
+    print('Commands you can type, or click:')
+    for (const [k, c] of Object.entries(CMDS)) if (c.about) print(`  ${run(k)}<span class="dim">${pad(k, 13)}${esc(c.about)}</span>`)
+  } },
+  about: { about: 'what Eloterm is', run() {
+    print('Eloterm is a desktop terminal emulator for Linux, with builds for macOS and Windows.')
+    print('It runs your own shell, bash, zsh or fish, in one dense workspace: tabs, split panes,')
+    print('and a panel showing what runs in each session.')
+    print('')
+    print('Shells run in a background process, the Eloterm host, so closing the window')
+    print(`does not end them. Type ${run('exit')} to see that here.`)
+  } },
+  install: { about: 'download and install', run() {
+    print('<span class="dim"># Debian and Ubuntu: save the package, then install it</span>')
+    print(copy(`curl -LO ${REL}/download/v${V}/eloterm-${V}-amd64.deb`))
+    print(copy(`sudo apt install ./eloterm-${V}-amd64.deb`))
+    print('')
+    print('<span class="dim"># Any Linux (AppImage), macOS and Windows</span>')
+    print(`<a href="${REL}/latest">${REL.replace('https://', '')}/latest</a>`)
+    print('')
+    print('<span class="dim">Installed builds find new versions themselves and install them when you press Download.</span>')
+  } },
+  features: { about: 'what it does', run() {
+    const f = [
+      ['sessions', 'shells live in the host and outlive the window'],
+      ['workspace', 'tabs, split panes, private tabs, a processes panel, find'],
+      ['history', 'every command kept with its folder and exit code; secrets filtered out'],
+      ['git', 'branch and changes beside the terminal; GitHub and GitLab pull requests'],
+      ['ai', 'assistant, agents, MCP and skills, with your own key or a local model'],
+      ['sync', 'optional account; settings and history end-to-end encrypted'],
+      ['share', 'open a running terminal from another device or a browser'],
+      ['vscode', 'history and live sessions inside VS Code (Open VSX)'],
+      ['cli', 'eloterm share, attach, ls, new: the same host from any terminal'],
+      ['themes', 'Phosphor, Amber CRT, Neon Grid, Paper, plus a dark and a light theme'],
+      ['screensaver', 'digital rain, starfield, clock'],
+    ]
+    for (const [k, d] of f) print(`<span class="green">${k}</span>${pad(k, 13)}${esc(d)}`)
+  } },
+  themes: { about: 'list the themes', run() {
+    for (const [k, n] of Object.entries(LOOKS)) print(`${k === st.look ? '<span class="mark">❯</span>' : ' '} ${run('theme ' + k)}<span class="dim">${pad(k, 9)}${esc(n)}</span>`)
+  } },
+  theme: { args: Object.keys(LOOKS), run(a) {
+    if (!LOOKS[a]) { st.code = 1; print(`theme: choose one of ${Object.keys(LOOKS).join(', ')}`); return }
+    setLook(a); print(`<span class="dim">theme set to</span> ${esc(LOOKS[a])}`)
+  } },
+  screensaver: { about: 'rain, stars or clock', args: ['rain', 'stars', 'clock', 'off', 'idle'], run(a, b) {
+    if (a === 'off') { st.idle = 0; keep(); print('<span class="dim">the screensaver will not start by itself</span>'); return }
+    if (a === 'idle') {
+      const n = Number(b)
+      if (!(n >= 10)) { st.code = 1; print('screensaver idle: give seconds, 10 or more'); return }
+      st.idle = n; keep(); print(`<span class="dim">starts after ${n} s without typing</span>`); return
+    }
+    if (a && !['rain', 'stars', 'clock'].includes(a)) { st.code = 1; print('screensaver: rain, stars, clock, off, or idle SECONDS'); return }
+    if (a) { st.saver = a; keep() }
+    startSaver()
+  } },
+  prompt: { about: 'switch the themed prompt', run() {
+    st.themed = !st.themed; keep()
+    print(st.themed ? '<span class="dim">themed prompt: folder and branch in the theme\'s colours</span>' : '<span class="dim">your shell\'s own prompt</span>')
+  } },
+  ls: { about: 'running sessions', run() {
+    print('<span class="dim">SESSION  NAME      PROGRAM  CLIENTS</span>')
+    print('1        landing   sh       1')
+    print('<span class="dim">this page has one session; in Eloterm, eloterm ls lists the host\'s sessions</span>')
+  } },
+  history: { about: 'commands typed here', run() {
+    st.hist.forEach((h, i) => print(`<span class="dim">${String(i + 1).padStart(4)}</span>  ${esc(h)}`))
+  } },
+  exit: { about: 'close the window', run() { detach() } },
+  vscode: { about: 'Eloterm for VS Code', run() {
+    print('Install it from Open VSX, or search Eloterm in VS Code\'s extensions:')
+    print('<a href="https://open-vsx.org/extension/agneliox/eloterm">open-vsx.org/extension/agneliox/eloterm</a>')
+  } },
+  source: { about: 'code, issues, licence', run() {
+    print(`<a href="${REPO}">${REPO.replace('https://', '')}</a>  <span class="dim">MIT licence</span>`)
+    print(`<a href="${REPO}/issues">report an issue</a>`)
+  } },
+  privacy: { about: 'what the service sees', run() {
+    print('Nothing leaves your computer unless you turn it on.')
+    print('Synced data and shared sessions are encrypted on your devices; the Eloterm service')
+    print('stores and passes on ciphertext only. Secrets never sync.')
+  } },
+  home: { about: 'back to the start screen', run() { out.innerHTML = ''; motd() } },
+  clear: { about: 'clear the screen', run() { out.innerHTML = '' } },
+  echo: { run(...a) { print(esc(a.join(' '))) } },
+  whoami: { run() { print('guest') } },
+  date: { run() { print(esc(new Date().toString())) } },
+  pwd: { run() { print('/home/guest/eloterm') } },
+  true: { run() {} },
+  false: { run() { st.code = 1 } },
+}
+
+function exec(line) {
+  const text = line.trim()
+  print(prompt() + esc(line))
+  st.code = 0
+  if (text) {
+    st.hist.push(text)
+    const [name, ...args] = text.split(/\s+/)
+    const c = CMDS[name.toLowerCase()]
+    if (c) c.run(...args)
+    else if (name === 'eloterm') print(`<span class="dim">in the app, eloterm ${esc(args[0] || 'share')} works from any terminal. Here, type</span> ${run('features')}`)
+    else if (name === 'sudo') { st.code = 1; print('This page has no root.') }
+    else { st.code = 127; print(`${esc(name)}: command not found. Type ${run('help')}`) }
+  }
+  drawPrompt()
+  $('line').scrollIntoView({ block: 'nearest' })
+}
+
+function motd() {
+  print('<p class="big">Eloterm</p>')
+  print('A terminal emulator whose sessions outlive the window.')
+  print(`<span class="dim">Linux, macOS, Windows. Version ${V}. Free and open source.</span>`)
+  print('')
+  print(`<span class="try">${['install', 'features', 'themes', 'screensaver', 'home', 'help'].map(run).join('')}</span>`)
+  print('')
+}
+
+let detached = false, kept = ''
+function detach() {
+  detached = true
+  kept = out.innerHTML
+  out.innerHTML = ''
+  $('line').hidden = true
+  print('<span class="dim">[window closed]</span>')
+  print('The shell is still running in the Eloterm host.')
+  print('')
+  print('<button type="button" id="reattach">Press any key to open the window again</button>')
+  $('reattach').focus()
+}
+function reattach() {
+  detached = false
+  out.innerHTML = kept
+  $('line').hidden = false
+  print('<span class="dim">[reattached: same session, same scrollback]</span>')
+  drawPrompt(); cmd.focus()
+}
+
+/* screensavers (rain, stars, clock), as in the app: any key or click wakes, and that key does not reach the prompt */
+const saver = $('saver'), cv = $('cv'), cx = cv.getContext('2d')
+let raf = 0, tick = 0, saverOn = false, armed = 0
+const colour = (v) => getComputedStyle(root).getPropertyValue(v).trim()
+function startSaver() {
+  saverOn = true; armed = performance.now() + 300
+  saver.classList.add('on')
+  const kind = motion ? st.saver : 'clock'
+  $('clock').classList.toggle('on', kind === 'clock')
+  cv.style.display = kind === 'clock' ? 'none' : ''
+  const w = cv.width = innerWidth * devicePixelRatio, h = cv.height = innerHeight * devicePixelRatio
+  const fg = colour('--fg'), bg = colour('--bg'), dim = colour('--dim'), hi = colour('--cur')
+  cancelAnimationFrame(raf); clearInterval(tick)
+  if (kind === 'clock') {
+    const f = () => {
+      const now = new Date()
+      $('ct').textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      $('cs').textContent = now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })
+    }
+    f(); tick = setInterval(f, 1000)
+  } else if (kind === 'rain') {
+    const fs = 16 * devicePixelRatio, cols = Math.ceil(w / fs), y = Array.from({ length: cols }, () => Math.random() * -50)
+    const glyphs = 'ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄ0123456789ELOTRM'
+    cx.fillStyle = bg; cx.fillRect(0, 0, w, h)
+    let last = 0
+    const f = (t) => {
+      raf = requestAnimationFrame(f)
+      if (t - last < 50) return
+      last = t
+      cx.globalAlpha = 0.12; cx.fillStyle = bg; cx.fillRect(0, 0, w, h); cx.globalAlpha = 1
+      cx.font = `${fs}px ui-monospace, monospace`
+      for (let i = 0; i < cols; i++) {
+        cx.fillStyle = Math.random() < 0.06 ? hi : fg
+        cx.fillText(glyphs[(Math.random() * glyphs.length) | 0], i * fs, y[i] * fs)
+        if (y[i] * fs > h && Math.random() > 0.975) y[i] = 0
+        y[i]++
+      }
+    }
+    raf = requestAnimationFrame(f)
+  } else {
+    const s = Array.from({ length: 300 }, () => ({ x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, z: Math.random() }))
+    const f = () => {
+      raf = requestAnimationFrame(f)
+      cx.fillStyle = bg; cx.fillRect(0, 0, w, h)
+      for (const p of s) {
+        p.z -= 0.004
+        if (p.z <= 0.01) { p.x = Math.random() * 2 - 1; p.y = Math.random() * 2 - 1; p.z = 1 }
+        const x = w / 2 + (p.x / p.z) * w / 2, y = h / 2 + (p.y / p.z) * h / 2, r = (1 - p.z) * 3 * devicePixelRatio
+        cx.fillStyle = p.z > 0.6 ? dim : fg
+        cx.fillRect(x, y, r, r)
+      }
+    }
+    raf = requestAnimationFrame(f)
+  }
+}
+function stopSaver() {
+  saverOn = false
+  cancelAnimationFrame(raf); clearInterval(tick)
+  saver.classList.remove('on')
+  if (!detached) cmd.focus()
+}
+let idleAt = Date.now()
+const poke = () => { idleAt = Date.now() }
+setInterval(() => { if (st.idle && !saverOn && !document.hidden && Date.now() - idleAt > st.idle * 1000) startSaver() }, 1000)
+
+const wake = (e) => {
+  if (!saverOn) return false
+  e.preventDefault(); e.stopPropagation()
+  if (performance.now() >= armed) { stopSaver(); poke() }
+  return true
+}
+addEventListener('keydown', (e) => {
+  if (wake(e)) return
+  poke()
+  if (detached) { if (!['Tab', 'Shift'].includes(e.key)) { e.preventDefault(); reattach() } return }
+  if (e.ctrlKey && e.key.toLowerCase() === 'l') { e.preventDefault(); out.innerHTML = ''; return }
+  const a = document.activeElement
+  if (a !== cmd && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && !(a instanceof HTMLButtonElement && e.key === ' ')) cmd.focus()
+}, true)
+addEventListener('pointerdown', (e) => { if (wake(e)) return; poke() }, true)
+addEventListener('click', (e) => { if (saver.classList.contains('on')) e.stopPropagation() }, true)
+addEventListener('mousemove', poke)
+
+let hi = -1
+cmd.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); const v = cmd.value; cmd.value = ''; hi = -1; exec(v) }
+  else if (e.key === 'ArrowUp' && st.hist.length) { e.preventDefault(); hi = hi < 0 ? st.hist.length - 1 : Math.max(0, hi - 1); cmd.value = st.hist[hi] }
+  else if (e.key === 'ArrowDown' && hi >= 0) { e.preventDefault(); hi++; if (hi >= st.hist.length) { hi = -1; cmd.value = '' } else cmd.value = st.hist[hi] }
+  else if (e.key === 'Tab' && cmd.value) {
+    e.preventDefault()
+    const parts = cmd.value.split(' ')
+    const pool = parts.length === 1 ? Object.keys(CMDS) : (CMDS[parts[0]]?.args || [])
+    const hits = pool.filter((k) => k.startsWith(parts[parts.length - 1]))
+    if (hits.length === 1) { parts[parts.length - 1] = hits[0]; cmd.value = parts.join(' ') + ' ' }
+    else if (hits.length > 1) { print(prompt() + esc(cmd.value)); print(hits.join('  ')) }
+  }
+  else if (e.ctrlKey && e.key.toLowerCase() === 'c' && cmd.selectionStart === cmd.selectionEnd) {
+    e.preventDefault(); print(prompt() + esc(cmd.value) + '^C'); cmd.value = ''; st.code = 130; drawPrompt()
+  }
+})
+
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('button')
+  if (b?.dataset.run) { exec(b.dataset.run); cmd.focus(); return }
+  if (b?.dataset.copy) {
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'copied' } catch { b.textContent = 'select the line to copy' }
+    setTimeout(() => { b.textContent = 'copy' }, 1600); return
+  }
+  if (b?.id === 'reattach') { reattach(); return }
+  if (e.target.closest('main') && !getSelection().toString() && !e.target.closest('a') && !detached) cmd.focus()
+})
+
+const start = (d = {}) => {
+  for (const k of ['look', 'themed', 'saver', 'idle', 'hist']) if (d[k] !== undefined) st[k] = d[k]
+  setLook(LOOKS[st.look] ? st.look : 'phosphor')
+  motd()
+  exec('features')
+  st.hist = []
+  cmd.focus({ preventScroll: true })
+}
+start()
+}
+</script>
+</body>
+</html>

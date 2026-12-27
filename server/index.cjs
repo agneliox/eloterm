@@ -432,7 +432,8 @@ ${list.length ? list.map((x) => `<button name="provider" value="${escapeHtml(x.i
     if (p === '/ai' || p.startsWith('/ai/')) return elotermAi.handle(this, req, res, p, url.search)
 
     // the web client
-    if (method === 'GET' && (p === '/' || p === '/web')) return this.redirect(res, '/web/')
+    if (method === 'GET' && p === '/') return this.landing(res)
+    if (method === 'GET' && p === '/web') return this.redirect(res, '/web/')
     if (method === 'GET' && p.startsWith('/web/')) return this.static(res, p.slice(5) || 'web.html')
 
     return this.json(res, 404, { error: 'Not found.' })
@@ -509,6 +510,19 @@ ${list.length ? list.map((x) => `<button name="provider" value="${escapeHtml(x.i
       accountId = stored.accountId
     }
     return this.json(res, 200, { next: this.finishSignIn(pending, identity, accountId) })
+  }
+
+  // The landing page (RFC 0009): a small terminal that shows the app. Its one inline script is allowed by its hash, and
+  // the page may load nothing else, so it reaches no other site and sends nothing back.
+  landing(res) {
+    if (!this.site) {
+      const html = fs.readFileSync(path.join(__dirname, 'site', 'index.html'), 'utf8')
+      const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`)
+      const csp = `default-src 'none'; style-src 'unsafe-inline'; script-src ${scripts.join(' ')}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
+      this.site = { html, csp }
+    }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300', 'content-security-policy': this.site.csp, 'x-content-type-options': 'nosniff' })
+    res.end(this.site.html)
   }
 
   static(res, file) {

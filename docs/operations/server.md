@@ -7,7 +7,7 @@ it ([RFC 0010](../rfcs/0010-security-and-privacy.md)).
 
 ## Run it on your own machine
 
-Build the web client first (the server serves `dist/web.html` at `/web/`):
+Build the web client first (the server serves `dist/web.html` at `/web/`, and the landing page `server/site/index.html` at `/`):
 
 ```bash
 npm run build

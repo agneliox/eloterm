@@ -79,7 +79,7 @@ electron/lib/          # history, settings, keychain, secret filters, shell-inte
 electron/shell-integration/  # Bash, Zsh and Fish scripts loaded into each shell
 cli/                   # the eloterm command line: sessions, sharing and approval in any terminal
 apps/vscode/           # Eloterm for VS Code: the extension, bundled from the app's shared code (npm run vscode:build)
-server/                # Eloterm server: account service, sync store, relay, serves the web client
+server/                # Eloterm server: account service, sync store, relay, serves the web client and the landing page (site/)
 web.html, src/web/     # web client for opening your terminals from a browser
 build/                 # app icon for the packages (icon.svg, rendered to icon.png)
 tests/                 # unit tests, host and live-session tests (real Bash), service tests, end-to-end (npm run test:e2e)

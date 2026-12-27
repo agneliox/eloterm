@@ -66,6 +66,22 @@ function device(label, name) {
   return { dir, settings, keychain, account, history, sync, events }
 }
 
+test('the landing page at / allows only its own inline script; /web still opens the web client', async () => {
+  const res = await fetch(`${url}/`)
+  assert.equal(res.status, 200)
+  const html = await res.text()
+  assert.match(html, /Eloterm/)
+  const csp = res.headers.get('content-security-policy')
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1]
+  const hash = require('node:crypto').createHash('sha256').update(script).digest('base64')
+  assert.ok(csp.includes(`'sha256-${hash}'`))
+  assert.match(csp, /default-src 'none'/)
+  assert.doesNotMatch(csp.match(/script-src [^;]*/)[0], /unsafe/)
+  assert.doesNotMatch(csp, /connect-src/)
+  const web = await fetch(`${url}/web`, { redirect: 'manual' })
+  assert.equal(web.headers.get('location'), '/web/')
+})
+
 test('browser sign-in with PKCE, device code, devices, sign-out and delete', async () => {
   const a = device('laptop', 'Ada')
   assert.deepEqual((await a.account.providers()).map((p) => p.id), ['dev'])
