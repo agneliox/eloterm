@@ -3,7 +3,7 @@
 - **Status**: Accepted; built (25 December 2026; providers tested with the development sign-in and local fakes of GitHub, an OpenID Connect provider and Apple)
 - **Module**: Accounts (sign-in, linked providers, account service)
 - **Needs**: RFC 0010 (where tokens are kept)
-- **Updated**: 26 December 2026 (sign-in with the GitHub or Microsoft account VS Code already has)
+- **Updated**: 27 December 2026 (the default service is `https://terminal.nkuvu.com`)
 
 ## 1. Summary
 
@@ -139,6 +139,7 @@ tried against the real GitHub and Microsoft.
 | A development sign-in behind a flag (25 December 2026) | Lets anyone run and test the whole service without registering OAuth apps; never on in production. |
 | Passkeys on the server's own page (25 December 2026) | Answers the open question. A passkey belongs to an address, so it is made at the Eloterm server, in the system browser, like the other providers; email sign-in is not needed. Only "none" attestation: Eloterm does not need to know the make of authenticator. |
 | Company sign-in through standard OpenID Connect, one provider per server (25 December 2026) | Answers the open question for sign-in. Every common identity product speaks it; teams that need their own provider run their own server ([self-hosting](../operations/self-hosting.md)). Shared settings and admin controls stay open. |
+| The default service is `https://terminal.nkuvu.com` (27 December 2026) | Installed builds pointed at `http://localhost:8787`, where nothing answers, so the Account panel showed an error. The test server was renamed from `orbit.nkuvu.com` to match the product; the old name still reaches it. Saved settings holding the old name, or the local address in an installed build, move to the new one on start; an address the person typed is kept. A development copy keeps a saved local address. |
 | ID tokens from the token endpoint are trusted over TLS (25 December 2026) | OpenID Connect allows it when the token comes straight from the provider with the client's own credentials; issuer, audience and expiry are still checked. |
 | `eloterm://` only for installed builds (25 December 2026) | Registering the scheme needs a single window, which would stop test and second development windows; the loopback address stays the fallback everywhere. |
 | A signed-in device can add another by QR code (25 December 2026) | A phone is the device people most want to add and the hardest to sign in on (a passkey made on a computer is often not on the phone). The device that is already in vouches for the new one with a code that lasts five minutes and works once, shown only when the person asks; the new device gets its own token, so it can be signed out alone. Whoever photographs the code in those minutes could use it, which the panel says. |

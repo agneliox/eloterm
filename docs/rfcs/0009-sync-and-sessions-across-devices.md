@@ -85,7 +85,7 @@ A running shell lives on one machine. "Continue on another device" means reachin
   key stops the connection.
 - **Self-hosting**: [Self-hosting the Eloterm service](../operations/self-hosting.md) for teams that run their own server,
   also as a container (`deploy/server/`).
-- *Built (25 December 2026):* a test server at `https://orbit.nkuvu.com` with passkey sign-in; the relay accepts
+- *Built (25 December 2026):* a test server at `https://orbit.nkuvu.com` (`https://terminal.nkuvu.com` since 27 December 2026) with passkey sign-in; the relay accepts
   WebSocket connections through its HTTPS proxy ([running it](../operations/server.md)).
 
 - *Built (25 December 2026), after the end-to-end test:* a device asking to attach is announced outside the panel: a

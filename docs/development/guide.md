@@ -234,7 +234,7 @@ hosts. Screenshots of each step are in the temporary folder it prints. To test a
 throwaway account there and deletes it):
 
 ```bash
-npm run test:e2e -- https://orbit.nkuvu.com
+npm run test:e2e -- https://terminal.nkuvu.com
 ```
 
 ## 5. Troubleshooting

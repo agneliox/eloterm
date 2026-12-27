@@ -64,17 +64,25 @@ eloterm.example.com {
 
 ## Eloterm's test server
 
-A test server runs at `https://orbit.nkuvu.com` (since 25 December 2026), for trying the relay and sync between real
+A test server runs at `https://terminal.nkuvu.com` (since 25 December 2026 as `orbit.nkuvu.com`, renamed 27 December 2026;
+the old name still reaches it), and installed builds use it by default. It is for trying the relay and sync between real
 devices. Sign-in is by passkey only; no OAuth app is registered and the development sign-in is off.
 
 - It runs in the container from `deploy/server/` (Compose project `orbit`, folder `~/orbit-server`) on a VM shared
   with another service, whose Caddy also serves this address.
-- That Caddy runs a small wrapper config, `orbit/Caddyfile` in the other service's deploy folder: it imports the
-  service's own Caddyfile and adds the Eloterm site. `docker-compose.override.yml` there mounts it. Deleting both and
-  recreating that Caddy container removes Eloterm's site; the other service's own files are untouched.
+- That Caddy (container `geotrack-web-1`) serves Eloterm from a config loaded into it while running:
+  `/config/with-eloterm.Caddyfile` in Caddy's config volume imports a copy of the other service's Caddyfile
+  (`/config/geotrack.Caddyfile`) and adds the site `terminal.nkuvu.com, orbit.nkuvu.com`. It was loaded with
+  `sudo docker exec geotrack-web-1 caddy reload --address 127.0.0.1:2019 --config /config/with-eloterm.Caddyfile --adapter caddyfile`.
+- **Recreating that container drops Eloterm's site**, because it starts from the other service's own Caddyfile. After
+  the other service is redeployed, copy its Caddyfile again (`cp /etc/caddy/Caddyfile /config/geotrack.Caddyfile`
+  inside the container), validate, and run the reload above. The older `orbit/Caddyfile` and
+  `docker-compose.override.yml` in its deploy folder are no longer used by its deploy.
+- Passkeys belong to the address they were made on: one made on `orbit.nkuvu.com` does not work on
+  `terminal.nkuvu.com`. Make a new one there; sign-in with a code is not affected.
 - To update: build the web client, copy `server/`, `dist/` and `deploy/server/` into `~/orbit-server`, then run
   `sudo docker compose -p orbit up -d --build` in `~/orbit-server/deploy/server`.
-- After an update, check the whole workflow against it with `npm run test:e2e -- https://orbit.nkuvu.com` (a throwaway
+- After an update, check the whole workflow against it with `npm run test:e2e -- https://terminal.nkuvu.com` (a throwaway
   account, deleted at the end; see the [development guide](../development/guide.md#4-checks)).
 
 **Pairing a phone with a QR code** (the quickest way, RFC 0009): sign the computer in and turn on sharing (steps 1 to 3
@@ -85,16 +93,16 @@ and the approved devices, each with a way to remove it.
 
 **Opening your terminal from another device** through this server, step by step:
 
-1. In Eloterm, set **Settings → General → Eloterm service** to `https://orbit.nkuvu.com`. A host started before
+1. In Eloterm, set **Settings → General → Eloterm service** to `https://terminal.nkuvu.com`. A host started before
    the relay existed must be restarted: the menu (≡ at the top of the rail) → **File → End All Sessions and Quit**, then start Eloterm again.
 2. Open **Account** (the person in the rail) and sign in, either way:
    - **Sign in with Passkey**: the browser opens the passkey page. The first time, type a name and **Create an account
      with a passkey**; after that, **Sign in with a passkey**. The browser says *Signed in* and the app shows the account.
-   - **Sign in with a code**: the app shows a code such as `BCDF-GHJK` and the address `https://orbit.nkuvu.com/device`.
+   - **Sign in with a code**: the app shows a code such as `BCDF-GHJK` and the address `https://terminal.nkuvu.com/device`.
      Open it on any device, enter the code, choose **Passkey** and sign in. The app continues on its own.
 3. Turn on **Share running sessions through the Eloterm relay**. The panel says *Connected.* and shows this device's
    fingerprint.
-4. On the other device, open `https://orbit.nkuvu.com/web/`, **Sign in with Passkey** (the same passkey, synced by the
+4. On the other device, open `https://terminal.nkuvu.com/web/`, **Sign in with Passkey** (the same passkey, synced by the
    browser or password manager) and choose this machine. The page shows two fingerprints.
 5. On the machine, a notification says a device asks to open your terminals, and the Account button shows a count.
    Check that the fingerprints match and press **Allow**. The browser opens the shared terminals; typing there runs on

@@ -55,3 +55,13 @@ test('the keychain backend uses the service it is given', async () => {
   await backend('linux', run).get('ai.anthropic')
   assert.deepEqual(calls.map((a) => a[2]), ['orbit-terminal', 'eloterm'])
 })
+
+test('the service address moves from the old defaults to terminal.nkuvu.com, and a typed one is kept', () => {
+  const { currentServer, SERVER, DEFAULTS } = require('../electron/lib/settings.cjs')
+  assert.equal(SERVER, 'https://terminal.nkuvu.com')
+  assert.equal(DEFAULTS.account.server, SERVER)
+  assert.equal(currentServer('https://orbit.nkuvu.com', false), SERVER, 'the old name, in any build')
+  assert.equal(currentServer('http://localhost:8787', true), SERVER, 'the local address in an installed build')
+  assert.equal(currentServer('http://localhost:8787', false), 'http://localhost:8787', 'kept in a development copy')
+  assert.equal(currentServer('https://eloterm.example.com', true), 'https://eloterm.example.com')
+})

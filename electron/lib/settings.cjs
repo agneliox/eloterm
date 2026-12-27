@@ -1,14 +1,18 @@
 // Settings (no secrets: those are in the keychain, RFC 0010). Every switch that lets data leave the
 // device starts off (RFC 0010).
 const fs = require('node:fs')
+const path = require('node:path')
 const paths = require('./paths.cjs')
+
+// Eloterm's test server (docs/operations/server.md); a self-hosted one is set in Settings → General.
+const SERVER = 'https://terminal.nkuvu.com'
 
 const DEFAULTS = {
   theme: 'system', // 'system' | 'dark' | 'light', or a full theme: 'phosphor' | 'amber' | 'neon' | 'paper' (RFC 0004)
   // the screensaver after a time without typing or using the mouse: 'off' | 'rain' | 'starfield' | 'clock' (RFC 0004)
   screensaver: { kind: 'off', idleMinutes: 10 },
   // terminal text: colour scheme (src/theme.ts), font, cursor (RFC 0004)
-  terminal: { scheme: 'orbit', fontFamily: '', fontSize: 13, lineHeight: 1.25, cursorStyle: 'block', cursorBlink: true },
+  terminal: { scheme: 'orbit', fontFamily: '', fontSize: 13, lineHeight: 1.25, cursorStyle: 'block', cursorBlink: true, prompt: 'shell' }, // prompt: 'shell' | 'themed' (RFC 0004)
   shellIntegration: null, // null = not asked yet; true / false after the person answers (RFC 0006)
   keepSessionsRunning: true, // sessions survive closing the window (RFC 0009 part B)
   history: {
@@ -35,7 +39,7 @@ const DEFAULTS = {
     aiToolsNotify: true,
   },
   git: { codeHost: { github: { clientId: '' }, gitlab: { clientId: '', baseUrl: 'https://gitlab.com' } } },
-  account: { server: 'http://localhost:8787' },
+  account: { server: SERVER },
   sync: {
     enabled: false,
     kinds: { settings: true, history: true, workspaces: true, ai: true, skills: true },
@@ -47,6 +51,16 @@ const DEFAULTS = {
   // VS Code extensions from Open VSX (RFC 0011): the registry, the extensions to install on each device (they sync), and
   // their settings, nested by the dots in their names
   extensions: { registry: 'https://open-vsx.org', wanted: [], settings: {} },
+}
+
+// The Eloterm service (RFC 0005, RFC 0009). Settings files keep every value, so the old defaults are moved on load: the
+// test server's earlier name always, and the developer's local address only in an installed build, where nothing
+// answers on it. A server the person typed themselves is kept.
+const OLD_NAME = 'https://orbit.nkuvu.com'
+const LOCAL = 'http://localhost:8787'
+function currentServer(server, packaged = __dirname.includes(`${path.sep}app.asar`)) {
+  if (server === OLD_NAME || (packaged && server === LOCAL)) return SERVER
+  return server
 }
 
 function merge(base, extra) {
@@ -62,6 +76,7 @@ function merge(base, extra) {
 function hostConfig(values) {
   return {
     integration: values.shellIntegration === true,
+    prompt: values.terminal?.prompt === 'themed' ? 'themed' : 'shell',
     history: values.history.enabled,
     secretAction: values.history.secretAction,
     keepFailedOutput: values.history.keepFailedOutput,
@@ -77,6 +92,7 @@ class Settings {
     } catch {
       this.values = merge(DEFAULTS, {})
     }
+    this.values.account.server = currentServer(this.values.account.server)
   }
 
   get() {
@@ -96,4 +112,4 @@ class Settings {
   }
 }
 
-module.exports = { Settings, DEFAULTS, merge, hostConfig }
+module.exports = { Settings, DEFAULTS, merge, hostConfig, currentServer, SERVER }
