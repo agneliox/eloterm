@@ -58,6 +58,8 @@ December 2026. See [development/guide.md](development/guide.md#4-checks).
 - The app icon at every size on Linux (GNOME showed a generic icon before) ships from 0.1.8 (27 December 2026) ([RFC 0002](rfcs/0002-architecture-and-technology.md)).
 - Development builds sign in through the loopback address even with the installed app on the same computer; ships from
   0.1.9 (27 December 2026) ([RFC 0005](rfcs/0005-accounts-and-sign-in.md)).
+- The active tab marked as in VS Code (an accent line on top, joined to the terminal) ships from 0.1.10 (31 December 2026)
+  ([RFC 0004](rfcs/0004-design-themes-and-layout.md)).
 - A real update from one published release to the next: 0.1.0 was published on 26 December 2026 (unsigned), so the
   first update can be tried with 0.1.1. macOS updates also need the app signed.
 - The macOS and Windows builds: written and unit-tested on Linux, not yet built or run on those systems.
