@@ -142,7 +142,21 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
     container.addEventListener('auxclick', onMiddleClick)
 
     let disposed = false
-    let pendingMarker: IMarker | undefined
+    // Command marks (RFC 0006). The host says how a command ended just before it sends the output holding the shell's own
+    // end mark (OSC 133;D), so each result waits in `ended` until xterm.js reads that mark. The line comes from the start
+    // mark (OSC 133;C), read when the cursor is just below the command. Output replayed on attach has no results.
+    let running: IMarker | undefined
+    let ended: CommandEntry[] = []
+    let replaying = false
+    const shellMarks = term.parser.registerOscHandler(133, (data) => {
+      if (data[0] === 'C') running = term.registerMarker(-1)
+      else if (data[0] === 'D') {
+        const entry = replaying ? undefined : ended.shift()
+        if (running && entry) mark(running, entry)
+        running = undefined
+      }
+      return false
+    })
     const type = (data: string) => {
       bridge.host.request({ t: 'input', id: sessionId, data }).then(() => setUnsent(false), () => setUnsent(true))
     }
@@ -167,11 +181,34 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
     const attach = () => bridge.host.request<{ session: SessionInfo; snapshot: string }>({ t: 'attach', id: sessionId }).then((result) => {
       if (disposed) return
       term.reset()
-      term.write(result.snapshot)
+      running = undefined
+      ended = []
+      replaying = true
+      term.write(result.snapshot, () => { replaying = false })
       setUnsent(false)
       setControl(result.session.controller?.split('-')[0] ?? null)
       doFit()
     })
+
+    const mark = (marker: IMarker, entry: CommandEntry) => {
+      if (disposed || marker.isDisposed) return
+      const ok = entry.exitCode === 0
+      const decoration = term.registerDecoration({
+        marker,
+        // one column in from the right edge, wherever that edge moves when the pane is resized (RFC 0006)
+        anchor: 'right',
+        x: 1,
+        width: 2,
+        overviewRulerOptions: { color: ok ? '#55bda7' : '#e06c6c', position: 'left' },
+      })
+      decoration?.onRender((element) => {
+        element.classList.add('command-mark', ok ? 'ok' : 'failed')
+        element.title = `${ok ? 'Worked' : `Failed (exit code ${entry.exitCode})`} · ${formatDuration(entry.durationMs)}${entry.recorded ? ' · click to copy or run again' : ''}`
+        element.onclick = (e) => {
+          if (entry.recorded) markRef.current(entry, e.clientX, e.clientY)
+        }
+      })
+    }
 
     const unsubscribe = onHostEvent((event) => {
       // the host forgot this window when the connection dropped; a session that ended with the host gets a new shell
@@ -180,29 +217,8 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
       if (!('id' in event) || event.id !== sessionId) return
       if (event.t === 'data') term.write(event.data)
       else if (event.t === 'exit') setExited(event.code)
-      else if (event.t === 'command-start') {
-        // the command line is the row above the cursor once Enter was pressed
-        pendingMarker = term.registerMarker(-1)
-      } else if (event.t === 'command') {
-        const marker = pendingMarker
-        pendingMarker = undefined
-        if (!marker || marker.isDisposed) return
-        const entry = event.entry
-        const ok = entry.exitCode === 0
-        const decoration = term.registerDecoration({
-          marker,
-          x: Math.max(0, term.cols - 3),
-          width: 2,
-          overviewRulerOptions: { color: ok ? '#55bda7' : '#e06c6c', position: 'left' },
-        })
-        decoration?.onRender((element) => {
-          element.classList.add('command-mark', ok ? 'ok' : 'failed')
-          element.title = `${ok ? 'Worked' : `Failed (exit code ${entry.exitCode})`} · ${formatDuration(entry.durationMs)}${entry.recorded ? ' · click to copy or run again' : ''}`
-          element.onclick = (e) => {
-            if (entry.recorded) markRef.current(entry, e.clientX, e.clientY)
-          }
-        })
-      } else if (event.t === 'control') {
+      else if (event.t === 'command') ended.push(event.entry)
+      else if (event.t === 'control') {
         setControl(event.kind)
         // the shell keeps the size of whoever types, so tell it this window's size again
         if (event.kind === 'local') doFit()
@@ -258,6 +274,7 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
       container.removeEventListener('auxclick', onMiddleClick)
       unsubscribe()
       input.dispose()
+      shellMarks.dispose()
       observer.disconnect()
       bridge.host.request({ t: 'detach', id: sessionId }).catch(() => {})
       term.dispose()

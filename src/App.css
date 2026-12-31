@@ -522,15 +522,15 @@ body.resizing-column, body.resizing-column * { cursor: row-resize !important; }
   border-radius: 5px;
 }
 
-/* Command marks next to each finished command (RFC 0006) */
-.command-mark {
-  display: grid !important;
-  place-items: center;
-  cursor: pointer;
-}
+/* Command marks next to each finished command (RFC 0006). xterm.js hides a mark whose line is off screen with an inline
+   display, so nothing here may set display on it. */
+.command-mark { cursor: pointer; }
 
 .command-mark::after {
   content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
   width: 7px;
   height: 7px;
   border-radius: 50%;

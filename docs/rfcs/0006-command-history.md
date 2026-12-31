@@ -3,7 +3,7 @@
 - **Status**: Accepted; built (25 December 2026)
 - **Module**: Command history (record, search, reuse)
 - **Needs**: RFC 0002 (a real shell), RFC 0010 (secret filtering)
-- **Updated**: 26 December 2026 (shell integration in installed builds)
+- **Updated**: 31 December 2026 (command marks follow the right edge and scroll away with their lines)
 
 ## 1. Summary
 
@@ -42,7 +42,8 @@ own files through `ZDOTDIR`; for Fish, after `config.fish` with `--init-command`
 - **Search history** (`Ctrl+R` and a button): a searchable list filtered by text, folder, this tab or all, failed only,
   and date; Enter puts the command on the line without running it.
 - Marks on the terminal next to each command: a green or red dot at the right edge of the command's line and in the
-  scrollbar; hovering shows worked or failed and the duration; clicking offers **Copy**, **Put on the line** and, for a
+  scrollbar. The dot keeps to that edge when the pane changes width, scrolls away with its line and does not show over
+  a full-screen program (vim, less). Hovering shows worked or failed and the duration; clicking offers **Copy**, **Put on the line** and, for a
   failure, **Ask why it failed** (RFC 0008).
 - **Recent commands** in the processes panel (RFC 0003).
 - Ctrl+R opens Eloterm's search; Settings can give Ctrl+R back to the shell's own reverse search.
@@ -73,6 +74,8 @@ own files through `ZDOTDIR`; for Fish, after `config.fish` with `--init-command`
   History → **Keep history for** (Forever, 1 year, 90 days, 30 days), applied at start and every hour; **Import from
   your shell** for `~/.bash_history`, `~/.zsh_history` and Fish's `fish_history`, with secrets masked or dropped and no
   duplicates on a second import. Checked by `tests/unit.test.cjs`.
+- *Built (31 December 2026):* command marks on the command's own line, anchored to the right edge and hidden with their lines, checked in the real
+  window by `tests/marks.test.cjs`.
 
 **Where the code lives**
 
@@ -99,6 +102,8 @@ own files through `ZDOTDIR`; for Fish, after `config.fish` with `--init-command`
 | Recording happens in the host (25 December 2026) | The host sees every command, even with the window closed. |
 | Sync off by default, end-to-end encrypted (25 December 2026) | History is among the most sensitive data on a machine (RFC 0009). |
 | Shell scripts are read from outside the app's archive (26 December 2026) | Installed builds 0.1.0 and 0.1.1 pointed bash at `app.asar/…/eloterm.bash`, a path inside the app's archive that only Electron can read: bash printed "Not a directory", started without integration, and nothing was recorded. Shells now get the unpacked copy (`app.asar.unpacked`, `paths.unpacked()`); checked by running the built package's host and recording a command. |
+| Marks are placed from the right edge, and xterm.js decides when they show (31 December 2026) | They were placed at a column counted from the left when the command ended, so they stayed in the middle after the side panel closed; and a style forced them to show, so marks whose lines had scrolled away stayed on the screen over other text. |
+| The window finds a command's line from the shell's marks as it draws them (31 December 2026) | It used the cursor's position when the host's event arrived, which is before the matching output is drawn, so a mark was sometimes missing or on another line. The host's event now only says how the command ended. |
 
 ## 5. Open questions
 
