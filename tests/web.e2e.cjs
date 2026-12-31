@@ -226,7 +226,21 @@ async function openFromWeb(browser, app, server, label) {
   // the terminal fits the page: nothing sticks out, so the page never scrolls (RFC 0004)
   const outside = await browser.eval(`[...document.querySelectorAll('.web-app *')].filter((e) => { const r = e.getBoundingClientRect(); return r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5 }).map((e) => String(e.className || e.tagName)).slice(0, 4)`)
   if (outside.length) throw new Error(`the web terminal is bigger than the page: ${outside.join(', ')}`)
+  // one device types at a time (RFC 0009): the app says so, typing in the app takes control back, and the note goes when
+  // the browser in control leaves
+  const note = `(document.querySelector('.pane-note')?.textContent || '')`
+  await app.page.waitFor(`${note}.includes('Another device is typing')`, 'the note in the app that another device is typing')
+  await app.page.shot(`${label}-app-other-device`)
+  await app.page.eval(`document.querySelector('.pane.focused .xterm-helper-textarea').focus()`)
+  await app.page.send('Input.insertText', { text: `echo back-$((6*7))` })
+  await app.page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' })
+  await app.page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 })
+  await browser.waitFor(`${webRows}.includes('back-42')`, 'what was typed in the app after taking control')
+  await app.page.waitFor(`${note} === ''`, 'the note to go once the app types')
+  await browser.click('Take control')
+  await app.page.waitFor(`${note}.includes('Another device is typing')`, 'the note when the browser takes control')
   await browser.click('Disconnect')
+  await app.page.waitFor(`${note} === ''`, 'the note to go when the browser leaves')
 }
 
 async function stopHost(socket) {

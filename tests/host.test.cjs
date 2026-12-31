@@ -186,3 +186,23 @@ test('profiles: an SSH profile runs ssh with the destination after "--"; a shell
     process.env.PATH = savedPath
   }
 })
+
+test('a paste larger than the socket buffer is sent, not reported as a lost connection', { timeout: 15000 }, async () => {
+  const session = await newSession()
+  const written = []
+  // kept away from the real shell for good: half a megabyte on its line would clog it
+  host.sessions.get(session.id).write = (data) => written.push(data)
+  await client.request({ t: 'input', id: session.id, data: 'x'.repeat(500000) })
+  assert.equal(written.join('').length, 500000)
+})
+
+test('panes hear when the device in control leaves', { timeout: 15000 }, async () => {
+  const session = await newSession()
+  const tablet = { id: 'remote-test', kind: 'remote', send: () => {} }
+  host.addClient(tablet)
+  await host.handle(tablet, { t: 'take', id: session.id })
+  const controls = () => events.filter((e) => e.t === 'control' && e.id === session.id)
+  await waitFor(() => controls().at(-1)?.kind === 'remote')
+  host.removeClient(tablet)
+  await waitFor(() => controls().at(-1)?.controller === null)
+})

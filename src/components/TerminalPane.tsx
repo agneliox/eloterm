@@ -12,7 +12,7 @@ import { ChevronDown, ChevronUp, Columns2, X } from 'lucide-react'
 import { onHostEvent, eloterm, formatDuration } from '../bus'
 import { fontStack, terminalTheme } from '../theme'
 import type { TerminalAppearance } from '../types'
-import type { CommandEntry } from '../types'
+import type { CommandEntry, SessionInfo } from '../types'
 
 export type PaneHandle = {
   copy: () => void
@@ -68,7 +68,8 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
   const markRef = useRef(onMarkClick)
   const [finding, setFinding] = useState(false)
   const [query, setQuery] = useState('')
-  const [readOnly, setReadOnly] = useState(false)
+  const [readOnly, setReadOnly] = useState(false) // another device types in this session (RFC 0009)
+  const [unsent, setUnsent] = useState(false) // the last thing typed did not reach the shell
   const [exited, setExited] = useState<number | null>(null)
 
   useEffect(() => {
@@ -142,9 +143,13 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
 
     let disposed = false
     let pendingMarker: IMarker | undefined
-    const input = term.onData((data) => {
-      bridge.host.request({ t: 'input', id: sessionId, data }).catch(() => setReadOnly(true))
-    })
+    const type = (data: string) => {
+      bridge.host.request({ t: 'input', id: sessionId, data }).then(() => setUnsent(false), () => setUnsent(true))
+    }
+    const input = term.onData(type)
+    // In another machine's session, "local" is the person at that machine and "remote" is this window.
+    const ofOtherMachine = sessionId.startsWith('remote:')
+    const setControl = (kind: string | null) => setReadOnly(kind === (ofOtherMachine ? 'local' : 'remote'))
 
     const doFit = () => {
       if (disposed || !container.offsetWidth || !container.offsetHeight) return
@@ -159,7 +164,19 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
     const observer = new ResizeObserver(() => doFit())
     observer.observe(container)
 
+    const attach = () => bridge.host.request<{ session: SessionInfo; snapshot: string }>({ t: 'attach', id: sessionId }).then((result) => {
+      if (disposed) return
+      term.reset()
+      term.write(result.snapshot)
+      setUnsent(false)
+      setControl(result.session.controller?.split('-')[0] ?? null)
+      doFit()
+    })
+
     const unsubscribe = onHostEvent((event) => {
+      // the host forgot this window when the connection dropped; a session that ended with the host gets a new shell
+      // from the window instead (App.tsx)
+      if (event.t === 'host-reconnected' && !ofOtherMachine) attach().catch(() => {})
       if (!('id' in event) || event.id !== sessionId) return
       if (event.t === 'data') term.write(event.data)
       else if (event.t === 'exit') setExited(event.code)
@@ -186,15 +203,13 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
           }
         })
       } else if (event.t === 'control') {
-        setReadOnly(false)
+        setControl(event.kind)
+        // the shell keeps the size of whoever types, so tell it this window's size again
+        if (event.kind === 'local') doFit()
       }
     })
 
-    bridge.host.request<{ snapshot: string }>({ t: 'attach', id: sessionId }).then((result) => {
-      if (disposed) return
-      term.write(result.snapshot)
-      doFit()
-    }).catch((error: Error) => {
+    attach().catch((error: Error) => {
       term.write(`\r\n\x1b[31m${error.message}\x1b[0m\r\n`)
     })
 
@@ -228,7 +243,7 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
       find: () => setFinding(true),
       focus: () => term.focus(),
       writeInput: (text) => {
-        bridge.host.request({ t: 'input', id: sessionId, data: text }).catch(() => {})
+        type(text)
         term.focus()
       },
     })
@@ -282,7 +297,9 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
     <div className={focused ? 'pane focused' : 'pane'} onMouseDown={onFocus}>
       <div className="pane-title" onContextMenu={(e) => { e.preventDefault(); onFocus(); onMenu(e.clientX, e.clientY) }}>
         <span className="pane-name">{title}</span>
-        {readOnly && <span className="pane-note">Another device is typing · type to take control</span>}
+        {unsent
+          ? <span className="pane-note" role="status">Not connected · what you type does not reach this terminal</span>
+          : readOnly && <span className="pane-note">Another device is typing · type to take control</span>}
         <button
           className="pane-action"
           onMouseDown={(e) => e.stopPropagation()}

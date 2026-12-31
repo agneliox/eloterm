@@ -3,7 +3,7 @@
 - **Status**: Accepted; built with real shells (25 December 2026)
 - **Module**: Terminal workspace (tabs, panes, process panel, status bar, shortcuts)
 - **Needs**: RFC 0002 (the Eloterm host and its pseudo-terminals)
-- **Updated**: 26 December 2026 (the terminal's right-click menu; copy and paste through the system clipboard)
+- **Updated**: 31 December 2026 (panes get new shells when the host is replaced; what a pane says when typing fails)
 
 ## 1. Summary
 
@@ -81,7 +81,11 @@ All other keys go to the shell.
 - **Clipboard.** Copy and paste use the system clipboard. Pasted text goes through xterm.js, which brackets it when the
   shell asks, so a pasted line is put on the line and not run at once. On Linux, selecting text also copies it to the
   primary selection and a middle click pastes it, as in other Linux terminals.
-- If the connection to the host drops, a banner says so and the window reconnects (restarting the host if needed).
+- If the connection to the host drops, a banner says so and the window reconnects (restarting the host if needed). Panes
+  whose sessions still run show them again. If the host was replaced (**Restart background process**, or a crash), its
+  shells ended with it: each pane gets a new shell in its place, folder and profile, and a note says so.
+- A pane says **Another device is typing · type to take control** only while another device has control of its session
+  (RFC 0009); typing takes it back. When what was typed did not reach the shell, it says **Not connected** instead.
 - Output is announced to screen readers by xterm.js's own accessibility layer.
 
 ## 3. Implementation
@@ -118,6 +122,12 @@ All other keys go to the shell.
   (which items need a selection, which action each sends), in the real window (Select All, Copy, Clear and Paste put
   the copied text back on the line, unrun), and by right-clicking a selection in the real window and capturing the
   native menu.
+
+- *Built (31 December 2026):* new shells for the panes of a replaced host (`restoreSessions` in `src/App.tsx`),
+  re-attaching after a dropped connection, and the two pane notes (`src/components/TerminalPane.tsx`). Before, the panes
+  kept sessions that no longer existed, and any failed typing, even a large paste that did arrive, was shown as another
+  device typing. `tests/reconnect.test.cjs` replaces the host under the real window and types into the new shell;
+  `tests/host.test.cjs` covers the large paste and the event sent when the device in control leaves.
 
 **Where the code lives**
 
@@ -161,6 +171,7 @@ All other keys go to the shell.
 | The clipboard goes through the main process (26 December 2026) | The page's clipboard API is refused in a window with `contextIsolation` and no Node.js; two narrow bridge calls, text and HTML only, keep the window locked down (RFC 0002). |
 | The mouse belongs to programs that ask for it (26 December 2026) | vim, htop and tmux read right and middle clicks; taking them would break those programs. Shift+right-click opens the menu anyway, as in other terminals. |
 | The folder comes from the shell when it reports one, otherwise from the system (25 December 2026) | Shell integration reports the folder with each prompt, which also works over SSH. Without it, the host reads the shell's current folder from the system at each sample; before, the starting folder stuck after the first `cd`, so the status bar and the Changes panel showed the wrong folder. |
+| Panes of a replaced host reopen by themselves (31 December 2026) | Their shells cannot come back, and a pane with no shell cannot be used or closed. New shells in the same splits and folders keep the person's place; a note says the old ones ended. |
 
 ## 5. Open questions
 

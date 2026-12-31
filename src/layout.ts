@@ -79,6 +79,12 @@ export function remove(node: Layout | null, target: string): Layout | null {
   return normalize(node, new Set(leaves(node).filter((p) => p !== target)))
 }
 
+// Puts another pane in a pane's place, with the same share of the space.
+export function replace(node: Layout, target: string, pane: string): Layout {
+  if (isPane(node)) return node.pane === target ? { pane } : node
+  return { ...node, children: node.children.map((child) => replace(child, target, pane)) }
+}
+
 // Moves a pane to one edge of the tab, across its whole width or height.
 export function moveToEdge(node: Layout, target: string, side: Side): Layout {
   const rest = remove(node, target)

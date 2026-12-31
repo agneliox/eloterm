@@ -175,7 +175,7 @@ function TerminalView({ connection, session }: { connection: Connection; session
     fit.fit()
     const off = connection.onEvent((e) => {
       if (e.t === 'data' && e.id === session.id) term.write(String(e.data))
-      if (e.t === 'control' && e.id === session.id) setControl(String(e.controller))
+      if (e.t === 'control' && e.id === session.id) setControl(e.controller ? String(e.controller) : null)
     })
     connection.request<{ snapshot: string }>({ t: 'attach', id: session.id }).then((r) => term.write(r.snapshot)).catch((e: Error) => setError(e.message))
     const input = term.onData((data) => {

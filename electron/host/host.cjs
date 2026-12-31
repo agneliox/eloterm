@@ -59,7 +59,9 @@ class Host {
   removeClient(client) {
     this.clients.delete(client)
     for (const session of this.sessions.values()) {
-      if (session.controller === client.id) session.controller = null
+      if (session.controller !== client.id) continue
+      session.controller = null
+      this.broadcast(session.id, { t: 'control', id: session.id, controller: null, kind: null })
     }
     this.checkIdle()
   }

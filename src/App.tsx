@@ -23,7 +23,7 @@ import {
 } from 'lucide-react'
 import './App.css'
 import { interfaceColours, lookFor, setExtensionSchemes, terminalTheme } from './theme'
-import { onHostEvent, eloterm, copyText } from './bus'
+import { onHostEvent, eloterm, copyText, errorText } from './bus'
 import { TerminalPane } from './components/TerminalPane'
 import type { PaneHandle } from './components/TerminalPane'
 import { ProcessPanel } from './components/ProcessPanel'
@@ -37,7 +37,7 @@ import { AccountPanel } from './components/AccountPanel'
 import { ExtensionsPanel } from './components/ExtensionsPanel'
 import { ExtensionPrompt } from './components/ExtensionPrompt'
 import { Screensaver } from './components/Screensaver'
-import { MAX_PANES, branchAt, fromPanes, fromSaved, leaves, measure, moveToEdge, normalize, remove, resize, split, toSaved } from './layout'
+import { MAX_PANES, branchAt, fromPanes, fromSaved, leaves, measure, moveToEdge, normalize, remove, replace, resize, split, toSaved } from './layout'
 import type { Layout, Sash, Side } from './layout'
 import type { CommandEntry, ExtensionPrompt as ExtensionQuestion, ExtensionStatusItem, ExtensionsStatus, GitStatus, Profile, ScreensaverKind, TerminalAppearance, SessionInfo, SavedWorkspace, Settings, SessionStats, Tab, UpdateState, Workspace } from './types'
 
@@ -273,16 +273,6 @@ export default function App() {
     target.panes.forEach((id, index) => bridge?.host.request({ t: 'rename', id, name: index ? `${clean} (split)` : clean }).catch(() => {}))
   }, [bridge])
 
-  const closePane = useCallback((sessionId: string) => {
-    bridge?.host.request({ t: 'kill', id: sessionId }).catch(() => {})
-  }, [bridge])
-
-  const closeTab = useCallback((tabId: string) => {
-    const target = tabsRef.current.find((t) => t.id === tabId)
-    if (!target) return
-    for (const id of target.panes) closePane(id)
-  }, [closePane])
-
   // Removes a finished session from its tab; a tab with no panes closes, and the selection moves on.
   const removeSession = useCallback((sessionId: string) => {
     setSessions((s) => {
@@ -307,6 +297,52 @@ export default function App() {
       return remaining
     })
   }, [])
+
+  const closePane = useCallback((sessionId: string) => {
+    // a session the host no longer has sends no exit event, so its pane is taken out here
+    bridge?.host.request({ t: 'kill', id: sessionId }).catch((error) => {
+      if (/No such session/.test(errorText(error))) removeSession(sessionId)
+    })
+  }, [bridge, removeSession])
+
+  const closeTab = useCallback((tabId: string) => {
+    const target = tabsRef.current.find((t) => t.id === tabId)
+    if (!target) return
+    for (const id of target.panes) closePane(id)
+  }, [closePane])
+
+  // The host was replaced (Restart background process, or a crash) and its shells ended with it: every pane whose
+  // session is gone gets a new shell in its place, folder and profile (RFC 0003).
+  const latest = useRef({ cwds, sessions, findProfile })
+  useEffect(() => {
+    latest.current = { cwds, sessions, findProfile }
+  }, [cwds, sessions, findProfile])
+  const restoring = useRef<Promise<void>>(Promise.resolve())
+  const restoreSessions = useCallback(() => {
+    const run = async () => {
+      if (!bridge) return
+      const { cwds: folders, sessions: known, findProfile: find } = latest.current
+      const live = new Set((await bridge.host.request<SessionInfo[]>({ t: 'list' })).map((s) => s.id))
+      let restored = 0
+      for (const t of tabsRef.current) {
+        const profile = find(t.profile)
+        for (const old of t.panes) {
+          if (live.has(old) || old.startsWith('remote:')) continue
+          const folder = profile?.kind === 'ssh' ? undefined : folders[old] ?? known[old]?.cwd
+          const info = await createSession({ name: known[old]?.name ?? t.title, private: t.private, cwd: folder, profile })
+          if (!info) continue
+          restored += 1
+          setTabs((all) => all.map((x) => {
+            const layout = x.panes.includes(old) ? tabLayout(x) : null
+            return layout ? withLayout(x, replace(layout, old, info.id)) : x
+          }))
+          setFocusedPane((current) => (current === old ? info.id : current))
+        }
+      }
+      if (restored) setNotice('The background process restarted, which ended the running terminals. New ones are open in the same folders.')
+    }
+    restoring.current = restoring.current.then(run).catch((error) => setNotice(`Could not reopen the terminals: ${errorText(error)}`))
+  }, [bridge, createSession])
 
   // ---- start up: settings, theme, existing sessions in the host ----
   useEffect(() => {
@@ -451,10 +487,11 @@ export default function App() {
         setHostDown(true)
       } else if (event.t === 'host-reconnected') {
         setHostDown(false)
+        restoreSessions()
         bridge.app.info().then((info) => setAppInfo({ version: info.version, packaged: info.packaged, hostVersion: info.hostVersion })).catch(() => {})
       }
     })
-  }, [bridge, removeSession, settings?.ai.aiToolsNotify])
+  }, [bridge, removeSession, restoreSessions, settings?.ai.aiToolsNotify])
 
   // Recognise AI command-line tools in the focused session (RFC 0008).
   useEffect(() => {

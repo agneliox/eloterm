@@ -59,7 +59,7 @@ export type HostEvent =
   | { t: 'command-start'; id: string; command: string | null; cwd: string }
   | { t: 'command'; id: string; entry: CommandEntry }
   | { t: 'sessions'; sessions: SessionInfo[] }
-  | { t: 'control'; id: string; controller: string; kind: string }
+  | { t: 'control'; id: string; controller: string | null; kind: string | null }
   | { t: 'agents'; status: AgentsStatus }
   | { t: 'machines'; machines: MachineState[] }
   | { t: 'host-disconnected' }

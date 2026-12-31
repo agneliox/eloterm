@@ -23,7 +23,9 @@ function attachReader(stream, onMessage) {
 
 function write(stream, message) {
   if (stream.destroyed || !stream.writable) return false
-  return stream.write(`${JSON.stringify(message)}\n`)
+  // write() returning false only means the buffer is full: the message is still sent
+  stream.write(`${JSON.stringify(message)}\n`)
+  return true
 }
 
 module.exports = { attachReader, write }

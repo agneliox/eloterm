@@ -91,3 +91,11 @@ test('a saved layout names panes by their place and comes back on new sessions',
   assert.deepEqual(layout.fromSaved(undefined, ['x', 'y']), layout.fromPanes(['x', 'y']))
   assert.deepEqual(layout.fromSaved({ dir: 'row', children: [{ pane: 0 }, { pane: 0 }], sizes: [0.5, 0.5] }, ['x', 'y']), layout.fromPanes(['x', 'y']))
 })
+
+test('a pane put in another\'s place keeps the split and its shares', () => {
+  const tree = { dir: 'row', children: [{ pane: 'a' }, { dir: 'column', children: [{ pane: 'b' }, { pane: 'c' }], sizes: [0.3, 0.7] }], sizes: [0.4, 0.6] }
+  const next = layout.replace(tree, 'c', 'new')
+  assert.deepEqual(layout.leaves(next), ['a', 'b', 'new'])
+  assert.deepEqual(next.children[1].sizes, [0.3, 0.7])
+  assert.deepEqual(layout.leaves(tree), ['a', 'b', 'c'])
+})
