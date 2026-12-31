@@ -130,9 +130,9 @@ test('narrow windows hide, never overlap', { skip: !hasDisplay ? 'no display' : 
     const panes = () => evaluate(`(() => {
       const area = document.querySelector('.tab-panes:not([hidden])').getBoundingClientRect()
       const slots = [...document.querySelectorAll('.tab-panes:not([hidden]) .pane-slot')].map((el) => {
-        const r = el.getBoundingClientRect(), screen = el.querySelector('.xterm-screen').getBoundingClientRect()
+        const r = el.getBoundingClientRect(), screen = el.querySelector('.xterm-screen')?.getBoundingClientRect() // none until a new pane's terminal is drawn
         return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, focused: Boolean(el.querySelector('.pane.focused')),
-          fits: screen.right <= r.right + 1 && screen.bottom <= r.bottom + 1 && screen.width > 50 }
+          fits: Boolean(screen) && screen.right <= r.right + 1 && screen.bottom <= r.bottom + 1 && screen.width > 50 }
       })
       return { area: { width: area.width, height: area.height }, slots, sashes: document.querySelectorAll('.tab-panes:not([hidden]) .sash').length,
         notice: document.querySelector('.banner[role="status"]')?.textContent || '' }

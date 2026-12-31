@@ -2,7 +2,7 @@
 
 - **Status**: Accepted; built (24 December 2026); system theme, terminal colours, colour schemes and fonts added (25 December 2026); full themes and the screensaver added (27 December 2026)
 - **Module**: Cross-cutting: colours, type, themes, narrow windows, accessibility
-- **Updated**: 27 December 2026 (full themes: Phosphor, Amber CRT, Neon Grid, Paper; the screensaver; the Help menu; the themed prompt)
+- **Updated**: 31 December 2026 (the active tab)
 
 ## 1. Summary
 
@@ -68,6 +68,10 @@ labelled `enhancement`), **View License** (MIT), **Privacy Statement** (RFC 0010
 Process Explorer** (the Processes panel), the update item, and **About Eloterm**. The update item names the next step:
 **Check for Updates…**, then **Download Update**, **Install Update** or **Restart to Update** (RFC 0002).
 
+**Active tab**: marked as in VS Code: a 2 px `--accent` line along its top, `--text` for its title, and the terminal's own
+background (`--terminal`) down into the terminal, so the line under the tab bar stops at its edges. The other tabs use
+`--muted` on the bar and show `--surface-2` and `--text` under the mouse.
+
 **Narrow windows**: remove secondary information instead of overlapping it.
 
 | Window width | What changes |
@@ -109,6 +113,9 @@ pane and the page never scrolls sideways.
   the menu with `app:popup-menu`). Checked in the real window: the button opens the native menu, and an unknown menu
   name is refused.
 
+- *Built (31 December 2026):* the active tab's top line and its join with the terminal (`.topbar` and `.tab` in
+  `src/App.css`). Checked in the real window in every theme.
+
 **Where the code lives**
 
 - Colour names and both themes: top of `src/App.css` (`.app` and `.app.dark`).
@@ -135,3 +142,4 @@ pane and the page never scrolls sideways.
 | The screensaver is off by default and is not a lock (27 December 2026) | It covers the screen; it does not protect it. Locking would need the system password, which Eloterm does not handle. The key that ends it is held back, so a key pressed only to wake the window never runs in a shell. |
 | Help links only to what exists (27 December 2026) | Modelled on VS Code's Help menu, keeping the items that open a real page or a part of Eloterm; Welcome, walkthroughs, tips and a command palette would be new features, so they are left out rather than shown as empty items. |
 | The themed prompt is opt-in and drawn by shell integration (27 December 2026) | Eloterm runs the person's own shell (RFC 0001), so it never changes their prompt unasked. When asked, the integration that already marks each command draws it, after their own setup; reverse video keeps it readable in every theme without choosing text colours per theme. No git status in it, as that can be slow in large repositories. |
+| The active tab is marked as in VS Code (31 December 2026) | The background alone was too close to the bar's to find at a glance, above all in the light themes. A line on top is a second sign besides colour, and joining the tab to the terminal shows which tab the terminal belongs to. |
