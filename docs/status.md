@@ -60,6 +60,9 @@ December 2026. See [development/guide.md](development/guide.md#4-checks).
   0.1.9 (27 December 2026) ([RFC 0005](rfcs/0005-accounts-and-sign-in.md)).
 - The active tab marked as in VS Code (an accent line on top, joined to the terminal) ships from 0.1.10 (31 December 2026)
   ([RFC 0004](rfcs/0004-design-themes-and-layout.md)).
+- After the background process restarts, each pane gets a new shell in the same split and folder, and "Another device is
+  typing" shows only when another device has control; ships from 0.1.11 (31 December 2026)
+  ([RFC 0003](rfcs/0003-terminal-workspace.md)).
 - A real update from one published release to the next: 0.1.0 was published on 26 December 2026 (unsigned), so the
   first update can be tried with 0.1.1. macOS updates also need the app signed.
 - The macOS and Windows builds: written and unit-tested on Linux, not yet built or run on those systems.
