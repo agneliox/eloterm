@@ -211,6 +211,60 @@ function SchemePreview({ scheme, fontFamily, only }: { scheme: string; fontFamil
 type Draft = { kind: 'shell' | 'ssh'; name: string; shell: string; cwd: string; host: string; user: string; port: string; identityFile: string }
 const EMPTY_DRAFT: Draft = { kind: 'ssh', name: '', shell: '', cwd: '', host: '', user: '', port: '', identityFile: '' }
 
+// The editor that opens files named in the output (RFC 0003); only those on this computer are offered.
+function EditorSetting({ settings }: { settings: Settings }) {
+  const bridge = eloterm()!
+  const [found, setFound] = useState<{ id: string; name: string }[]>([])
+  useEffect(() => {
+    bridge.files.editors().then(setFound).catch(() => setFound([]))
+  }, [bridge])
+  const missing = !['auto', 'terminal'].includes(settings.editor) && !found.some((e) => e.id === settings.editor)
+  return (
+    <label className="setting-row">
+      <span>Open files in<small>Ctrl+click (Cmd+click on a Mac) a file name in the output to open it at its line.</small></span>
+      <select value={settings.editor} onChange={(e) => bridge.settings.update({ editor: e.target.value })}>
+        <option value="auto">Automatic{found.length ? ` (${found[0].name})` : ' (in a terminal)'}</option>
+        {found.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+        {missing && <option value={settings.editor}>{settings.editor} (not found)</option>}
+        <option value="terminal">Your terminal editor ($EDITOR)</option>
+      </select>
+    </label>
+  )
+}
+
+// Hosts marked as production besides the profiles (RFC 0003).
+function ProductionHosts({ settings }: { settings: Settings }) {
+  const bridge = eloterm()!
+  const [host, setHost] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const hosts = settings.guard.hosts
+  const save = (list: string[]) => bridge.settings.update({ guard: { hosts: list } })
+  const add = () => {
+    const clean = host.trim().toLowerCase()
+    if (!/^[a-z0-9_.:@*%[\]-]+$/.test(clean) || !/[a-z0-9]/.test(clean)) return setError('Enter a host name, an address or a pattern such as *.example.com.')
+    setError(null)
+    setHost('')
+    if (!hosts.includes(clean)) void save([...hosts, clean])
+  }
+  return (
+    <>
+      <h3 className="setting-heading">Production hosts</h3>
+      <p className="setting-note">A terminal on a production host, or opened from a profile marked Production, has a red frame, and Eloterm asks before commands it knows to be destructive. It is a reminder, not a lock: it cannot know every dangerous command.</p>
+      {hosts.map((h) => (
+        <div className="setting-row" key={h}>
+          <code>{h}</code>
+          <button className="text-button" aria-label={`Remove ${h}`} onClick={() => save(hosts.filter((x) => x !== h))}>Remove</button>
+        </div>
+      ))}
+      <form className="key-row" onSubmit={(e) => { e.preventDefault(); add() }}>
+        <input className="text-input" aria-label="Production host" placeholder="db.example.com, *.prod.example.com or an ssh alias" value={host} onChange={(e) => setHost(e.target.value)} />
+        <button type="submit" className="text-button" disabled={!host.trim()}>Add host</button>
+      </form>
+      {error && <p className="panel-error" role="alert">{error}</p>}
+    </>
+  )
+}
+
 // Terminal profiles (RFC 0003): shells of their own and SSH hosts, opened from the arrow next to New terminal. SSH runs
 // the person's own ssh, which asks for passwords and passphrases in the terminal; Eloterm keeps none.
 function Profiles({ settings }: { settings: Settings }) {
@@ -260,6 +314,7 @@ function Profiles({ settings }: { settings: Settings }) {
       {profiles.map((p) => (
         <div className="setting-row" key={p.id}>
           <span>{p.name}<small>{p.kind === 'ssh' ? `ssh ${p.user ? `${p.user}@` : ''}${p.host}${p.port ? ` -p ${p.port}` : ''}` : `${p.shell || 'your login shell'}${p.cwd ? ` in ${p.cwd}` : ''}`}</small></span>
+          <label className="check"><input type="checkbox" checked={p.production === true} onChange={(e) => save(profiles.map((x) => (x.id === p.id ? { ...x, production: e.target.checked } : x)))} /> Production</label>
           <button className="text-button" onClick={() => save(profiles.filter((x) => x.id !== p.id))}>Remove</button>
         </div>
       ))}
@@ -449,6 +504,7 @@ export function SettingsDialog({ settings, initialSection = 'general', onClose, 
                     <option value="themed">Eloterm themed prompt</option>
                   </select>
                 </label>
+                <EditorSetting settings={settings} />
                 <h3 className="setting-heading">Notifications</h3>
                 <Toggle
                   label="Notify me when a long command ends"
@@ -494,7 +550,7 @@ export function SettingsDialog({ settings, initialSection = 'general', onClose, 
                 <Updates settings={settings} />
               </>
             )}
-            {section === 'profiles' && <Profiles settings={settings} />}
+            {section === 'profiles' && <><Profiles settings={settings} /><ProductionHosts settings={settings} /></>}
             {section === 'history' && (
               <>
                 <Toggle label="Keep command history" checked={settings.history.enabled} onChange={(v) => update({ history: { enabled: v } })} />
@@ -632,7 +688,7 @@ export function SettingsDialog({ settings, initialSection = 'general', onClose, 
                 <table className="privacy-table">
                   <tbody>
                     <tr><td>Account identity</td><td>When you sign in</td><td>{settings.account.server}</td></tr>
-                    <tr><td>Settings, history, workspaces, AI conversations</td><td>Only with sync on, end-to-end encrypted</td><td>{settings.sync.enabled ? 'On' : 'Off'}</td></tr>
+                    <tr><td>Settings, history, workspaces, runbooks, AI conversations</td><td>Only with sync on, end-to-end encrypted</td><td>{settings.sync.enabled ? 'On' : 'Off'}</td></tr>
                     <tr><td>Terminal context</td><td>When you ask the assistant, within the tab's setting</td><td>{ai.provider ?? 'No provider chosen'}</td></tr>
                     <tr><td>Session traffic</td><td>When another device attaches, end-to-end encrypted</td><td>Account panel</td></tr>
                     <tr><td>Notifications on your phone</td><td>Only after you turn them on from that phone, end-to-end encrypted</td><td>The phone's push service (Google, Apple, Mozilla or Microsoft)</td></tr>

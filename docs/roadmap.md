@@ -51,20 +51,24 @@ Each phase ships complete pieces. Struck-through items are built; the rest is op
    ([RFC 0009](rfcs/0009-sync-and-sessions-across-devices.md)); following and answering agents from the web client
    ([RFC 0008](rfcs/0008-ai-assistant-agents-and-mcp.md))~~ built 2 January 2027; trying both on a real Android phone and
    a real iPhone.
+8. **Ten improvements (chosen 2 January 2027)**: the next release comes after all ten. Each gets its rules in the RFC
+   named before or with its code.
+   1. ~~A git worktree per agent, so several work on one repository at once and their changes can be compared
+      ([RFC 0008](rfcs/0008-ai-assistant-agents-and-mcp.md))~~ built 2 January 2027.
+   2. ~~Runbooks: commands from history saved as a named, synced list with blanks to fill in, run step by step and stopped
+      at the first failure ([RFC 0014](rfcs/0014-runbooks.md))~~ built 2 January 2027.
+   3. ~~A command palette for actions, tabs, workspaces, SSH hosts and past commands
+      ([RFC 0003](rfcs/0003-terminal-workspace.md))~~ built 2 January 2027.
+   4. ~~Output actions: jump between commands, copy one command's output, fold long output
+      ([RFC 0006](rfcs/0006-command-history.md))~~ built 2 January 2027.
+   5. ~~File paths in output that open the editor at the line (RFC 0003)~~ built 2 January 2027.
+   6. ~~Ports: which tab listens on which port, with open and stop (RFC 0003)~~ built 2 January 2027, in the Processes
+      panel.
+   7. ~~Images in the terminal (RFC 0003)~~ built 2 January 2027.
+   8. ~~Session replay: record, move through it by command, export with secrets masked
+      ([RFC 0015](rfcs/0015-session-recordings.md))~~ built 2 January 2027.
+   9. ~~A production guard: marked hosts get a red frame and ask before destructive commands (RFC 0003,
+      [RFC 0010](rfcs/0010-security-and-privacy.md))~~ built 2 January 2027.
+   10. ~~Typing in several panes at once (RFC 0003)~~ built 2 January 2027.
 
-## Ideas, not decided
-
-Proposed on 2 January 2027. None is agreed; each gets its rules in the RFC named (or a new one) before it is built.
-
-| Idea | RFC |
-| --- | --- |
-| A git worktree per agent, so several work on one repository at once and their diffs can be compared | 0008, 0007 |
-| Runbooks: commands from history saved as a named, synced list with blanks to fill in, run step by step and stopped at the first failure | new |
-| A command palette for actions, tabs, workspaces, SSH hosts and past commands | 0003 |
-| Output actions: jump between commands, copy one command's output, fold long output | 0006 |
-| File paths in output that open the editor at the line | 0003 |
-| A ports panel: which tab listens on which port, with open and stop | 0003 |
-| Images in the terminal | 0003 |
-| Session replay: record, move through it by command, export with secrets masked | new |
-| A production guard: marked hosts get a red frame and ask before destructive commands | 0003, 0010 |
-| Typing in several panes at once | 0003 |
+   Next: trying them on macOS and Windows, and the release that carries all ten.

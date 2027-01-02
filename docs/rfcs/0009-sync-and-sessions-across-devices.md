@@ -3,7 +3,7 @@
 - **Status**: Accepted; built (25 December 2026)
 - **Module**: Eloterm service (sync, continuing sessions on another device)
 - **Needs**: RFC 0005 (an account), RFC 0006 (history), RFC 0010 (encryption)
-- **Updated**: 2 January 2027 (notices on the phone; following agents from it)
+- **Updated**: 2 January 2027 (notices on the phone; following agents from it; runbooks and production hosts sync)
 
 ## 1. Summary
 
@@ -66,7 +66,8 @@ A running shell lives on one machine. "Continue on another device" means reachin
   the recovery key or a **pairing code** from *Add a device* (one use, ten minutes). A wrong key is refused before use.
 - What syncs, each with its own switch: settings and themes (not the workspace, *keep sessions running*, the server
   address, shell-integration consent or the AI folder), command history (without output, secrets masked again before
-  sending), AI conversations, personal skills, saved workspaces (names, tab titles and folders; RFC 0003). Never: keys,
+  sending), AI conversations, personal skills, saved workspaces (names, tab titles and folders; RFC 0003),
+  runbooks (RFC 0014), hosts marked as production (RFC 0003). Never: recordings (RFC 0015), keys,
   tokens, passwords.
 - Items are AES-256-GCM encrypted on the device with their kind and id as additional data; the server stores
   ciphertext and a version number. Each round pulls, then pushes; it runs shortly after commands, every two minutes and
@@ -136,6 +137,9 @@ A running shell lives on one machine. "Continue on another device" means reachin
   Chrome received a test and a failed command's notice through Google's push service. *Not yet:* tried on a real phone;
   iPhone and iPad (only from the Home Screen, where the person signs in again); away detection on Linux desktops other
   than GNOME, where Electron's figure is used.
+
+- *Built (2 January 2027):* runbooks sync as a kind of their own, with a tick in the Account panel, and production hosts
+  with the settings. Checked by `tests/service.unit.test.cjs`.
 
 *Not yet:* cloud workspaces (only if wanted, see open questions); phone apps.
 

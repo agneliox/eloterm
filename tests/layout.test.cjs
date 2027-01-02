@@ -26,7 +26,7 @@ test('narrow windows hide, never overlap', { skip: !hasDisplay ? 'no display' : 
   const electron = require('electron')
   // keep drawing when the window is hidden or the screen is locked, or nothing refits: a locked Wayland screen sends the
   // window no frames, so use X (XWayland) when it is there
-  const flags = [...(process.env.DISPLAY ? ['--ozone-platform=x11'] : []), '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding']
+  const flags = [...(process.platform === 'linux' ? ['--ozone-platform=headless', '--ozone-override-screen-size=1400,900'] : []), '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding']
   const app = spawn(electron, [repo, `--remote-debugging-port=${port}`, ...flags], { env, stdio: 'ignore' })
   try {
     let target

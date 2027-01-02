@@ -8,6 +8,7 @@ import {
   Columns2,
   GitBranch,
   History,
+  ListChecks,
   Lock,
   Menu,
   Moon,
@@ -25,7 +26,12 @@ import './App.css'
 import { interfaceColours, lookFor, setExtensionSchemes, terminalTheme } from './theme'
 import { onHostEvent, eloterm, copyText, errorText } from './bus'
 import { TerminalPane } from './components/TerminalPane'
-import type { PaneHandle } from './components/TerminalPane'
+import type { FileTarget, MarkedOutput, PaneHandle } from './components/TerminalPane'
+import { CommandPalette } from './components/CommandPalette'
+import { GuardDialog } from './components/GuardDialog'
+import { RunbooksPanel } from './components/RunbooksPanel'
+import { RecordingsDialog } from './components/RecordingsDialog'
+import { hostOf, isMarked, sshDestination } from './production'
 import { ProcessPanel } from './components/ProcessPanel'
 import { HistorySearch } from './components/HistorySearch'
 import { StatusBar } from './components/StatusBar'
@@ -41,7 +47,7 @@ import { MAX_PANES, branchAt, fromPanes, fromSaved, leaves, measure, moveToEdge,
 import type { Layout, Sash, Side } from './layout'
 import type { CommandEntry, ExtensionPrompt as ExtensionQuestion, ExtensionStatusItem, ExtensionsStatus, GitStatus, Profile, ScreensaverKind, TerminalAppearance, SessionInfo, SavedWorkspace, Settings, SessionStats, Tab, UpdateState, Workspace } from './types'
 
-type Panel = 'processes' | 'changes' | 'assistant' | 'account' | 'extensions' | null
+type Panel = 'processes' | 'changes' | 'assistant' | 'account' | 'extensions' | 'runbooks' | null
 
 const AI_TOOLS = ['claude', 'codex', 'gemini', 'aider', 'opencode', 'goose', 'cursor-agent', 'amp', 'qwen']
 
@@ -93,7 +99,14 @@ export default function App() {
   const [newMenu, setNewMenu] = useState<{ x: number; y: number } | null>(null)
   const [dragging, setDragging] = useState<string | null>(null)
   const [showWorkspaces, setShowWorkspaces] = useState(false)
-  const [markMenu, setMarkMenu] = useState<{ entry: CommandEntry; x: number; y: number } | null>(null)
+  const [markMenu, setMarkMenu] = useState<{ entry: CommandEntry; output: MarkedOutput; x: number; y: number } | null>(null)
+  const [showPalette, setShowPalette] = useState(false)
+  const [showRecordings, setShowRecordings] = useState(false)
+  const [runbookRequest, setRunbookRequest] = useState<{ id: string; key: number } | null>(null)
+  const [typingIn, setTypingIn] = useState<string[]>([]) // tabs whose panes all get what is typed (RFC 0003)
+  const [sshTo, setSshTo] = useState<Record<string, string | null>>({}) // where an ssh typed in a terminal went
+  // questions of the production guard, answered one at a time (RFC 0003)
+  const [asks, setAsks] = useState<{ host: string; command: string; reason: string; answer: (run: boolean) => void }[]>([])
   const [git, setGit] = useState<GitStatus | null>(null)
   const [aiTools, setAiTools] = useState<Record<string, string>>({})
   const [assistantSeed, setAssistantSeed] = useState<{ mode: string; text?: string; key: number } | null>(null)
@@ -110,9 +123,11 @@ export default function App() {
   // Sessions this window is creating: their tab is added by the code that created them.
   const creating = useRef(new Set<string>())
   const tabsRef = useRef(tabs)
+  const sessionsRef = useRef(sessions)
   useEffect(() => {
     tabsRef.current = tabs
-  }, [tabs])
+    sessionsRef.current = sessions
+  }, [tabs, sessions])
 
   // a full theme sets the variant, the window colours and the terminal colours together (RFC 0004)
   const look = lookFor(settings?.theme)
@@ -469,7 +484,15 @@ export default function App() {
         removeSession(event.id)
       } else if (event.t === 'cwd') {
         setCwds((c) => ({ ...c, [event.id]: event.cwd }))
+      } else if (event.t === 'command-start') {
+        const to = sshDestination(event.command)
+        if (to) setSshTo((s) => ({ ...s, [event.id]: to }))
+      } else if (event.t === 'recording-stopped') {
+        if (event.reason === 'full') setNotice('The recording reached 50 MB and stopped. It is under File → Recordings.')
+        else if (event.reason === 'disk') setNotice('The recording stopped: it could not be written to the disk.')
+        else setNotice('Recording saved. It is under File → Recordings.')
       } else if (event.t === 'command') {
+        setSshTo((s) => (s[event.id] ? { ...s, [event.id]: null } : s))
         setCommands((c) => ({ ...c, [event.id]: [event.entry, ...(c[event.id] ?? [])].slice(0, 50) }))
       } else if (event.t === 'data' && stripOsc(event.data).includes('\x07')) {
         // A bell from an AI tool usually means it is waiting for the person (RFC 0008).
@@ -509,6 +532,9 @@ export default function App() {
         const command = stats.foreground?.command ?? ''
         const tool = AI_TOOLS.find((t) => name === t || command.split(' ').some((part) => part.endsWith(`/${t}`) || part === t)) ?? null
         setAiTools((tools) => (tools[paneId] === (tool ?? undefined) ? tools : { ...tools, [paneId]: tool ?? undefined } as Record<string, string>))
+        // an ssh started before this window opened, or without shell integration, is seen in the process list
+        const to = stats.processes.filter((p) => p.foreground).map((p) => sshDestination(p.command)).find(Boolean) ?? null
+        if (to || !sessionsRef.current[paneId]?.integrated) setSshTo((s) => ((s[paneId] ?? null) === to ? s : { ...s, [paneId]: to }))
         if (stats.cwd) setCwds((c) => (c[paneId] === stats.cwd ? c : { ...c, [paneId]: stats.cwd as string }))
       }).catch(() => {})
     }
@@ -558,6 +584,77 @@ export default function App() {
     setAssistantSeed({ mode, text, key: Date.now() })
   }, [])
 
+  const showSession = useCallback((id: string) => {
+    const owner = tabsRef.current.find((t) => t.panes.includes(id))
+    if (!owner) return
+    setActiveTab(owner.id)
+    setFocusedPane(id)
+  }, [])
+
+  // The production host a terminal is on, or null (RFC 0003).
+  const productionHost = useCallback((id: string): string | null => {
+    const owner = tabs.find((t) => t.panes.includes(id))
+    const profile = findProfile(owner?.profile)
+    const hosts = settings?.guard.hosts ?? []
+    const to = sshTo[id] ?? sessions[id]?.ssh ?? null
+    if (profile?.production) return sessions[id]?.ssh ?? profile.name
+    return isMarked(to, hosts) ? to : null
+  }, [tabs, findProfile, settings?.guard.hosts, sshTo, sessions])
+
+  const askDestructive = useCallback((host: string, command: string, reason: string) => new Promise<boolean>((answer) => {
+    setAsks((all) => [...all, { host, command, reason, answer }])
+  }), [])
+
+  // a runbook's step on a production terminal asks like a typed command (RFC 0014)
+  const allowStep = useCallback(async (id: string, command: string) => {
+    const host = productionHost(id)
+    if (!host) return true
+    const found = await bridge?.guard.check([command]).catch(() => ({ command, reason: 'Eloterm could not check this command' }))
+    return found ? askDestructive(host, command, found.reason) : true
+  }, [bridge, productionHost, askDestructive])
+
+  const markProduction = useCallback(() => {
+    const to = paneId ? sshTo[paneId] ?? sessions[paneId]?.ssh : null
+    if (!to) {
+      setNotice('This terminal is not connected to another machine with ssh. A profile can be marked under Settings → Profiles.')
+      return
+    }
+    const host = hostOf(to)
+    const hosts = settings?.guard.hosts ?? []
+    if (hosts.includes(host)) {
+      void bridge?.settings.update({ guard: { hosts: hosts.filter((h) => h !== host) } })
+      setNotice(`${host} is no longer marked as production.`)
+    } else if (isMarked(to, hosts) || findProfile(tab?.profile)?.production) {
+      setNotice(`${host} is marked through a pattern or a profile. Change it under Settings → Profiles.`)
+    } else {
+      void bridge?.settings.update({ guard: { hosts: [...hosts, host] } })
+      setNotice(`${host} is marked as production.`)
+    }
+  }, [bridge, paneId, sshTo, sessions, settings?.guard.hosts, findProfile, tab])
+
+  const toggleRecording = useCallback(() => {
+    if (!bridge || !session) return
+    if (session.private) return setNotice('A private terminal is never recorded.')
+    if (session.remote) return setNotice('Only terminals on this computer can be recorded.')
+    bridge.host.request({ t: session.recording ? 'record:stop' : 'record:start', id: session.id }).catch((e) => {
+      setNotice(/Unknown request/.test(errorText(e)) ? 'Restart the background process to record: it is from an older version.' : errorText(e))
+    })
+  }, [bridge, session])
+
+  const openFile = useCallback((target: FileTarget) => {
+    bridge?.files.open(target).then(async ({ terminal }) => {
+      if (!terminal) return
+      // an editor that runs in a terminal gets a tab, which closes when the editor does
+      const profile: Profile = { id: 'editor', name: terminal.title, kind: 'shell', shell: terminal.shell, args: terminal.args, cwd: terminal.cwd }
+      const info = await createSession({ name: terminal.title, cwd: terminal.cwd, profile })
+      if (!info) return
+      const created: Tab = { id: newId(), title: terminal.title, private: false, panes: [info.id] }
+      setTabs((t) => [...t, created])
+      setActiveTab(created.id)
+      setFocusedPane(info.id)
+    }).catch((e) => setNotice(errorText(e)))
+  }, [bridge, createSession])
+
   const runShortcut = useCallback((action: string) => {
     const handle = paneId ? handles.current.get(paneId) : undefined
     switch (action) {
@@ -591,6 +688,27 @@ export default function App() {
       }
       case 'find': handle?.find(); break
       case 'history': setShowHistory(true); break
+      case 'palette': setShowPalette(true); break
+      case 'previous-command':
+      case 'next-command':
+        if (!handle?.jump(action === 'next-command' ? 1 : -1) && !session?.integrated) setNotice('Moving between commands needs shell integration.')
+        break
+      case 'copy-output': {
+        const result = handle?.copyOutput()
+        setNotice(result === 'copied' ? 'Output copied.' : result === 'empty' ? 'That command printed nothing.' : 'No finished command to copy from. This needs shell integration.')
+        break
+      }
+      case 'fold-output': if (handle?.toggleFolds() === 'none') setNotice('No output here is long enough to fold.'); break
+      case 'type-in-all':
+        if (!tab) break
+        if (typingIn.includes(tab.id)) setTypingIn((all) => all.filter((id) => id !== tab.id))
+        else if (tab.panes.length < 2) setNotice('Split the tab first: typing in all panes needs more than one.')
+        else setTypingIn((all) => [...all, tab.id])
+        break
+      case 'record': toggleRecording(); break
+      case 'recordings': setShowRecordings(true); break
+      case 'runbooks': setPanel('runbooks'); break
+      case 'mark-production': markProduction(); break
       case 'settings': setShowSettings('general'); break
       case 'workspaces': setShowWorkspaces(true); break
       case 'rename-tab': if (tab) setRenaming(tab.id); break
@@ -614,7 +732,7 @@ export default function App() {
       }
       default: break
     }
-  }, [paneId, tab, tabs, activeTab, addTab, closeTab, closePane, splitPane, movePane, moveToNewTab, moveTab, bridge, dark, settings, checkForUpdates, askAssistant])
+  }, [paneId, tab, tabs, activeTab, addTab, closeTab, closePane, splitPane, movePane, moveToNewTab, moveTab, bridge, dark, settings, checkForUpdates, askAssistant, session, typingIn, toggleRecording, markProduction])
 
   useEffect(() => bridge?.app.onMenu(runShortcut), [bridge, runShortcut])
 
@@ -732,6 +850,14 @@ export default function App() {
     setShares(tabId, sash.path, next)
   }, [setShares])
 
+  const focusPane = useCallback(() => {
+    if (paneId) setTimeout(() => handles.current.get(paneId)?.focus(), 0)
+  }, [paneId])
+  const closePalette = useCallback(() => {
+    setShowPalette(false)
+    focusPane()
+  }, [focusPane])
+
   const registerHandle = useCallback((id: string, handle: PaneHandle | null) => {
     if (handle) handles.current.set(id, handle)
     else handles.current.delete(id)
@@ -778,6 +904,9 @@ export default function App() {
         </button>
         <button className="rail-button" onClick={() => setShowHistory(true)} aria-label="Search history" title="Search history (Ctrl+R)">
           <History size={18} />
+        </button>
+        <button className={panel === 'runbooks' ? 'rail-button active' : 'rail-button'} onClick={() => setPanel(panel === 'runbooks' ? null : 'runbooks')} aria-label="Runbooks" title="Runbooks">
+          <ListChecks size={18} />
         </button>
         <button className={panel === 'changes' ? 'rail-button active' : 'rail-button'} onClick={() => setPanel(panel === 'changes' ? null : 'changes')} aria-label="Changes" title="Changes (Ctrl+Shift+G)">
           <GitBranch size={18} />
@@ -835,6 +964,7 @@ export default function App() {
                 ) : (
                   <span className="tab-title">{t.title}</span>
                 )}
+                {t.panes.some((p) => sessions[p]?.recording) && <span className="tab-recording" role="img" aria-label="Recording" title="Recording" />}
                 {t.panes.some((p) => aiTools[p]) && <Bot size={12} className="tab-icon" />}
                 <X size={13} className="tab-close" aria-label={`Close ${t.title}`} onClick={(event) => { event.stopPropagation(); closeTab(t.id) }} />
               </button>
@@ -994,7 +1124,14 @@ export default function App() {
                           ctrlR={settings?.history.ctrlR ?? true}
                           onFocus={() => setFocusedPane(id)}
                           onShortcut={runShortcut}
-                          onMarkClick={(entry, x, y) => setMarkMenu({ entry, x, y })}
+                          onMarkClick={(entry, output, x, y) => setMarkMenu({ entry, output, x, y })}
+                          cwd={cwds[id] ?? sessions[id]?.cwd ?? null}
+                          local={!sessions[id]?.ssh && !sessions[id]?.remote && !sshTo[id]}
+                          onOpenFile={openFile}
+                          production={productionHost(id)}
+                          onDestructive={(command, reason) => askDestructive(productionHost(id) ?? 'this host', command, reason)}
+                          typingInAll={t.panes.length > 1 && typingIn.includes(t.id)}
+                          onTyped={(data) => { for (const other of t.panes) if (other !== id) handles.current.get(other)?.receive(data) }}
                           onClose={t.panes.length > 1 ? () => closePane(id) : undefined}
                           onMenu={(x, y) => bridge.app.popupMenu('pane', x, y)}
                           registerHandle={registerHandle}
@@ -1028,7 +1165,11 @@ export default function App() {
             })}
           </section>
 
-          {panel === 'processes' && <ProcessPanel sessionId={paneId} commands={paneId ? commands[paneId] ?? [] : []} onRun={putOnLine} />}
+          {panel === 'processes' && <ProcessPanel sessionId={paneId} commands={paneId ? commands[paneId] ?? [] : []} onRun={putOnLine} nameOf={(id) => tabs.find((t) => t.panes.includes(id))?.title ?? 'terminal'} onShow={showSession} />}
+          {/* stays mounted so a run goes on while another panel is open */}
+          <div className="panel-slot" hidden={panel !== 'runbooks'}>
+            <RunbooksPanel sessionId={paneId} terminal={tab?.title ?? 'this terminal'} request={runbookRequest} allow={allowStep} />
+          </div>
           {panel === 'changes' && <ChangesPanel cwd={cwd} sessionId={paneId} git={git} onRefresh={refreshGit} onAsk={askAssistant} onOpenSettings={() => setShowSettings('git')} />}
           {/* stays mounted so a running agent's steps and approvals are kept while another panel is open */}
           {settings && (
@@ -1038,12 +1179,14 @@ export default function App() {
               tab={tab}
               sessionId={paneId}
               cwd={cwd}
+              git={git}
               lastFailure={lastFailure}
               seed={assistantSeed}
               onPutOnLine={putOnLine}
               onTabContext={(patch: Partial<Tab>) => tab && setTabs((all) => all.map((t) => (t.id === tab.id ? { ...t, ...patch } : t)))}
               onOpenSettings={() => setShowSettings('general')}
               onAttention={openAssistant}
+              onOpenChanges={() => setPanel('changes')}
             />
             </div>
           )}
@@ -1058,6 +1201,9 @@ export default function App() {
           git={git}
           aiTool={paneId ? aiTools[paneId] ?? null : null}
           onGitClick={() => setPanel('changes')}
+          typingInAll={tab && tab.panes.length > 1 && typingIn.includes(tab.id) ? tab.panes.length : 0}
+          onStopTypingInAll={() => { runShortcut('type-in-all'); focusPane() }}
+          onStopRecording={() => { toggleRecording(); focusPane() }}
           extensionItems={extensions?.statusItems}
           onExtensionItem={(item: ExtensionStatusItem) => { if (item.command) bridge.extensions.run(item.command, item.args).catch(() => {}) }}
         />
@@ -1070,6 +1216,30 @@ export default function App() {
           home={home}
           onClose={() => { setShowHistory(false); if (paneId) handles.current.get(paneId)?.focus() }}
           onPick={(command) => { setShowHistory(false); putOnLine(command) }}
+        />
+      )}
+      {showPalette && (
+        <CommandPalette
+          home={home}
+          tabs={tabs.map((t) => ({ id: t.id, title: t.title, folder: cwds[t.panes[0]] ?? sessions[t.panes[0]]?.cwd ?? '' }))}
+          profiles={settings?.profiles ?? []}
+          onAction={(id) => { closePalette(); runShortcut(id) }}
+          onTab={(id) => { closePalette(); const to = tabs.find((t) => t.id === id); if (to) showSession(to.panes[0]) }}
+          onProfile={(p) => { closePalette(); addTab(false, p) }}
+          onWorkspace={(w) => { closePalette(); openWorkspace(w) }}
+          onRunbook={(r) => { closePalette(); setPanel('runbooks'); setRunbookRequest({ id: r.id, key: Date.now() }) }}
+          onCommand={(command) => { closePalette(); putOnLine(command) }}
+          onClose={closePalette}
+        />
+      )}
+      {showRecordings && <RecordingsDialog appearance={appearance} dark={dark} onClose={() => { setShowRecordings(false); focusPane() }} />}
+      {asks[0] && (
+        <GuardDialog
+          key={asks.length}
+          host={asks[0].host}
+          command={asks[0].command}
+          reason={asks[0].reason}
+          onAnswer={(run) => { asks[0].answer(run); setAsks((all) => all.slice(1)); focusPane() }}
         />
       )}
       {showWorkspaces && (
@@ -1099,10 +1269,14 @@ export default function App() {
       {screensaver && <Screensaver kind={screensaver} sessions={Object.keys(sessions).length} />}
       {markMenu && (
         <div className="overlay transparent" onMouseDown={() => setMarkMenu(null)}>
-          <div className="mark-menu" style={{ left: markMenu.x - 160, top: markMenu.y + 8 }} onMouseDown={(e) => e.stopPropagation()}>
+          <div className="mark-menu" style={{ left: Math.max(8, Math.min(markMenu.x - 160, window.innerWidth - 328)), ...(markMenu.y > window.innerHeight - 260 ? { bottom: window.innerHeight - markMenu.y + 8 } : { top: markMenu.y + 8 }) }} onMouseDown={(e) => e.stopPropagation()}>
             <code>{markMenu.entry.command}</code>
-            <button className="text-button" onClick={() => { void copyText(markMenu.entry.command ?? ''); setMarkMenu(null) }}>Copy</button>
+            <button className="text-button" onClick={() => { void copyText(markMenu.entry.command ?? ''); setMarkMenu(null) }}>Copy command</button>
             <button className="text-button" onClick={() => { putOnLine(markMenu.entry.command ?? ''); setMarkMenu(null) }}>Put on the line</button>
+            <button className="text-button" onClick={() => { markMenu.output.copy(); setMarkMenu(null) }}>Copy output</button>
+            {markMenu.output.state !== 'short' && (
+              <button className="text-button" onClick={() => { markMenu.output.toggle(); setMarkMenu(null) }}>{markMenu.output.state === 'folded' ? 'Show all output' : 'Fold output'}</button>
+            )}
             {markMenu.entry.exitCode !== 0 && (
               <button className="text-button" onClick={() => { askAssistant('fix'); setMarkMenu(null) }}>Ask why it failed</button>
             )}

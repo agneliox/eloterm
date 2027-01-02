@@ -15,6 +15,7 @@ function validate(profile) {
   if (!name) throw new Error('A profile needs a name.')
   const id = String(profile.id || '')
   if (!/^[A-Za-z0-9-]{1,64}$/.test(id)) throw new Error('A profile needs an id.')
+  const production = profile.production === true ? { production: true } : {} // the production guard (RFC 0003)
   if (profile.kind === 'ssh') {
     const host = String(profile.host || '').trim()
     // a value starting with "-" would be read by ssh as an option
@@ -25,13 +26,13 @@ function validate(profile) {
     if (port !== null && !(Number.isInteger(port) && port > 0 && port < 65536)) throw new Error('The port must be a number from 1 to 65535.')
     const identityFile = profile.identityFile ? String(profile.identityFile).trim() : ''
     if (identityFile && identityFile.startsWith('-')) throw new Error('That key file is not valid.')
-    return { id, name, kind: 'ssh', host, user: user || null, port, identityFile: identityFile || null }
+    return { id, name, kind: 'ssh', host, user: user || null, port, identityFile: identityFile || null, ...production }
   }
   const shell = profile.shell ? String(profile.shell).trim() : ''
   if (shell && !path.isAbsolute(shell) && !/^[A-Za-z0-9_.+-]+$/.test(shell)) throw new Error('The shell must be a program name or a full path.')
   const args = Array.isArray(profile.args) ? profile.args.slice(0, 32).map(String) : []
   const cwd = profile.cwd ? String(profile.cwd).trim() : ''
-  return { id, name, kind: 'shell', shell: shell || null, args, cwd: cwd || null }
+  return { id, name, kind: 'shell', shell: shell || null, args, cwd: cwd || null, ...production }
 }
 
 function expandHome(file) {

@@ -9,6 +9,7 @@ const paths = require('../lib/paths.cjs')
 const e2e = require('../lib/e2e.cjs')
 const { maskSecrets } = require('../lib/secrets.cjs')
 const { WorkspaceStore } = require('./workspaces.cjs')
+const { RunbookStore } = require('./runbooks.cjs')
 
 const KEY = 'sync.key'
 const KEYCHECK = 'orbit-sync-v1'
@@ -16,9 +17,9 @@ const KEYCHECK = 'orbit-sync-v1'
 // Settings that follow the person. Machine-specific ones (the workspace, keep sessions running, the account server,
 // shell integration consent) stay on each device, and secrets are never in settings at all (RFC 0010).
 function syncedSettings(all) {
-  const { theme, history, ai, git, extensions } = all
+  const { theme, history, ai, git, extensions, guard } = all
   // extensions sync as a list to install from Open VSX on each device, with their settings (RFC 0011)
-  return { theme, history, ai: { ...ai, allowedFolder: undefined }, git, extensions: { registry: extensions?.registry, wanted: extensions?.wanted, settings: extensions?.settings } }
+  return { theme, history, guard, ai: { ...ai, allowedFolder: undefined }, git, extensions: { registry: extensions?.registry, wanted: extensions?.wanted, settings: extensions?.settings } }
 }
 
 // Settings merge field by field (RFC 0009): each leaf (arrays count as one value) has its own change time.
@@ -51,8 +52,9 @@ function readJson(file, fallback) {
 }
 
 class SyncEngine {
-  constructor({ settings, keychain, account, getHistory, onChange = () => {}, dataDir = paths.ensure(paths.dataDir()), skillsDir = paths.skillsDir(), workspaces }) {
+  constructor({ settings, keychain, account, getHistory, onChange = () => {}, dataDir = paths.ensure(paths.dataDir()), skillsDir = paths.skillsDir(), workspaces, runbooks }) {
     this.workspaces = workspaces ?? new WorkspaceStore(dataDir)
+    this.runbooks = runbooks ?? new RunbookStore(dataDir)
     this.stateFile = path.join(dataDir, 'sync-state.json')
     this.conversationsFile = path.join(dataDir, 'ai-conversations.json')
     this.skillsDir = skillsDir
@@ -61,7 +63,7 @@ class SyncEngine {
     this.account = account
     this.getHistory = getHistory
     this.onChange = onChange
-    this.state = { version: 0, lastSyncAt: null, error: null, settingsChangedAt: 0, settingsPushedAt: 0, conversationsPushedAt: 0, workspacesPushedAt: 0, skillsHash: {}, ...readJson(this.stateFile, {}) }
+    this.state = { version: 0, lastSyncAt: null, error: null, settingsChangedAt: 0, settingsPushedAt: 0, conversationsPushedAt: 0, workspacesPushedAt: 0, runbooksPushedAt: 0, skillsHash: {}, ...readJson(this.stateFile, {}) }
     this.state.settingsFields ??= {}
     if (this.state.settingsDirty === undefined) this.state.settingsDirty = this.state.settingsChangedAt > this.state.settingsPushedAt
     // what this device has never changed starts at time 0, so another device's choices win over its defaults
@@ -274,6 +276,8 @@ class SyncEngine {
       }
     } else if (item.kind === 'workspaces' && kinds.workspaces && !item.deleted) {
       this.workspaces.applyRemote(JSON.parse(await e2e.open(key, item.blob, aad)))
+    } else if (item.kind === 'runbooks' && kinds.runbooks && !item.deleted) {
+      this.runbooks.applyRemote(JSON.parse(await e2e.open(key, item.blob, aad)))
     } else if (item.kind === 'skills' && kinds.skills && !item.deleted) {
       const skill = JSON.parse(await e2e.open(key, item.blob, aad))
       const dir = path.join(this.skillsDir, path.basename(skill.name))
@@ -327,6 +331,13 @@ class SyncEngine {
         items.push({ kind: 'workspaces', id: w.id, blob: await e2e.seal(key, JSON.stringify(w), `workspaces:${w.id}`) })
       }
     }
+    let newestRunbook = this.state.runbooksPushedAt
+    if (kinds.runbooks) {
+      for (const r of this.runbooks.changedSince(this.state.runbooksPushedAt)) {
+        newestRunbook = Math.max(newestRunbook, r.updatedAt)
+        items.push({ kind: 'runbooks', id: r.id, blob: await e2e.seal(key, JSON.stringify(r), `runbooks:${r.id}`) })
+      }
+    }
     const skillHashes = {}
     if (kinds.skills) {
       for (const skill of readSkills(this.skillsDir)) {
@@ -344,6 +355,7 @@ class SyncEngine {
     }
     this.state.conversationsPushedAt = newestConversation
     this.state.workspacesPushedAt = newestWorkspace
+    this.state.runbooksPushedAt = newestRunbook
     Object.assign(this.state.skillsHash, skillHashes)
   }
 }
@@ -401,7 +413,7 @@ function notifyAsking(p, send) {
 function register({ ipcMain, settings, keychain, host, send, features, getHistory }) {
   const account = features.account
   if (!account) return
-  const engine = new SyncEngine({ settings, keychain, account, getHistory, workspaces: features.workspaces, onChange: () => engine.status().then((status) => send('sync:event', { type: 'status', status })).catch(() => {}) })
+  const engine = new SyncEngine({ settings, keychain, account, getHistory, workspaces: features.workspaces, runbooks: features.runbooks, onChange: () => engine.status().then((status) => send('sync:event', { type: 'status', status })).catch(() => {}) })
   features.sync = engine
 
   let timer = null

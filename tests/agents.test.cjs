@@ -119,7 +119,12 @@ test('outside agents: off by default, allowed per agent, read and propose but ne
   // removing the agent disconnects it; the next call asks again
   await window.request({ t: 'agents:revoke', name: 'claude-code' })
   await waitFor(() => ![...host.clients].some((c) => c.kind === 'agent'))
-  const again = claude.callTool({ name: 'list_terminals', arguments: {} })
+  const ask = async () => {
+    const answer = await claude.callTool({ name: 'list_terminals', arguments: {} })
+    // a call made before the server saw its connection close gets that as an error, and the agent calls again
+    return /closed the connection|Not connected/.test(textOf(answer)) ? ask() : answer
+  }
+  const again = ask()
   await waitFor(() => host.agents.pending.has('claude-code'))
   await window.request({ t: 'agents:configure', enabled: false })
   assert.equal((await again).isError, true)

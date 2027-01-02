@@ -2,7 +2,7 @@
 
 - **Status**: Accepted; built in part (25 December 2026)
 - **Module**: Cross-cutting: secrets, data leaving the device, AI permissions
-- **Updated**: 2 January 2027 (notices on the computer and the phone; agents answered from another device)
+- **Updated**: 2 January 2027 (notices on the computer and the phone; agents answered from another device; runbooks, recordings, the production guard)
 
 ## 1. Summary
 
@@ -26,7 +26,7 @@ other RFCs point to; the window's own rules are in [RFC 0002](0002-architecture-
 | Data | Leaves when | Goes to |
 | --- | --- | --- |
 | Account identity | Signing in | Account service (RFC 0005) |
-| Settings, history, workspaces, AI conversations | Sync is on | Sync store, end-to-end encrypted (RFC 0009) |
+| Settings, history, workspaces, runbooks, AI conversations | Sync is on | Sync store, end-to-end encrypted (RFC 0009) |
 | Terminal context (commands, output, git state) | The person asks AI, within the tab's context setting | The chosen AI provider; nothing if a local model (RFC 0008). With Eloterm AI, through the Eloterm server, which passes it on without storing it; this path is not end-to-end encrypted, and Settings says so |
 | Session traffic | Attaching from another device | Relay, end-to-end encrypted (RFC 0009) |
 | Notices for the person's phone (a command with secrets masked, how it ended) | Turned on from that phone, and the person is away from the computer | The phone's push service (Google, Apple, Mozilla or Microsoft), end-to-end encrypted; not the Eloterm server (RFC 0009) |
@@ -96,6 +96,9 @@ same, so the panel says to show it only to one's own phone, names the device tha
 - Encryption `electron/lib/e2e.cjs` and `src/web/e2e.ts`; remote access rules `electron/host/remote.cjs`; server
   `server/` (tested in `tests/service.unit.test.cjs` and `tests/remote.test.cjs`).
 - Data wrapping `electron/ai/prompts.cjs`; approval rules `electron/ai/policy.cjs`; agent log `electron/ai/agent.cjs`.
+- *Built (2 January 2027):* a runbook with a secret in it is refused (RFC 0014); recordings are started by the person,
+  hold no keys pressed, never cover private terminals, stay on the device in files only the person can read, and are
+  masked when exported (RFC 0015); destructive commands on hosts marked as production ask first (RFC 0003).
 
 ## 4. Decisions
 
@@ -112,6 +115,8 @@ same, so the panel says to show it only to one's own phone, names the device tha
 | Update checks are asked for once (26 December 2026) | A check reaches GitHub, so it waits for the person's answer like any other data leaving the device; a check they start themselves always runs. electron-updater checks each download against the SHA-512 in the release's update file. |
 | An update downloads and installs only on the person's click (27 December 2026) | A check only finds out; downloading, installing and restarting each wait for a click. Installing a .deb needs root, so it goes through pkexec, the system's password prompt; the password never passes through Eloterm. The .deb is checked against GitHub's sha256 digest before it can be installed. |
 | Private tabs share at most their folder with AI (25 December 2026) | Replaces "send nothing": the person can still ask a general question from a private tab. |
+| A recording keeps what the screen showed, secrets included (2 January 2027) | It never leaves the device by itself, and the dialog says so; the exported copy is masked (RFC 0015). |
+| The production guard is a reminder, not a security boundary (2 January 2027) | It catches common slips. Access on the server is what stops a command (RFC 0003). |
 
 ## 5. Open questions
 

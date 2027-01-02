@@ -170,4 +170,4 @@ function programsOf(command) {
   }).filter(Boolean)
 }
 
-module.exports = { classify, splitCommands, programsOf }
+module.exports = { classify, splitCommands, programsOf, words }

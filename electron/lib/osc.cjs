@@ -88,6 +88,7 @@ function stripAnsi(text) {
   /* eslint-disable no-control-regex -- escape sequences are what this removes */
   return text
     .replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, '')
+    .replace(/\x1bP[^\x1b]*\x1b\\/g, '') // images and other device strings
     .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, '')
     .replace(/\x1b[@-Z\\-_]/g, '')
     .replace(/\x1b[()*+][0-9A-Za-z]/g, '') // character set selection, e.g. ESC ( B from Fish

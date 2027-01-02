@@ -14,6 +14,7 @@ const { HistoryStore } = require('../lib/history.cjs')
 const { maskSecrets } = require('../lib/secrets.cjs')
 const { stripAnsi } = require('../lib/osc.cjs')
 const { AgentAccess } = require('./agents.cjs')
+const { Recorder } = require('./recorder.cjs')
 
 const IDLE_EXIT_MS = Number(process.env.ELOTERM_HOST_IDLE_MS || 30000)
 
@@ -264,6 +265,26 @@ class Host {
         requireLocal()
         return this.runCommand(requireSession(), String(message.command), message.timeoutMs)
       }
+      case 'record:start': {
+        requireLocal()
+        const s = requireSession()
+        if (!s.recorder) {
+          s.recorder = new Recorder(s, {
+            onStop: (reason) => {
+              s.recorder = null
+              this.broadcast(s.id, { t: 'recording-stopped', id: s.id, reason }, { attachedOnly: false })
+              this.broadcastSessions()
+            },
+          })
+          if (s.recorder.fd === null) { s.recorder = null; throw new Error('The recording could not be written. Is the disk full?') }
+          this.broadcastSessions()
+        }
+        return { id: s.recorder.id }
+      }
+      case 'record:stop':
+        requireLocal()
+        requireSession().recorder?.stop()
+        return true
       case 'config':
         requireLocal()
         this.config = { ...this.config, ...(message.config || {}) }

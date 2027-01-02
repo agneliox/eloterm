@@ -8,6 +8,7 @@ function terminalMenuTemplate(run, { selection = false, ai = true } = {}) {
     { type: 'separator' },
     { label: 'Copy', accelerator: 'Ctrl+Shift+C', enabled: selection, click: run('copy') },
     { label: 'Copy as HTML', enabled: selection, click: run('copy-html') },
+    { label: 'Copy Last Output', click: run('copy-output') },
     { label: 'Paste', accelerator: 'Ctrl+Shift+V', click: run('paste') },
     { label: 'Select All', click: run('select-all') },
     { type: 'separator' },

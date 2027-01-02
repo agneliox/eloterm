@@ -70,7 +70,7 @@ test('a command that ends in another tab is announced, and a click opens it', { 
     const env = { ...process.env, HOME: home, SHELL: '/bin/bash', ELOTERM_KEYCHAIN: 'memory', DBUS_SESSION_BUS_ADDRESS: address }
     delete env.ELECTRON_RUN_AS_NODE
     delete env.VITE_DEV_SERVER_URL
-    const flags = [...(process.env.DISPLAY ? ['--ozone-platform=x11'] : []), '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding']
+    const flags = [...(process.platform === 'linux' ? ['--ozone-platform=headless', '--ozone-override-screen-size=1400,900'] : []), '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding']
     app = spawn(require('electron'), [repo, `--remote-debugging-port=${port}`, ...flags], { env, stdio: 'ignore' })
     const target = await until(async () => {
       try {

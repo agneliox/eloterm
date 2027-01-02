@@ -19,6 +19,7 @@ export type SessionInfo = {
   agent: boolean
   profile?: string | null
   ssh?: string | null // user@host of an SSH session (RFC 0003)
+  recording?: boolean // the person is recording it (RFC 0015)
   remote?: boolean // a session of another machine, opened from this window (RFC 0009)
   machine?: string
 }
@@ -63,6 +64,7 @@ export type HostEvent =
   | { t: 'agents'; status: AgentsStatus }
   | { t: 'machines'; machines: MachineState[] }
   | { t: 'show-session'; id: string }
+  | { t: 'recording-stopped'; id: string; reason: 'person' | 'ended' | 'full' | 'disk' }
   | { t: 'host-disconnected' }
   | { t: 'host-reconnected' }
 
@@ -112,16 +114,19 @@ export type Settings = {
     mcpServers: McpServerConfig[]
     allowedTools: string[]
     agentSandbox: boolean
+    agentWorktree: boolean
     taskModels: Partial<Record<AiTask, string>>
     aiToolsNotify: boolean
   }
   git: { codeHost: { github: { clientId: string }; gitlab: { clientId: string; baseUrl: string } } }
   account: { server: string }
-  sync: { enabled: boolean; kinds: { settings: boolean; history: boolean; workspaces: boolean; ai: boolean; skills: boolean } }
+  sync: { enabled: boolean; kinds: { settings: boolean; history: boolean; workspaces: boolean; runbooks: boolean; ai: boolean; skills: boolean } }
   telemetry: boolean
   profiles: Profile[]
   terminal: TerminalAppearance
   notifications: { commands: boolean; minSeconds: number }
+  editor: string
+  guard: { hosts: string[] }
   workspace: Workspace | null
   updates: { auto: boolean | null }
   extensions?: { registry: string; wanted: string[]; settings: Record<string, unknown> }
@@ -132,8 +137,18 @@ export type SavedWorkspace = { id: string; name: string; updatedAt: number; tabs
 
 // A named way to start a terminal: a shell of its own or an SSH connection (RFC 0003).
 export type Profile =
-  | { id: string; name: string; kind: 'shell'; shell: string | null; args: string[]; cwd: string | null }
-  | { id: string; name: string; kind: 'ssh'; host: string; user: string | null; port: number | null; identityFile: string | null }
+  | { id: string; name: string; kind: 'shell'; shell: string | null; args: string[]; cwd: string | null; production?: boolean }
+  | { id: string; name: string; kind: 'ssh'; host: string; user: string | null; port: number | null; identityFile: string | null; production?: boolean }
+
+// A named list of commands run one after another (RFC 0014).
+export type Runbook = { id: string; name: string; steps: string[]; updatedAt: number }
+
+// A port one of the person's terminals listens on (RFC 0003).
+export type Port = { port: number; address: string; pid: number; name: string; command: string; sessionId: string }
+
+// A recorded terminal (RFC 0015): each event is the time in seconds, its kind and its data.
+export type Recording = { id: string; title: string; startedAt: number; durationMs: number; commands: number; size: number }
+export type Cast = { header: { width: number; height: number }; events: [number, string, string][] }
 
 export type Tab = {
   id: string
@@ -216,6 +231,19 @@ export type RemoteAgent = {
   summary: string | null
 }
 
+// An agent's own copy of a repository, a git worktree, and what it changed there (RFC 0008).
+export type AgentCopy = {
+  id: string
+  goal: string
+  path: string
+  branch: string
+  createdAt: number
+  broughtAt: number | null
+  running: boolean
+  error: string | null
+  files: { path: string; status: string; added: number | null; removed: number | null }[] // null counts: a binary file
+}
+
 // One past agent from the log, for replaying (RFC 0008).
 export type AgentRun = {
   id: string
@@ -292,6 +320,26 @@ export type ElotermBridge = {
     delete: (id: string) => Promise<boolean>
     onChange: (cb: (list: SavedWorkspace[]) => void) => Unsubscribe
   }
+  runbooks: {
+    list: () => Promise<Runbook[]>
+    save: (runbook: { id?: string; name: string; steps: string[] }) => Promise<Runbook>
+    delete: (id: string) => Promise<boolean>
+    runStep: (sessionId: string, command: string) => Promise<{ exitCode: number | null; durationMs: number }>
+    onChange: (cb: (list: Runbook[]) => void) => Unsubscribe
+  }
+  recordings: {
+    list: () => Promise<Recording[]>
+    read: (id: string) => Promise<Cast>
+    delete: (id: string) => Promise<boolean>
+    export: (id: string) => Promise<{ file: string; masked: number } | null>
+  }
+  files: {
+    find: (cwd: string | null, names: string[]) => Promise<(string | null)[]>
+    open: (target: { path: string; line: number | null; column: number | null }) => Promise<{ opened?: string; terminal?: { title: string; shell: string; args: string[]; cwd: string } }>
+    editors: () => Promise<{ id: string; name: string }[]>
+  }
+  ports: { list: () => Promise<Port[]>; stop: (port: { port: number; pid: number; sessionId: string }) => Promise<boolean> }
+  guard: { check: (lines: string[]) => Promise<{ command: string; reason: string } | null> }
   secrets: { set: (name: string, value: string | null) => Promise<boolean>; has: (name: string) => Promise<boolean> }
   // the clipboard through Electron; `selection` is Linux's primary selection (RFC 0003)
   clipboard: {
@@ -343,9 +391,13 @@ export type ElotermBridge = {
     cancel: (requestId: string) => Promise<boolean>
     testProvider: (provider: ProviderId) => Promise<{ ok: boolean; message: string; models?: string[] }>
     detectLocal: () => Promise<{ running: boolean; baseUrl: string; models: string[] }>
-    startAgent: (input: Record<string, unknown>) => Promise<{ agentId: string; sessionId: string }>
+    startAgent: (input: Record<string, unknown>) => Promise<{ agentId: string; sessionId: string; worktree: { path: string; branch: string } | null }>
     approve: (agentId: string, approvalId: string, decision: 'run' | 'skip' | 'always') => Promise<boolean>
     stopAgent: (agentId: string) => Promise<boolean>
+    worktrees: (cwd: string | null) => Promise<AgentCopy[]>
+    worktreeDiff: (id: string, file: string) => Promise<{ text: string; cut: boolean }>
+    bringWorktree: (id: string, sessionId: string | null, cwd: string) => Promise<{ exitCode: number | null; command: string }>
+    discardWorktree: (id: string) => Promise<boolean>
     mcpStatus: () => Promise<{ name: string; connected: boolean; tools: string[]; error?: string }[]>
     agentHistory: () => Promise<AgentRun[]>
     agents: (action: 'status' | 'configure' | 'approve' | 'deny' | 'revoke', value?: string | boolean) => Promise<AgentsStatus>

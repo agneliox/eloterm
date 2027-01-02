@@ -35,6 +35,7 @@ const DEFAULTS = {
     networkAllow: [],
     mcpServers: [], // { name, command, args, env, url, enabled } — secrets in env are kept in the keychain
     allowedTools: [], // MCP tools the person chose to always allow
+    agentWorktree: false, // give each agent its own copy of the repository, a git worktree (RFC 0008)
     agentSandbox: false, // run agents' shells under bubblewrap (RFC 0008)
     taskModels: {}, // task -> 'provider:model', overriding the provider's model for that task (RFC 0008)
     aiToolsNotify: true,
@@ -43,12 +44,14 @@ const DEFAULTS = {
   account: { server: SERVER },
   sync: {
     enabled: false,
-    kinds: { settings: true, history: true, workspaces: true, ai: true, skills: true },
+    kinds: { settings: true, history: true, workspaces: true, runbooks: true, ai: true, skills: true },
   },
   telemetry: false,
   profiles: [], // terminal profiles: shells and SSH hosts (RFC 0003); they sync with the settings
   // a system notification when a command that ran at least this long ends out of sight (RFC 0003); kept per device
   notifications: { commands: true, minSeconds: 30 },
+  editor: 'auto', // what opens a file named in the output: 'auto', an id from editors.cjs, or 'terminal' (RFC 0003); per device
+  guard: { hosts: [] }, // hosts marked as production, besides the profiles marked so (RFC 0003); they sync
   workspace: null,
   updates: { auto: null }, // null until the person answers; checking contacts GitHub, so it is asked (RFC 0010)
   // VS Code extensions from Open VSX (RFC 0011): the registry, the extensions to install on each device (they sync), and

@@ -147,6 +147,16 @@ npm run vscode:package
 18. **Agents from another device**: in **Account**, turn on **Let the devices allowed below follow AI agents and answer
     them**, start an agent in the Assistant, and answer it from **Agents** in the web client
     ([RFC 0008](../rfcs/0008-ai-assistant-agents-and-mcp.md)).
+19. **Palette and output**: Ctrl+Shift+K, type `fold`, Enter, after running `seq 1 200`: three lines stay. Click the line
+    below them to see the rest. Ctrl+Shift+Up jumps to the previous command; right-click → **Copy Last Output** copies it.
+20. **Files**: in a project folder run `grep -n TODO -r .` or a failing build, and Ctrl+click a file name.
+21. **Ports**: run `python3 -m http.server 8000`; it appears under **Processes** → **Ports in all terminals**.
+22. **Production guard**: `ssh` to a host, then Terminal → **Mark This Host as Production**. Type `rm something` and
+    press Enter: Eloterm asks first.
+23. **Runbooks** ([RFC 0014](../rfcs/0014-runbooks.md)): open them from the rail, write two commands, one with
+    `{version}`, and run it.
+24. **Recordings** ([RFC 0015](../rfcs/0015-session-recordings.md)): Terminal → **Start or Stop Recording**, run a few
+    commands, stop, then File → **Recordings…** → **Open** and click a command in the list.
 
 ## 4. Checks
 
@@ -171,12 +181,14 @@ Bash sessions in a temporary home folder. `tests/service.unit.test.cjs` runs an 
 `tests/viewer.test.cjs` opens that machine from the desktop app's side; `tests/agents.test.cjs` drives Eloterm's MCP
 server with a real MCP client; `tests/sandbox.test.cjs` checks the agent sandbox and is skipped without `bwrap`;
 `tests/layout.test.cjs` opens the real window (from `dist/`, so run `npm run build` first) at four widths and checks the
-narrow-layout rules, and is skipped without a display (it uses XWayland when `DISPLAY` is set, so it also works
-while the screen is locked); `tests/reconnect.test.cjs` replaces the host under the real window and checks that each pane
+narrow-layout rules; `tests/reconnect.test.cjs` replaces the host under the real window and checks that each pane
 gets a new shell that can be typed in; `tests/marks.test.cjs` checks in the real window that command marks keep to the
 right edge, scroll away with their lines and do not show over a full-screen program; `tests/command-notices.test.cjs`
 checks notices for finished commands against a stand-in notification service on a private D-Bus (Linux, with
-`dbus-run-session` and Python's `gi`);
+`dbus-run-session` and Python's `gi`); `tests/worktrees.test.cjs` runs two agents in their own copies of a repository;
+`tests/terminal-tools.test.cjs` uses the palette, output actions, files, images, ports, the production guard, runbooks and
+recordings. On Linux these window tests draw off screen, so you can keep working. `KEEP_SHOTS=1` keeps the last one's
+screenshots and prints where they are, and `WINDOW_THEME=light` runs it in the light theme;
 `tests/zsh.test.cjs` and `tests/fish.test.cjs` check the Zsh and Fish integrations and are skipped when the shell is
 not installed (`ELOTERM_TEST_FISH` names an unpacked Fish; it may also need `LD_LIBRARY_PATH` for its libraries). Without installing Zsh, an
 unpacked Debian package works (`apt-get download zsh`, then `dpkg -x zsh_*.deb <folder>`):

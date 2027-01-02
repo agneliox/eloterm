@@ -2,7 +2,7 @@
 
 - **Status**: Accepted; built (24 December 2026); system theme, terminal colours, colour schemes and fonts added (25 December 2026); full themes and the screensaver added (27 December 2026)
 - **Module**: Cross-cutting: colours, type, themes, narrow windows, accessibility
-- **Updated**: 31 December 2026 (the active tab)
+- **Updated**: 2 January 2027 (darker warning and secondary text in the light theme)
 
 ## 1. Summary
 
@@ -21,10 +21,10 @@ type stack for terminal text, and rules for what disappears when the window gets
 | `--canvas` | `#eef1f2` | `#171b1d` | Window background |
 | `--surface`, `--surface-2` | `#f8f9f8`, `#ffffff` | `#1d2224`, `#22282a` | Bars and panels |
 | `--terminal` | `#ffffff` | `#111516` | Terminal pane |
-| `--text`, `--muted` | `#20242a`, `#717983` | `#e7ece9`, `#919d99` | Text; secondary text |
+| `--text`, `--muted` | `#20242a`, `#626a73` | `#e7ece9`, `#919d99` | Text; secondary text |
 | `--line`, `--line-strong` | `#dde2e4`, `#ccd3d6` | `#303739`, `#3b4444` | Borders |
 | `--accent`, `--accent-soft` | `#167d69`, `#dcece7` | `#55bda7`, `#203a35` | Active state, success, focus |
-| `--warning` | `#c27832` | `#dfa061` | Warnings, running commands |
+| `--warning` | `#8f5214` | `#dfa061` | Warnings, running commands |
 | `--danger` | `#b83a3a` | `#e06c6c` | Failed commands, destructive buttons |
 | `--qr-ink`, `--qr-paper` | `#111516`, `#ffffff` | `#111516`, `#ffffff` | QR codes: dark on light in both themes, as phone cameras read inverted codes badly |
 
@@ -143,3 +143,4 @@ pane and the page never scrolls sideways.
 | Help links only to what exists (27 December 2026) | Modelled on VS Code's Help menu, keeping the items that open a real page or a part of Eloterm; Welcome, walkthroughs, tips and a command palette would be new features, so they are left out rather than shown as empty items. |
 | The themed prompt is opt-in and drawn by shell integration (27 December 2026) | Eloterm runs the person's own shell (RFC 0001), so it never changes their prompt unasked. When asked, the integration that already marks each command draws it, after their own setup; reverse video keeps it readable in every theme without choosing text colours per theme. No git status in it, as that can be slow in large repositories. |
 | The active tab is marked as in VS Code (31 December 2026) | The background alone was too close to the bar's to find at a glance, above all in the light themes. A line on top is a second sign besides colour, and joining the tab to the terminal shows which tab the terminal belongs to. |
+| Warning and secondary text are darker in the light theme (2 January 2027) | They were 3.3:1 and 4.2:1 on the panels, under the 4.5:1 that small text needs (WCAG AA). `tests/themes.unit.test.cjs` now checks the light and dark themes as well as the full themes. |

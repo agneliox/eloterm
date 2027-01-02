@@ -54,6 +54,24 @@ test('connects and creates a bash session with shell integration', { timeout: 15
   assert.equal(list.length, 1)
 })
 
+test('records a terminal on request, and never a private one', { timeout: 15000 }, async () => {
+  const session = await newSession()
+  const { id } = await client.request({ t: 'record:start', id: session.id })
+  assert.equal((await client.request({ t: 'list' })).find((s) => s.id === session.id).recording, true)
+  await client.request({ t: 'input', id: session.id, data: 'echo on-tape-$((1+1)); false\r' })
+  await waitFor(() => commandsFor(session.id).length >= 1)
+  await client.request({ t: 'record:stop', id: session.id })
+  const file = path.join(paths.recordingsDir(), `${id}.cast`)
+  const lines = fs.readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+  assert.equal(lines[0].version, 2)
+  assert.ok(lines.slice(1).some((e) => e[1] === 'o' && e[2].includes('on-tape-2')))
+  assert.ok(lines.slice(1).some((e) => e[1] === 'x' && e[2] === '1'), 'the exit code is kept')
+  assert.ok(!lines.slice(1).some((e) => e[1] === 'i'), 'keys are not recorded')
+  assert.equal(fs.statSync(file).mode & 0o777, 0o600)
+  const secret = await newSession({ private: true })
+  await assert.rejects(client.request({ t: 'record:start', id: secret.id }), /[Pp]rivate/)
+})
+
 test('records commands with exit code, folder and duration; ignores a leading space', { timeout: 15000 }, async () => {
   const session = await newSession()
   await client.request({ t: 'input', id: session.id, data: 'echo hello-eloterm\r' })

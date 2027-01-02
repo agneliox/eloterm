@@ -3,7 +3,7 @@
 - **Status**: Accepted; built (25 December 2026)
 - **Module**: AI (models and providers, assistant, agents, MCP, skills)
 - **Needs**: RFC 0002 (a real shell), RFC 0010 (what AI may see and do); RFC 0005 for hosted AI
-- **Updated**: 2 January 2027 (agents followed and answered from another device)
+- **Updated**: 2 January 2027 (agents followed from another device; a copy of the repository per agent)
 
 ## 1. Summary
 
@@ -47,6 +47,18 @@ own. Every command the agent wants to run is shown first; the person chooses an 
 
 Commands that delete, overwrite, push, use `sudo` or reach the network outside the allowed list always ask, in every
 mode. Every agent action is logged and can be replayed.
+
+**A copy of the repository per agent**: with **Work in its own copy of the repository** on (off at first), an agent gets
+a git worktree of its own, so several work on one repository at once without touching each other or the person's files.
+
+- The copy starts from the last commit, on a new branch `eloterm/<task>-<id>`. Changes not committed and files git
+  ignores are not in it, and the panel says so. It lives beside Eloterm's data folder, never inside it or the repository.
+- **Copies of this repository** lists each agent's changes with their differences, committed or not, to compare them.
+- **Bring into my folder** commits what is left on the copy's own branch, then runs `git merge --squash` **visibly in the
+  person's terminal** (RFC 0007): the changes arrive staged, and the person commits them. **Delete copy** asks first, then
+  removes the folder and its branch. Neither works while the agent is running.
+- Without a copy, a second agent cannot start while one works, as both would edit the same files.
+- "Allow in this folder" follows an agent into its copy when the repository is inside the allowed folder.
 
 **Existing AI command-line tools** (Claude Code, Codex, Gemini CLI and others) are first-class: they run in a normal tab,
 and Eloterm recognises them to give them room (a wider pane, notifications when they need input).
@@ -135,6 +147,12 @@ agents and answer them** in the Account panel of the computer; no other device c
   `tests/remote.test.cjs` (off by default, no device can turn it on or speak for the window) and `tests/web.e2e.cjs`
   flow E (a fake model: one step allowed and one skipped from a browser at phone size).
 
+- *Built (2 January 2027):* a copy of the repository per agent, and several agents at once in the Assistant panel.
+  Changes are read through a temporary index, so nothing the agent staged is touched. Checked by
+  `tests/worktrees.unit.test.cjs` (real repositories) and `tests/worktrees.test.cjs` (two agents in the real window,
+  compared, one brought over, one deleted). *Not yet:* in a sandbox an agent cannot commit in its copy, because the
+  repository's own `.git` stays read-only; its changes still come over. Submodules are not filled in.
+
 *Not yet:* MCP and language-model tools from VS Code extensions (RFC 0011); prices for Eloterm AI (a daily request
 limit stands in). Conversations sync through RFC 0009.
 
@@ -147,6 +165,7 @@ limit stands in). Conversations sync through RFC 0009.
 - Window: `src/components/AssistantPanel.tsx`; provider, MCP and approval settings in `src/components/SettingsDialog.tsx`.
 - Agents from another device: `electron/features/agent-control.cjs` (the app), `electron/host/agent-relay.cjs` (the host),
   `src/web/Agents.tsx` and `src/web/useAgents.ts` (the web client).
+- Copies: `electron/features/worktrees.cjs`, `src/components/AgentCopies.tsx`.
 - MCP server: `electron/mcp-server.cjs` (stdio, the MCP SDK) and the host's rules in `electron/host/agents.cjs`; the
   approval banner in `src/App.tsx`.
 - Tests: `tests/ai.unit.test.cjs` (fake Anthropic and OpenAI servers, approval rules, agent loop, context, skills;
@@ -181,6 +200,8 @@ limit stands in). Conversations sync through RFC 0009.
 | Offer local models before any other provider, never bundle Ollama (26 December 2026) | A local model keeps everything on the computer, which suits a terminal best, and many people already run Ollama. Bundling it would add gigabytes and a second service for people who do not want AI; detecting the person's own install costs one local request, made only while no provider is chosen. |
 | Tools and MCP servers from VS Code extensions join the assistant (26 December 2026) | An extension's language-model tools and MCP servers ([RFC 0011](0011-vs-code-extensions.md)) are offered with the person's own; each use asks first like any MCP tool, so installing an extension never lets it act without a step. |
 | Another device may allow one step, never Always, and never start an agent (2 January 2027) | A device allowed to attach can already type in a terminal, so allowing a shown step adds little risk; a standing permission given from a small screen adds a lot. Following agents has its own switch, off at first, because it shows more than the terminals do. |
+| A git worktree per agent, offered and not forced (2 January 2027) | Two agents in one folder overwrite each other. A worktree shares the repository's history, so it is quick and small, but lacks uncommitted changes and installed packages, which some tasks need. |
+| An agent's work arrives as staged changes, by a visible squash merge (2 January 2027) | The person reviews one set of changes and writes the commit; the agent's own steps do not enter their history. |
 
 ## 5. Open questions
 

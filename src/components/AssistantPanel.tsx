@@ -4,28 +4,31 @@
 // secrets are masked (RFC 0010).
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Bot, CornerDownLeft, Eye, Plus, Sparkles, Square, Wrench } from 'lucide-react'
-import { eloterm } from '../bus'
+import { eloterm, errorText } from '../bus'
+import { AgentCopies } from './AgentCopies'
 import { AgentHistory } from './AgentHistory'
 import { LocalModels } from './LocalModels'
-import type { AgentStep, AiContextLevel, AiEvent, CommandEntry, Settings, Tab } from '../types'
+import type { AgentStep, AiContextLevel, AiEvent, CommandEntry, GitStatus, Settings, Tab } from '../types'
 
 type Props = {
   settings: Settings
   tab: Tab | null
   sessionId: string | null
   cwd: string | null
+  git: GitStatus | null
   lastFailure: CommandEntry | null
   seed: { mode: string; text?: string; key: number } | null
   onPutOnLine: (text: string) => void
   onTabContext: (patch: Partial<Tab>) => void
   onOpenSettings: () => void
   onAttention: () => void
+  onOpenChanges: () => void
 }
 
 type Message = { role: 'user' | 'assistant'; text: string; commands?: string[]; error?: boolean; pending?: boolean }
 type Mode = 'ask' | 'command' | 'agent'
 type Approval = { approvalId: string; kind: string; detail: string; reason: string }
-type AgentState = { id: string; goal: string; steps: AgentStep[]; approval: Approval | null; done: string | null; error: string | null }
+type AgentState = { id: string; goal: string; branch: string | null; steps: AgentStep[]; approval: Approval | null; done: string | null; error: string | null }
 type Pending = { mode: string; text?: string; selection?: string; preview: string; masked: number }
 
 const CONTEXT_LABELS: Record<AiContextLevel, string> = {
@@ -34,6 +37,8 @@ const CONTEXT_LABELS: Record<AiContextLevel, string> = {
   commands: 'Recent commands',
   output: 'Commands and output',
 }
+
+const agentStatus = (a: AgentState) => (a.error ? 'stopped with an error' : a.done ? 'finished' : a.approval ? 'waiting for you' : 'working')
 
 // Text with fenced code blocks shown as code.
 function Rich({ text }: { text: string }) {
@@ -45,7 +50,7 @@ function Rich({ text }: { text: string }) {
   )
 }
 
-export function AssistantPanel({ settings, tab, sessionId, cwd, lastFailure, seed, onPutOnLine, onTabContext, onOpenSettings, onAttention }: Props) {
+export function AssistantPanel({ settings, tab, sessionId, cwd, git, lastFailure, seed, onPutOnLine, onTabContext, onOpenSettings, onAttention, onOpenChanges }: Props) {
   const bridge = eloterm()!
   const [mode, setMode] = useState<Mode>('ask')
   const [input, setInput] = useState('')
@@ -54,7 +59,10 @@ export function AssistantPanel({ settings, tab, sessionId, cwd, lastFailure, see
   const [conversationId, setConversationId] = useState<string | null>(null)
   const [requestId, setRequestId] = useState<string | null>(null)
   const [pending, setPending] = useState<Pending | null>(null)
-  const [agent, setAgent] = useState<AgentState | null>(null)
+  // the agents started in this window, and the one on show; none shows the past ones
+  const [agents, setAgents] = useState<AgentState[]>([])
+  const [shownAgent, setShownAgent] = useState<string | null>(null)
+  const agent = agents.find((a) => a.id === shownAgent) ?? null
   const [error, setError] = useState<string | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const seedKey = useRef<number | null>(null)
@@ -66,11 +74,17 @@ export function AssistantPanel({ settings, tab, sessionId, cwd, lastFailure, see
   const busy = Boolean(requestId)
 
   useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight })
+    // an agent's latest step or question stays in view; its copies are listed below it
+    const end = listRef.current?.querySelector('.agent-log-end')
+    if (end) end.scrollIntoView({ block: 'nearest' })
+    else listRef.current?.scrollTo({ top: listRef.current.scrollHeight })
   }, [messages, agent])
 
   // streamed replies and agent events
   useEffect(() => bridge.ai.onEvent((event: AiEvent) => {
+    const change = (patch: (a: AgentState) => Partial<AgentState>) => {
+      if ('agentId' in event) setAgents((all) => all.map((a) => (a.id === event.agentId ? { ...a, ...patch(a) } : a)))
+    }
     if (event.type === 'text' && event.requestId === requestId) {
       setMessages((all) => all.map((m, i) => (i === all.length - 1 && m.pending ? { ...m, text: m.text + event.text } : m)))
     } else if (event.type === 'done' && event.requestId === requestId) {
@@ -86,18 +100,18 @@ export function AssistantPanel({ settings, tab, sessionId, cwd, lastFailure, see
       setRequestId(null)
       setMessages((all) => all.map((m) => (m.pending ? { role: 'assistant', text: event.message, error: true } : m)))
     } else if (event.type === 'agent-step') {
-      setAgent((a) => (a && a.id === event.agentId ? { ...a, steps: [...a.steps, event.step] } : a))
+      change((a) => ({ steps: [...a.steps, event.step] }))
     } else if (event.type === 'agent-approval') {
-      setAgent((a) => (a && a.id === event.agentId ? { ...a, approval: { approvalId: event.approvalId, kind: event.kind, detail: event.detail, reason: event.reason } } : a))
+      change(() => ({ approval: { approvalId: event.approvalId, kind: event.kind, detail: event.detail, reason: event.reason } }))
       onAttention()
       if (!document.hasFocus()) bridge.app.notify('The agent is waiting for you', event.detail.slice(0, 120))
     } else if (event.type === 'agent-decided') {
       // answered here or from another device (RFC 0008)
-      setAgent((a) => (a && a.id === event.agentId && a.approval?.approvalId === event.approvalId ? { ...a, approval: null } : a))
+      change((a) => (a.approval?.approvalId === event.approvalId ? { approval: null } : {}))
     } else if (event.type === 'agent-done') {
-      setAgent((a) => (a && a.id === event.agentId ? { ...a, done: event.summary, approval: null } : a))
+      change(() => ({ done: event.summary, approval: null }))
     } else if (event.type === 'agent-error') {
-      setAgent((a) => (a && a.id === event.agentId ? { ...a, error: event.message, approval: null } : a))
+      change(() => ({ error: event.message, approval: null }))
     }
   }), [bridge, requestId, onAttention])
 
@@ -148,11 +162,18 @@ export function AssistantPanel({ settings, tab, sessionId, cwd, lastFailure, see
     void Promise.resolve().then(() => prepare({ mode: seed.mode, text: seed.text }))
   }, [seed, prepare, noAi, ai.provider])
 
+  // a second agent in the same files would trip over the first, so it needs a copy of its own (RFC 0008)
+  const ownCopy = ai.agentWorktree && Boolean(git?.repo)
+  const working = agents.filter((a) => !a.done && !a.error)
+  const waiting = agents.filter((a) => a.approval).length
+  const canStart = ownCopy || working.every((a) => a.branch)
+
   const submit = () => {
     const text = input.trim()
     if (!text || busy) return
     setInput('')
     if (mode === 'agent') {
+      if (!canStart) return
       startAgent(text)
       return
     }
@@ -162,18 +183,19 @@ export function AssistantPanel({ settings, tab, sessionId, cwd, lastFailure, see
   const startAgent = async (goal: string, folder: string | null = cwd) => {
     setError(null)
     try {
-      const started = await bridge.ai.startAgent({ goal, cwd: folder, sessionId, noAi })
-      setAgent({ id: started.agentId, goal, steps: [], approval: null, done: null, error: null })
+      const started = await bridge.ai.startAgent({ goal, cwd: folder, sessionId, noAi, worktree: ownCopy && folder === cwd })
+      const branch = started.worktree?.branch ?? null
+      setAgents((all) => [...all, { id: started.agentId, goal, branch, steps: [], approval: null, done: null, error: null }])
+      setShownAgent(started.agentId)
     } catch (e) {
-      setError((e as Error).message)
+      setInput(goal)
+      setError(errorText(e))
     }
   }
 
   const decide = async (decision: 'run' | 'skip' | 'always') => {
     if (!agent?.approval) return
     await bridge.ai.approve(agent.id, agent.approval.approvalId, decision)
-    // a next question may have arrived already: clear only the one answered
-    setAgent((a) => (a && a.approval?.approvalId === agent.approval?.approvalId ? { ...a, approval: null } : a))
   }
 
   const header = (
@@ -228,6 +250,7 @@ export function AssistantPanel({ settings, tab, sessionId, cwd, lastFailure, see
             {(['ask', 'command', 'agent'] as Mode[]).map((m) => (
               <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? 'active' : ''} onClick={() => setMode(m)}>
                 {{ ask: 'Ask', command: 'Command', agent: 'Agent' }[m]}
+                {m === 'agent' && waiting > 0 && <span className="mode-count" aria-label={`${waiting} waiting for you`}>{waiting}</span>}
               </button>
             ))}
           </div>
@@ -264,6 +287,16 @@ export function AssistantPanel({ settings, tab, sessionId, cwd, lastFailure, see
                 )}
               </div>
             ))}
+            {mode === 'agent' && agents.length > 1 && (
+              <div className="agent-history" role="group" aria-label="Agents">
+                {agents.map((a) => (
+                  <button key={a.id} className={a.id === shownAgent ? 'agent-run active' : 'agent-run'} aria-pressed={a.id === shownAgent} onClick={() => setShownAgent(a.id)}>
+                    <span className="agent-run-goal">{a.goal}</span>
+                    <span className={a.approval ? 'history-meta waiting' : 'history-meta'}>{agentStatus(a)}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             {mode === 'agent' && !agent && (
               <p className="panel-empty">
                 Describe a task. The agent works in a new tab; {ai.approvalMode === 'ask' ? 'every command waits for your approval' : ai.approvalMode === 'safe' ? 'read-only commands run, everything else asks' : 'commands inside the allowed folder run, destructive ones ask'}{ai.agentSandbox ? ', inside a sandbox' : ''}.
@@ -273,6 +306,7 @@ export function AssistantPanel({ settings, tab, sessionId, cwd, lastFailure, see
             {mode === 'agent' && agent && (
               <div className="agent-log">
                 <p className="agent-goal"><Bot size={14} /> {agent.goal}</p>
+                {agent.branch && <p className="setting-note">In its own copy, on the branch <code>{agent.branch}</code></p>}
                 {agent.steps.map((s, i) => (
                   <div key={i} className={`agent-step ${s.kind}`}>
                     {s.kind === 'command' ? <code>$ {s.text}</code>
@@ -296,12 +330,14 @@ export function AssistantPanel({ settings, tab, sessionId, cwd, lastFailure, see
                 )}
                 {agent.done && <p className="agent-done">{agent.done}</p>}
                 {agent.error && <p className="panel-error">{agent.error}</p>}
-                {(agent.done || agent.error) && <button className="text-button" onClick={() => setAgent(null)}>Past agents</button>}
+                {(agent.done || agent.error) && <button className="text-button" onClick={() => setShownAgent(null)}>Past agents</button>}
                 {!agent.done && !agent.error && (
                   <button className="text-button" onClick={() => bridge.ai.stopAgent(agent.id)}><Square size={12} /> Stop the agent</button>
                 )}
+                <span className="agent-log-end" />
               </div>
             )}
+            {mode === 'agent' && <AgentCopies cwd={cwd} sessionId={sessionId} refreshKey={agents.map((a) => `${a.id}${a.done || a.error ? 1 : 0}`).join()} onOpenChanges={onOpenChanges} />}
           </div>
 
           {pending && (
@@ -316,6 +352,14 @@ export function AssistantPanel({ settings, tab, sessionId, cwd, lastFailure, see
           )}
           {error && <p className="panel-error">{error}</p>}
 
+          {mode === 'agent' && git?.repo && (
+            <div className="agent-options">
+              <label className="check"><input type="checkbox" checked={ai.agentWorktree} onChange={(e) => bridge.settings.update({ ai: { agentWorktree: e.target.checked } })} /> Work in its own copy of the repository</label>
+              {ai.agentWorktree
+                ? <p className="setting-note">Starts from your last commit{git.files?.length ? ', without the changes you have not committed' : ''}. Ignored files such as installed packages are not copied.</p>
+                : !canStart && <p className="setting-note">An agent is already working. Turn this on to start another beside it.</p>}
+            </div>
+          )}
           <form className="ai-input" onSubmit={(e) => { e.preventDefault(); submit() }}>
             <textarea
               className="text-input"
@@ -328,7 +372,7 @@ export function AssistantPanel({ settings, tab, sessionId, cwd, lastFailure, see
             {busy ? (
               <button type="button" className="text-button" onClick={() => { if (requestId) bridge.ai.cancel(requestId) }}>Stop</button>
             ) : (
-              <button type="submit" className="text-button primary" disabled={!input.trim() || (mode === 'agent' && Boolean(agent && !agent.done && !agent.error))}>
+              <button type="submit" className="text-button primary" disabled={!input.trim() || (mode === 'agent' && !canStart)}>
                 {mode === 'agent' ? 'Start' : 'Send'}
               </button>
             )}

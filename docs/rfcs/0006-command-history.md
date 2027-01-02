@@ -3,7 +3,7 @@
 - **Status**: Accepted; built (25 December 2026)
 - **Module**: Command history (record, search, reuse)
 - **Needs**: RFC 0002 (a real shell), RFC 0010 (secret filtering)
-- **Updated**: 31 December 2026 (command marks follow the right edge and scroll away with their lines)
+- **Updated**: 2 January 2027 (jump between commands, copy an output, fold long output)
 
 ## 1. Summary
 
@@ -45,6 +45,12 @@ own files through `ZDOTDIR`; for Fish, after `config.fish` with `--init-command`
   scrollbar. The dot keeps to that edge when the pane changes width, scrolls away with its line and does not show over
   a full-screen program (vim, less). Hovering shows worked or failed and the duration; clicking offers **Copy**, **Put on the line** and, for a
   failure, **Ask why it failed** (RFC 0008).
+- **Jump between commands**: Ctrl+Shift+Up and Ctrl+Shift+Down scroll to the previous or next command and highlight it.
+- **Copy Last Output** (right-click and Edit menus, command palette) copies the output of the command jumped to, or of
+  the last one that finished. Clicking a mark offers **Copy output** for its command.
+- **Fold** (Terminal → **Fold or Show Long Output**, or a mark's menu): an output longer than 30 lines keeps its first
+  three and a line saying how many more there are; clicking it shows them. Folding hides nothing for good: find, copy
+  and a new window width see every line.
 - **Recent commands** in the processes panel (RFC 0003).
 - Ctrl+R opens Eloterm's search; Settings can give Ctrl+R back to the shell's own reverse search.
 
@@ -76,6 +82,10 @@ own files through `ZDOTDIR`; for Fish, after `config.fish` with `--init-command`
   duplicates on a second import. Checked by `tests/unit.test.cjs`.
 - *Built (31 December 2026):* command marks on the command's own line, anchored to the right edge and hidden with their lines, checked in the real
   window by `tests/marks.test.cjs`.
+- *Built (2 January 2027):* jumping, copying an output and folding, checked in the real window by
+  `tests/terminal-tools.test.cjs` (200 lines folded and shown again come back in order, also after a new width). They
+  also work on output replayed when the window reopens. *Not yet:* in SSH tabs without shell integration; on Windows
+  an output folds only when enough lines have scrolled off the screen.
 
 **Where the code lives**
 
@@ -84,7 +94,8 @@ own files through `ZDOTDIR`; for Fish, after `config.fish` with `--init-command`
 - Marks parser (`electron/lib/osc.cjs`); recording (`electron/host/host.cjs`, `recordCommand`); branch lookup
   (`electron/lib/git-head.cjs`).
 - Store (`electron/lib/history.cjs`, SQLite at `~/.local/share/eloterm/history.sqlite`).
-- Search dialog (`src/components/HistorySearch.tsx`); marks (`src/components/TerminalPane.tsx`).
+- Search dialog (`src/components/HistorySearch.tsx`); marks (`src/components/TerminalPane.tsx`);
+  jumping, copying and folding (`src/blocks.ts`).
 
 ## 4. Decisions
 
@@ -104,6 +115,8 @@ own files through `ZDOTDIR`; for Fish, after `config.fish` with `--init-command`
 | Shell scripts are read from outside the app's archive (26 December 2026) | Installed builds 0.1.0 and 0.1.1 pointed bash at `app.asar/…/eloterm.bash`, a path inside the app's archive that only Electron can read: bash printed "Not a directory", started without integration, and nothing was recorded. Shells now get the unpacked copy (`app.asar.unpacked`, `paths.unpacked()`); checked by running the built package's host and recording a command. |
 | Marks are placed from the right edge, and xterm.js decides when they show (31 December 2026) | They were placed at a column counted from the left when the command ended, so they stayed in the middle after the side panel closed; and a style forced them to show, so marks whose lines had scrolled away stayed on the screen over other text. |
 | The window finds a command's line from the shell's marks as it draws them (31 December 2026) | It used the cursor's position when the host's event arrived, which is before the matching output is drawn, so a mark was sometimes missing or on another line. The host's event now only says how the command ended. |
+| Folding takes the lines out of xterm.js's buffer and keeps them (2 January 2027) | xterm.js has no way to hide lines, so this uses parts of it that are not public. If a later version changes them, folding says it cannot and everything else goes on working. |
+| On Windows the prompt never moves when folding (2 January 2027) | Windows keeps its own picture of the screen and writes at fixed places; a prompt moved up would be overwritten. |
 
 ## 5. Open questions
 

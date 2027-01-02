@@ -36,6 +36,17 @@ function dataDir() {
   return process.env.ELOTERM_DATA_DIR || systemDir('data')
 }
 
+// Agents' copies of repositories (RFC 0008), beside the data folder and not in it: a sandboxed agent works in its copy,
+// and must not see Eloterm's data.
+function worktreesDir() {
+  return `${dataDir().replace(/[\\/]+$/, '')}-worktrees`
+}
+
+// Recordings of terminals (RFC 0015).
+function recordingsDir() {
+  return path.join(dataDir(), 'recordings')
+}
+
 function runtimeDir() {
   if (process.env.ELOTERM_RUNTIME_DIR) return process.env.ELOTERM_RUNTIME_DIR
   if (process.env.XDG_RUNTIME_DIR) return path.join(process.env.XDG_RUNTIME_DIR, 'eloterm')
@@ -65,6 +76,7 @@ function socketPath(platform = process.platform) {
 }
 
 module.exports = {
+  recordingsDir,
   systemDir,
   unpacked,
   oldDirs,
@@ -72,6 +84,7 @@ module.exports = {
   socketPath,
   configDir,
   dataDir,
+  worktreesDir,
   runtimeDir,
   ensure,
   historyDb: () => path.join(ensure(dataDir()), 'history.sqlite'),

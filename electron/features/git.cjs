@@ -3,9 +3,9 @@
 // asked for separately (device sign-in) and the token kept in the keychain (RFC 0010).
 const { execFile } = require('node:child_process')
 
-function git(cwd, args, { allowFail = false } = {}) {
+function git(cwd, args, { allowFail = false, env = {}, timeout = 20000 } = {}) {
   return new Promise((resolve, reject) => {
-    execFile('git', ['-C', cwd, ...args], { maxBuffer: 16 * 1024 * 1024, timeout: 20000, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', LC_ALL: 'C' } }, (error, stdout, stderr) => {
+    execFile('git', ['-C', cwd, ...args], { maxBuffer: 16 * 1024 * 1024, timeout, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', LC_ALL: 'C', ...env } }, (error, stdout, stderr) => {
       if (error && !allowFail) reject(new Error(stderr.trim() || error.message))
       else resolve({ stdout, stderr, code: error ? error.code : 0 })
     })
@@ -430,4 +430,4 @@ function register({ ipcMain, host, keychain, settings, send }) {
   ipcMain.handle('git:host-status', async () => ({ github: await keychain.hasSecret('github.token'), gitlab: await keychain.hasSecret('gitlab.token') }))
 }
 
-module.exports = { register, parseStatus, parseRemote, actionCommand, quote, status, diff, conflicts, resolveBlock, parseConflicts, pullRequest, createPullRequest, deviceSignIn }
+module.exports = { register, git, parseStatus, parseRemote, actionCommand, quote, status, diff, conflicts, resolveBlock, parseConflicts, pullRequest, createPullRequest, deviceSignIn }

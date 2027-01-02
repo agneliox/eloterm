@@ -13,6 +13,7 @@ const { McpManager } = require('../ai/mcp.cjs')
 const skills = require('../ai/skills.cjs')
 const { Agent, readAgentLog } = require('../ai/agent.cjs')
 const git = require('./git.cjs')
+const { Worktrees } = require('./worktrees.cjs')
 
 const MAX_CONVERSATIONS = 50
 const conversationsFile = () => path.join(paths.ensure(paths.dataDir()), 'ai-conversations.json')
@@ -116,6 +117,7 @@ const keyFor = (keychain, id) => keychain.getSecret(id === 'orbit' ? 'account.to
 function register({ ipcMain, settings, host, keychain, send, getHistory, features }) {
   const requests = new Map() // requestId -> AbortController
   const agents = new Map()
+  const worktrees = new Worktrees()
   // MCP servers and tools from VS Code extensions join the person's own (RFC 0011); each use still asks first
   let extensionServers = []
   const refreshExtensionServers = () => {
@@ -133,7 +135,7 @@ function register({ ipcMain, settings, host, keychain, send, getHistory, feature
     callExtra: (name, input) => features.extensions.invokeTool(name, input).then((r) => ({ text: r.text, isError: false })),
   })
   const emit = (event) => send('ai:event', event)
-  if (features) features.agents = agents // for the person's other devices (agent-control.cjs)
+  if (features) Object.assign(features, { agents, worktrees }) // for the person's other devices (agent-control.cjs)
 
   async function newConversation({ system, tools, provider, task }) {
     const ai = settings.get().ai
@@ -213,9 +215,13 @@ function register({ ipcMain, settings, host, keychain, send, getHistory, feature
     const cwd = input.cwd || require('node:os').homedir()
     const sessions = await host.request({ t: 'list' }).catch(() => [])
     const shell = sessions.find((s) => s.id === input.sessionId)?.shell || 'bash'
+    const id = crypto.randomUUID()
+    const copy = input.worktree ? await worktrees.create({ id, goal, cwd }) : null
     const agent = new Agent({
+      id,
       goal,
-      cwd,
+      cwd: copy ? copy.cwd : cwd,
+      worktree: copy && { ...copy, from: cwd },
       settings,
       host,
       mcp,
@@ -225,10 +231,17 @@ function register({ ipcMain, settings, host, keychain, send, getHistory, feature
         features?.emit?.('agent', agent, event)
       },
       newConversation: (options) => newConversation({ ...options, task: 'agent' }),
-      system: agentSystem({ shell, cwd, mode: ai.approvalMode, skills: skills.listSkills(cwd) }),
+      system: agentSystem({ shell, cwd: copy ? copy.cwd : cwd, mode: ai.approvalMode, skills: skills.listSkills(cwd), worktree: copy }),
     })
     agents.set(agent.id, agent)
-    return agent.start()
+    try {
+      return { ...(await agent.start()), worktree: copy && { path: copy.path, branch: copy.branch } }
+    } catch (error) {
+      // nothing ran, so nothing is lost with the copy
+      agents.delete(agent.id)
+      if (copy) await worktrees.discard(copy.id).catch(() => {})
+      throw error
+    }
   })
 
   ipcMain.handle('ai:agent-approve', (_event, agentId, approvalId, decision) => {
@@ -241,6 +254,29 @@ function register({ ipcMain, settings, host, keychain, send, getHistory, feature
     const agent = agents.get(String(agentId))
     if (!agent) return false
     agent.stop()
+    return true
+  })
+
+  // the agents' copies of a repository: what each changed, bringing it over, deleting it
+  const running = (id) => {
+    const agent = agents.get(String(id))
+    return Boolean(agent && !agent.stopped && !agent.failed)
+  }
+  ipcMain.handle('ai:worktrees', async (_event, cwd) => (await worktrees.list(cwd ? String(cwd) : null)).map((w) => ({ ...w, running: running(w.id) })))
+  ipcMain.handle('ai:worktree-diff', (_event, id, file) => worktrees.diff(id, file))
+  ipcMain.handle('ai:worktree-bring', async (_event, id, sessionId, cwd) => {
+    if (running(id)) throw new Error('The agent is still working. Wait for it, or stop it first.')
+    const command = await worktrees.bringCommand(id, String(cwd))
+    // in the person's terminal, visibly (RFC 0007)
+    const { exitCode } = await host.request({ t: 'run', id: String(sessionId), command, timeoutMs: 5 * 60 * 1000 })
+    if (exitCode === 0) worktrees.brought(id)
+    return { exitCode, command }
+  })
+  ipcMain.handle('ai:worktree-discard', async (_event, id) => {
+    if (running(id)) throw new Error('The agent is still working. Stop it first.')
+    const session = agents.get(String(id))?.sessionId
+    await worktrees.discard(id)
+    if (session) await host.request({ t: 'kill', id: session }).catch(() => {}) // its shell sits in a folder that is gone
     return true
   })
 

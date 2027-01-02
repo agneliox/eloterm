@@ -36,7 +36,7 @@ test('command marks keep to the right edge and scroll away', { skip: !hasDisplay
   delete env.ELECTRON_RUN_AS_NODE
   delete env.VITE_DEV_SERVER_URL
   const { HostClient } = require('../electron/lib/host-client.cjs')
-  const flags = [...(process.env.DISPLAY ? ['--ozone-platform=x11'] : []), '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding']
+  const flags = [...(process.platform === 'linux' ? ['--ozone-platform=headless', '--ozone-override-screen-size=1400,900'] : []), '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding']
   const app = spawn(require('electron'), [repo, `--remote-debugging-port=${port}`, ...flags], { env, stdio: 'ignore' })
   // the test's own host, through its socket in the temporary folder
   const askHost = async (message) => {

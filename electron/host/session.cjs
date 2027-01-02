@@ -84,6 +84,8 @@ class Session extends EventEmitter {
     this.controller = null
     this.scrollback = []
     this.scrollbackSize = 0
+    this.scrollbackCut = false
+    this.recorder = null // while the person records this terminal (RFC 0015)
     this.scanner = new OscScanner()
     this.current = null
     this.pendingCommand = undefined
@@ -127,6 +129,7 @@ class Session extends EventEmitter {
     this.scrollbackSize += data.length
     while (this.scrollbackSize > SCROLLBACK_LIMIT && this.scrollback.length > 1) {
       this.scrollbackSize -= this.scrollback.shift().length
+      this.scrollbackCut = true
     }
     if (this.current && this.current.capturing) {
       this.current.output += data
@@ -217,10 +220,14 @@ class Session extends EventEmitter {
     this.cols = c
     this.rows = r
     this.pty.resize(c, r)
+    this.emit('resize', c, r)
   }
 
+  // What the terminal showed lately. When the oldest part was dropped, the cut can fall inside an image (RFC 0003), whose
+  // rest would show as a page of letters, so the text starts after it.
   snapshot() {
-    return this.scrollback.join('')
+    const text = this.scrollback.join('')
+    return this.scrollbackCut ? afterCutSequence(text) : text
   }
 
   kill() {
@@ -253,8 +260,18 @@ class Session extends EventEmitter {
       sandboxed: this.sandboxed,
       profile: this.profile,
       ssh: this.ssh,
+      recording: Boolean(this.recorder),
     }
   }
+}
+
+function afterCutSequence(text) {
+  // eslint-disable-next-line no-control-regex -- the ends and starts of escape sequences
+  const first = /\x1b\\|\x07|\x1b[\]P]/.exec(text)
+  if (!first || first[0] === '\x1b]' || first[0] === '\x1bP') return text
+  // a bell on its own is a bell; after nothing but image data it is the end of an image
+  if (first[0] === '\x07' && !/^[A-Za-z0-9+/=:;,._-]*$/.test(text.slice(0, first.index))) return text
+  return text.slice(first.index + first[0].length)
 }
 
 function onPath(program) {
@@ -302,4 +319,4 @@ function isDirectory(folder) {
   }
 }
 
-module.exports = { Session, defaultShell, shellLaunch }
+module.exports = { Session, defaultShell, shellLaunch, afterCutSequence }

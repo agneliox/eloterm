@@ -12,6 +12,7 @@ const { stripAnsi } = require('../lib/osc.cjs')
 const { classify, programsOf } = require('./policy.cjs')
 const { validateInput, friendlyError } = require('./providers.cjs')
 const { wrapData } = require('./prompts.cjs')
+const { inside } = require('../features/worktrees.cjs')
 
 const MAX_TURNS = 40
 const SENSITIVE = /(^|\/)(\.ssh|\.gnupg|\.aws|\.azure|\.kube|\.docker|\.password-store|\.local\/share\/keyrings)(\/|$)|(^|\/)\.env(\.|$)|id_(rsa|ed25519|ecdsa)|\.pem$|\.key$|credentials/i
@@ -50,11 +51,12 @@ function log(entry) {
 }
 
 class Agent {
-  constructor({ goal, cwd, settings, host, mcp, skills, send, newConversation, system }) {
-    this.id = crypto.randomUUID()
+  constructor({ goal, cwd, settings, host, mcp, skills, send, newConversation, system, id = crypto.randomUUID(), worktree = null }) {
+    this.id = id
     this.sessionId = crypto.randomUUID()
     this.goal = goal
     this.cwd = cwd || os.homedir()
+    this.worktree = worktree // the agent's own copy of the repository, when it has one
     this.settings = settings
     this.host = host
     this.mcp = mcp
@@ -106,7 +108,7 @@ class Agent {
       // with the sandbox on, the agent's shell can write only in its folder and has no network (RFC 0008)
       options: { id: this.sessionId, cwd: this.cwd, name: `Agent: ${this.goal.slice(0, 32)}`, agent: true, integration: true, sandbox: Boolean(this.settings.get().ai.agentSandbox) },
     })
-    log({ agentId: this.id, type: 'start', goal: this.goal, cwd: this.cwd, sessionId: this.sessionId, mode: this.settings.get().ai.approvalMode, sandbox: Boolean(this.settings.get().ai.agentSandbox) })
+    log({ agentId: this.id, type: 'start', goal: this.goal, cwd: this.worktree?.from ?? this.cwd, worktree: this.worktree?.path, sessionId: this.sessionId, mode: this.settings.get().ai.approvalMode, sandbox: Boolean(this.settings.get().ai.agentSandbox) })
     this.run().catch((error) => {
       const message = friendlyError(error)
       if (!this.stopped) this.failed = message
@@ -195,12 +197,18 @@ class Agent {
     return true
   }
 
+  // The folder "Allow in this folder" means: an agent working on a copy of a repository inside it gets its copy instead.
+  allowedFolder(ai) {
+    const folder = ai.allowedFolder && path.resolve(ai.allowedFolder.replace(/^~(?=$|\/)/, os.homedir()))
+    return folder && this.worktree && inside(folder, this.worktree.root) ? this.worktree.path : folder
+  }
+
   async runCommand(command, reason) {
     const ai = this.settings.get().ai
     const verdict = classify(command, {
       mode: ai.approvalMode,
       cwd: this.cwd,
-      folder: ai.allowedFolder,
+      folder: this.allowedFolder(ai),
       networkAllow: ai.networkAllow,
       allowedPrograms: this.allowedPrograms,
     })
@@ -232,7 +240,7 @@ class Agent {
   async readFile(file) {
     const target = path.resolve(this.cwd, file.replace(/^~(?=$|\/)/, os.homedir()))
     const ai = this.settings.get().ai
-    const root = ai.approvalMode === 'folder' && ai.allowedFolder ? path.resolve(ai.allowedFolder.replace(/^~(?=$|\/)/, os.homedir())) : this.cwd
+    const root = ai.approvalMode === 'folder' && ai.allowedFolder ? this.allowedFolder(ai) : this.cwd
     const rel = path.relative(root, target)
     const outside = rel.startsWith('..') || path.isAbsolute(rel)
     if (outside || SENSITIVE.test(target)) {

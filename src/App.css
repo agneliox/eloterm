@@ -6,12 +6,12 @@
   --surface-2: #ffffff;
   --terminal: #ffffff;
   --text: #20242a;
-  --muted: #717983;
+  --muted: #626a73;
   --line: #dde2e4;
   --line-strong: #ccd3d6;
   --accent: #167d69;
   --accent-soft: #dcece7;
-  --warning: #c27832;
+  --warning: #8f5214;
   --danger: #b83a3a;
   /* QR codes stay dark on light in both themes: phone cameras read inverted codes badly (RFC 0004) */
   --qr-ink: #111516;
@@ -1107,6 +1107,19 @@ select:disabled { cursor: not-allowed; opacity: 0.6; }
 .agent-history { display: grid; gap: 4px; }
 .agent-run { display: grid; gap: 2px; padding: 7px 8px; color: var(--text); text-align: left; background: transparent; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; font: inherit; }
 .agent-run:hover { background: var(--accent-soft); }
+.agent-run.active { border-color: var(--accent); background: var(--accent-soft); }
+.agent-run:focus-visible, .agent-copy summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.history-meta.waiting { color: var(--warning); }
+.agent-copy .panel-error { margin: 0; }
+.mode-count { display: inline-block; min-width: 16px; margin-left: 5px; padding: 0 4px; font-size: 11px; line-height: 16px; color: var(--canvas); background: var(--warning); border-radius: 8px; }
+.agent-options { display: grid; gap: 4px; padding: 0 16px; }
+.agent-copies { display: grid; gap: 10px; }
+.agent-copy { display: grid; gap: 4px; min-width: 0; padding-top: 8px; border-top: 1px solid var(--line); }
+.agent-copy > * { min-width: 0; }
+.agent-copy-goal { margin: 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.agent-copy summary { padding: 3px 0; font-size: 12px; cursor: pointer; }
+.copy-file { overflow-wrap: anywhere; font-family: var(--mono); }
+.copy-count { margin-left: 8px; color: var(--muted); white-space: nowrap; }
 .agent-run-goal { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .agent-approval { display: grid; gap: 6px; padding: 10px; background: var(--surface-2); border: 1px solid var(--warning); border-radius: 8px; }
 .agent-approval code { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
@@ -1172,4 +1185,89 @@ select:disabled { cursor: not-allowed; opacity: 0.6; }
 
 @media (max-width: 820px) {
   .status-extension { display: none; }
+}
+
+/* ---- Commands in a terminal (RFC 0006): the one jumped to, and folded output ---- */
+.command-current { background: color-mix(in srgb, var(--accent) 22%, transparent); pointer-events: none; }
+.fold-line { width: 100%; height: 100%; display: flex; align-items: center; padding: 0 8px; color: var(--text); font-family: var(--mono); font-size: 11px; line-height: 1; text-align: left; background: var(--accent-soft); cursor: pointer; }
+.fold-line:hover { text-decoration: underline; }
+
+/* ---- Production hosts (RFC 0003): a red frame and a word, since a colour alone can be missed ---- */
+.pane.production { box-shadow: inset 0 0 0 2px var(--danger); }
+.pane.production .terminal-host { margin: 0 2px 2px; }
+.production-label { flex: none; margin-right: 4px; color: var(--danger); font-weight: 700; }
+.guard-dialog { width: min(520px, calc(100vw - 32px)); border-color: var(--danger); }
+.guard-dialog h2 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.guard-dialog p { margin: 0; font-size: 13px; line-height: 1.45; }
+.guard-dialog .setting-code { max-height: 200px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ---- Command palette (RFC 0003) ---- */
+.palette { width: min(640px, calc(100vw - 32px)); }
+.palette-list { max-height: 52vh; min-height: 120px; overflow-y: auto; }
+.palette-group { margin: 8px 8px 2px; color: var(--muted); font-size: 11px; font-weight: 600; }
+.palette-item { width: 100%; display: flex; align-items: center; gap: 12px; padding: 7px 8px; color: var(--text); font-size: 13px; text-align: left; background: transparent; border-radius: 6px; cursor: pointer; }
+.palette-item[aria-selected="true"] { background: var(--accent-soft); }
+.palette-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette-label.mono { font-family: var(--mono); font-size: 12px; }
+.palette-item .history-meta { max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- Ports (RFC 0003) ---- */
+.port-row { min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 30px; font-size: 13px; }
+.port-row strong { min-width: 44px; font-family: var(--mono); font-weight: 600; }
+.port-name { flex: 1; min-width: 0; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.port-tab { max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- Runbooks (RFC 0014) ---- */
+.runbook-row { min-width: 0; display: flex; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.runbook-row:last-child { border-bottom: 0; }
+.runbook-title { flex: 1; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+.runbook-title small { display: block; color: var(--muted); font-size: 11px; }
+.runbook-name { margin: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.runbook-form, .runbook-run { display: grid; gap: 10px; min-width: 0; }
+.runbook-form > *, .runbook-run > * { min-width: 0; }
+.runbook-form label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; }
+.runbook-form h3 { margin-bottom: 0; }
+.runbook-form textarea { width: 100%; font-family: var(--mono); font-size: 12px; resize: vertical; }
+.runbook-steps { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.runbook-step { display: flex; align-items: baseline; gap: 8px; min-width: 0; padding: 5px 7px; font-size: 12px; background: var(--terminal); border: 1px solid var(--line); border-radius: 5px; }
+.runbook-step code { flex: 1; min-width: 0; font-family: var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.runbook-step.waiting code, .runbook-step.skipped code { color: var(--muted); }
+.runbook-step.failed { border-color: var(--danger); }
+.runbook-step.running { border-color: var(--accent); }
+.runbook-mark { flex: none; width: 14px; display: inline-grid; place-items: center; align-self: center; color: var(--muted); }
+.runbook-step.worked .runbook-mark, .runbook-step.running .runbook-mark { color: var(--accent); }
+.runbook-step.failed .runbook-mark { color: var(--danger); }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---- Recordings (RFC 0015) ---- */
+.tab-recording { width: 8px; height: 8px; flex: none; background: var(--danger); border-radius: 2px; }
+.status-on { color: var(--warning); }
+.dialog:focus { outline: none; }
+.recordings-dialog { width: min(760px, calc(100vw - 32px)); }
+.recordings-dialog.playing { width: min(1180px, calc(100vw - 32px)); max-height: 84vh; }
+.recordings-dialog .dialog-heading { gap: 8px; }
+.recordings-dialog .dialog-heading h2 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 12px; }
+.player-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.player-screen { min-height: 200px; max-height: 64vh; overflow: auto; padding: 8px; border: 1px solid var(--line); border-radius: 6px; }
+.player-controls { display: flex; align-items: center; gap: 10px; }
+.player-controls .text-button { display: inline-flex; align-items: center; gap: 6px; min-width: 78px; }
+.player-controls input { flex: 1; min-width: 60px; accent-color: var(--accent); cursor: pointer; }
+.player-commands { min-height: 0; max-height: 70vh; overflow-y: auto; }
+.player-commands h3 { margin: 0 0 6px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.player-command { width: 100%; display: flex; align-items: center; gap: 8px; padding: 5px 6px; color: var(--text); text-align: left; background: transparent; border-radius: 5px; cursor: pointer; }
+.player-command:hover, .player-command.active { background: var(--accent-soft); }
+.player-command code { flex: 1; min-width: 0; overflow: hidden; font-family: var(--mono); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 820px) {
+  .player { grid-template-columns: minmax(0, 1fr); }
+  .player-commands { max-height: 20vh; }
+}
+@media (max-width: 560px) {
+  .palette-item .history-meta { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spin { animation: none; }
 }

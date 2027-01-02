@@ -27,11 +27,13 @@ for unsigned builds: [docs/install.md](docs/install.md).
 
 | Area | Responsibilities | Code | RFC |
 | --- | --- | --- | --- |
-| Terminal workspace | Tabs, split panes, private tabs, processes panel, status bar, find, shortcuts, the right-click menu (copy, paste), notices for finished commands | `src/App.tsx`, `src/components/`, `electron/features/command-notices.cjs` | [0003](docs/rfcs/0003-terminal-workspace.md) |
+| Terminal workspace | Tabs, split panes, private tabs, processes panel, status bar, find, shortcuts, the right-click menu (copy, paste), notices for finished commands, command palette, files opened from output, ports, images, production guard, typing in all panes | `src/App.tsx`, `src/components/`, `electron/features/command-notices.cjs` | [0003](docs/rfcs/0003-terminal-workspace.md) |
 | Design, themes and layout | Dark and light themes, colour names, narrow-window rules, accessibility | `src/App.css`, `src/index.css` | [0004](docs/rfcs/0004-design-themes-and-layout.md) |
 | Desktop shell and host | Electron window, preload bridge, Eloterm host with node-pty sessions, packages for Linux, macOS and Windows, updates from GitHub Releases | `electron/` | [0002](docs/rfcs/0002-architecture-and-technology.md) |
 | Accounts and sign-in | GitHub, Google, Microsoft, GitLab sign-in; optional; devices | `server/`, `electron/features/account.cjs`, `src/components/AccountPanel.tsx` | [0005](docs/rfcs/0005-accounts-and-sign-in.md) |
 | Command history | Shell integration, record, search, rerun; secret filtering | `electron/shell-integration/`, `electron/lib/history.cjs` | [0006](docs/rfcs/0006-command-history.md) |
+| Runbooks | Named lists of commands with blanks, run step by step | `electron/features/runbooks.cjs`, `src/components/RunbooksPanel.tsx` | [0014](docs/rfcs/0014-runbooks.md) |
+| Session recordings | Record a terminal, play it back by command, export a masked copy | `electron/host/recorder.cjs`, `src/components/RecordingsDialog.tsx` | [0015](docs/rfcs/0015-session-recordings.md) |
 | Version control | Git status and Changes panel; GitHub and GitLab pull requests | `electron/features/git.cjs`, `src/components/ChangesPanel.tsx` | [0007](docs/rfcs/0007-version-control.md) |
 | AI | Providers and local models, assistant, agents, MCP client and server, skills | `electron/ai/`, `electron/features/ai.cjs`, `electron/mcp-server.cjs`, `src/components/AssistantPanel.tsx` | [0008](docs/rfcs/0008-ai-assistant-agents-and-mcp.md) |
 | VS Code extensions | Themes, terminal and AI extensions from Open VSX, run in their own process | `electron/extensions/`, `src/components/ExtensionsPanel.tsx` | [0011](docs/rfcs/0011-vs-code-extensions.md) |
@@ -89,11 +91,12 @@ docs/                  # RFCs, status, roadmap, guides (see docs/README.md)
 CLAUDE.md              # working rules for Claude and developers
 ```
 
-## Current status (26 December 2026)
+## Current status (2 January 2027)
 
-RFCs 0001 to 0013 are built and tested: the real terminal, workspace, themes, command history, version control, AI,
+RFCs 0001 to 0015 are built and tested: the real terminal, workspace, themes, command history, version control, AI,
 accounts, end-to-end encrypted sync and live sessions with a web client, VS Code extensions inside Eloterm, the Eloterm
-extension for VS Code (on Open VSX; the Visual Studio Marketplace is next) and the `eloterm` command line. Details: [`docs/status.md`](docs/status.md); next:
+extension for VS Code (on Open VSX; the Visual Studio Marketplace is next), the `eloterm` command line, runbooks and
+session recordings. Details: [`docs/status.md`](docs/status.md); next:
 [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Development

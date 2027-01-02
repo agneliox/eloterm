@@ -2,15 +2,18 @@
 import { useEffect, useState } from 'react'
 import { Copy, Play } from 'lucide-react'
 import { eloterm, copyText, formatBytes, formatDuration } from '../bus'
+import { PortsList } from './PortsList'
 import type { CommandEntry, SessionStats } from '../types'
 
 type Props = {
   sessionId: string | null
   commands: CommandEntry[]
   onRun: (command: string) => void
+  nameOf: (sessionId: string) => string // the tab a terminal is in
+  onShow: (sessionId: string) => void
 }
 
-export function ProcessPanel({ sessionId, commands, onRun }: Props) {
+export function ProcessPanel({ sessionId, commands, onRun, nameOf, onShow }: Props) {
   const [stats, setStats] = useState<SessionStats | null>(null)
 
   useEffect(() => {
@@ -64,6 +67,8 @@ export function ProcessPanel({ sessionId, commands, onRun }: Props) {
         <div><span>Memory</span><strong>{stats ? formatBytes(stats.memory) : '—'}</strong></div>
         <div><span>Up time</span><strong>{stats ? formatDuration(stats.uptimeMs) : '—'}</strong></div>
       </div>
+
+      <PortsList nameOf={nameOf} onShow={onShow} />
 
       <div className="panel-section">
         <h3>Recent commands</h3>

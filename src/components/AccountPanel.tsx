@@ -14,6 +14,7 @@ const KIND_LABELS: Record<keyof Settings['sync']['kinds'], string> = {
   settings: 'Settings and themes',
   history: 'Command history',
   workspaces: 'Saved workspaces',
+  runbooks: 'Runbooks',
   ai: 'AI conversations',
   skills: 'Personal skills',
 }

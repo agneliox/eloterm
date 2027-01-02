@@ -50,8 +50,30 @@ function maskSecrets(text) {
   return { text: result, found }
 }
 
+// Where the secrets are in a text, as [start, end] pairs: the part each rule would mask, without the words around it.
+function secretSpans(text) {
+  const spans = []
+  for (const rule of RULES) {
+    for (const m of String(text || '').matchAll(rule.re)) {
+      const [whole] = m
+      if (whole.includes(MASK)) continue
+      let start = 0
+      let end = whole.length
+      if (rule.replace) {
+        const [before, after] = rule.replace(...m).split(MASK)
+        if (whole.startsWith(before) && whole.endsWith(after)) {
+          start = before.length
+          end -= after.length
+        }
+      }
+      if (end > start) spans.push([m.index + start, m.index + end])
+    }
+  }
+  return spans
+}
+
 function hasSecrets(text) {
   return maskSecrets(text).found > 0
 }
 
-module.exports = { maskSecrets, hasSecrets, MASK }
+module.exports = { maskSecrets, secretSpans, hasSecrets, MASK }

@@ -198,4 +198,4 @@ class ProcSampler {
   }
 }
 
-module.exports = { ProcSampler, readCwd, parsePs, parseWindowsProcesses }
+module.exports = { ProcSampler, allStats, readCmdline, readCwd, parsePs, parseWindowsProcesses }

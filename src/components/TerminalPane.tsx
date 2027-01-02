@@ -1,5 +1,5 @@
 // One terminal pane: xterm.js drawing a host session (RFC 0003), with marks next to each finished
-// command (RFC 0006) and a find bar.
+// command (RFC 0006), images, links to files and a find bar.
 import { useEffect, useRef, useState } from 'react'
 import { Terminal } from '@xterm/xterm'
 import type { IMarker } from '@xterm/xterm'
@@ -7,10 +7,15 @@ import { FitAddon } from '@xterm/addon-fit'
 import { SearchAddon } from '@xterm/addon-search'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { SerializeAddon } from '@xterm/addon-serialize'
+import { ImageAddon } from '@xterm/addon-image'
 import '@xterm/xterm/css/xterm.css'
 import { ChevronDown, ChevronUp, Columns2, X } from 'lucide-react'
 import { onHostEvent, eloterm, formatDuration } from '../bus'
 import { fontStack, terminalTheme } from '../theme'
+import { CommandBlocks } from '../blocks'
+import type { Block } from '../blocks'
+import { isReply, pastedText, typedSoFar } from '../typing'
+import { fileLinks } from '../filelinks-provider'
 import type { TerminalAppearance } from '../types'
 import type { CommandEntry, SessionInfo } from '../types'
 
@@ -24,7 +29,15 @@ export type PaneHandle = {
   find: () => void
   focus: () => void
   writeInput: (text: string) => void
+  receive: (data: string) => void // what was typed in another pane of the tab (RFC 0003)
+  jump: (step: -1 | 1) => boolean
+  copyOutput: () => 'copied' | 'empty' | 'none'
+  toggleFolds: () => 'folded' | 'shown' | 'none'
 }
+
+// The output of a marked command, for the menu on its mark (RFC 0006).
+export type MarkedOutput = { copy: () => void; state: 'folded' | 'foldable' | 'short'; toggle: () => void }
+export type FileTarget = { path: string; line: number | null; column: number | null }
 
 type Props = {
   sessionId: string
@@ -35,7 +48,14 @@ type Props = {
   ctrlR: boolean
   onFocus: () => void
   onShortcut: (action: string) => void
-  onMarkClick: (entry: CommandEntry, x: number, y: number) => void
+  onMarkClick: (entry: CommandEntry, output: MarkedOutput, x: number, y: number) => void
+  cwd: string | null
+  local: boolean // its files are on this machine, so their names can be opened
+  onOpenFile: (target: FileTarget) => void
+  production: string | null // the production host it is on (RFC 0003)
+  onDestructive: (command: string, reason: string) => Promise<boolean>
+  typingInAll: boolean
+  onTyped: (data: string) => void // what the person typed here, for the other panes while typing in all
   onClose?: () => void
   // opens Split & Move for this pane at a point in the window (RFC 0003)
   onMenu: (x: number, y: number) => void
@@ -47,7 +67,7 @@ function appShortcut(event: KeyboardEvent, ctrlR: boolean): string | null {
   if (event.type !== 'keydown') return null
   const key = event.key.toLowerCase()
   if (event.ctrlKey && event.shiftKey) {
-    const map: Record<string, string> = { t: 'new-tab', w: 'close-tab', d: 'split-right', e: 'split-down', c: 'copy', v: 'paste', f: 'find', b: 'toggle-panel', a: 'assistant', g: 'changes', p: 'new-private-tab', r: 'history', o: 'workspaces' }
+    const map: Record<string, string> = { t: 'new-tab', w: 'close-tab', d: 'split-right', e: 'split-down', c: 'copy', v: 'paste', f: 'find', b: 'toggle-panel', a: 'assistant', g: 'changes', p: 'new-private-tab', r: 'history', o: 'workspaces', k: 'palette', y: 'type-in-all', arrowup: 'previous-command', arrowdown: 'next-command' }
     if (map[key]) return map[key]
   }
   if (event.ctrlKey && key === 'tab') return event.shiftKey ? 'previous-tab' : 'next-tab'
@@ -58,7 +78,7 @@ function appShortcut(event: KeyboardEvent, ctrlR: boolean): string | null {
   return null
 }
 
-export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrlR, onFocus, onShortcut, onMarkClick, onClose, onMenu, registerHandle }: Props) {
+export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrlR, onFocus, onShortcut, onMarkClick, onClose, onMenu, registerHandle, cwd, local, onOpenFile, production, onDestructive, typingInAll, onTyped }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
   const searchRef = useRef<SearchAddon | null>(null)
@@ -66,6 +86,7 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
   const ctrlRRef = useRef(ctrlR)
   const shortcutRef = useRef(onShortcut)
   const markRef = useRef(onMarkClick)
+  const latest = useRef({ cwd, local, onOpenFile, production, onDestructive, typingInAll, onTyped })
   const [finding, setFinding] = useState(false)
   const [query, setQuery] = useState('')
   const [readOnly, setReadOnly] = useState(false) // another device types in this session (RFC 0009)
@@ -76,6 +97,7 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
     ctrlRRef.current = ctrlR
     shortcutRef.current = onShortcut
     markRef.current = onMarkClick
+    latest.current = { cwd, local, onOpenFile, production, onDestructive, typingInAll, onTyped }
   })
 
   useEffect(() => {
@@ -100,6 +122,9 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
     term.loadAddon(new WebLinksAddon((_event, uri) => bridge.app.openExternal(uri)))
     const serialize = new SerializeAddon()
     term.loadAddon(serialize)
+    // images printed by programs: sixel and iTerm's protocol (RFC 0003)
+    term.loadAddon(new ImageAddon({ storageLimit: 64, pixelLimit: 16777216 }))
+    const blocks = new CommandBlocks(term, bridge.platform !== 'win32')
     term.open(container)
     termRef.current = term
     searchRef.current = search
@@ -145,22 +170,99 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
     // Command marks (RFC 0006). The host says how a command ended just before it sends the output holding the shell's own
     // end mark (OSC 133;D), so each result waits in `ended` until xterm.js reads that mark. The line comes from the start
     // mark (OSC 133;C), read when the cursor is just below the command. Output replayed on attach has no results.
-    let running: IMarker | undefined
+    let running: Block | undefined
+    let folder: string | null = null // as the shell reports it, so a file name is looked up where its command ran
     let ended: CommandEntry[] = []
     let replaying = false
     const shellMarks = term.parser.registerOscHandler(133, (data) => {
-      if (data[0] === 'C') running = term.registerMarker(-1)
+      if (data[0] === 'C') running = blocks.started(folder)
       else if (data[0] === 'D') {
         const entry = replaying ? undefined : ended.shift()
+        blocks.ended()
         if (running && entry) mark(running, entry)
         running = undefined
       }
       return false
     })
-    const type = (data: string) => {
+    const shellFolder = term.parser.registerOscHandler(7, (data) => {
+      try {
+        folder = decodeURIComponent(new URL(data).pathname)
+      } catch {
+        // not a folder
+      }
+      return false
+    })
+    const links = term.registerLinkProvider(fileLinks(term, {
+      enabled: () => latest.current.local,
+      folder: (line) => blocks.cwdAt(line) ?? latest.current.cwd,
+      find: bridge.files.find,
+      open: (target) => latest.current.onOpenFile(target),
+      hint: (text) => { container.title = text },
+      mac: bridge.platform === 'darwin',
+    }))
+    const send = (data: string) => {
       bridge.host.request({ t: 'input', id: sessionId, data }).then(() => setUnsent(false), () => setUnsent(true))
     }
-    const input = term.onData(type)
+    // The line the cursor is on, with the parts it wrapped into.
+    const lineOnScreen = () => {
+      const buffer = term.buffer.active
+      let y = buffer.baseY + buffer.cursorY
+      while (y > 0 && buffer.getLine(y)?.isWrapped) y -= 1
+      let text = buffer.getLine(y)?.translateToString(false) ?? ''
+      while (buffer.getLine(y + 1)?.isWrapped) text += buffer.getLine(++y)?.translateToString(false) ?? ''
+      return text.trimEnd()
+    }
+    // On a production host, Enter waits while the line is checked, and asks when it is destructive (RFC 0003). The line is
+    // read from the screen, which has what history and completion put there, and from the keys, which may not have been
+    // echoed yet. Full-screen programs are left alone.
+    let typed = ''
+    let held: string[] | null = null
+    const type = (data: string) => {
+      if (held) {
+        held.push(data)
+        return
+      }
+      const pasted = pastedText(data)
+      const enters = pasted === null && /[\r\n]/.test(data)
+      if (!latest.current.production || term.buffer.active.type !== 'normal') {
+        typed = ''
+        send(data)
+        return
+      }
+      if (!enters) {
+        typed = typedSoFar(typed, pasted ?? data)
+        send(data)
+        return
+      }
+      const screen = lineOnScreen()
+      const all = typedSoFar(typed, data)
+      held = []
+      const line = screen + data.split(/[\r\n]/)[0]
+      const keys = all.split(/[\r\n]+/).filter((l) => l.trim())
+      // the line on the screen has the prompt in front; when it ends with what was typed, the typed part names the command
+      bridge.guard.check(keys.length && line.trimEnd().endsWith(keys[0].trim()) ? [...keys, line] : [line, ...keys])
+        .catch(() => ({ command: screen, reason: 'Eloterm could not check this command' }))
+        .then((found) => (found ? latest.current.onDestructive(found.command, found.reason) : true))
+        .then((go) => {
+          const waiting = held ?? []
+          held = null
+          if (!go) return // the line stays as it was, to be changed or cleared
+          typed = ''
+          send(data)
+          for (const next of waiting) type(next)
+        })
+    }
+    let receiving = false // typed in another pane: not sent round again
+    const input = term.onData((data) => {
+      // the terminal's own answers to programs are not typing; in replayed output the question is long gone
+      if (isReply(data)) {
+        if (!replaying) send(data)
+        return
+      }
+      blocks.stay()
+      type(data)
+      if (!receiving && latest.current.typingInAll) latest.current.onTyped(data)
+    })
     // In another machine's session, "local" is the person at that machine and "remote" is this window.
     const ofOtherMachine = sessionId.startsWith('remote:')
     const setControl = (kind: string | null) => setReadOnly(kind === (ofOtherMachine ? 'local' : 'remote'))
@@ -168,7 +270,9 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
     const doFit = () => {
       if (disposed || !container.offsetWidth || !container.offsetHeight) return
       try {
-        fit.fit()
+        // folded lines go back first: a new width wraps them again with the rest
+        if (fit.proposeDimensions()?.cols !== term.cols) blocks.withAllLines(() => fit.fit())
+        else fit.fit()
         bridge.host.request({ t: 'resize', id: sessionId, cols: term.cols, rows: term.rows }).catch(() => {})
       } catch {
         // not laid out yet
@@ -180,6 +284,7 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
 
     const attach = () => bridge.host.request<{ session: SessionInfo; snapshot: string }>({ t: 'attach', id: sessionId }).then((result) => {
       if (disposed) return
+      blocks.reset()
       term.reset()
       running = undefined
       ended = []
@@ -190,7 +295,8 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
       doFit()
     })
 
-    const mark = (marker: IMarker, entry: CommandEntry) => {
+    const mark = (block: Block, entry: CommandEntry) => {
+      const marker: IMarker = block.start
       if (disposed || marker.isDisposed) return
       const ok = entry.exitCode === 0
       const decoration = term.registerDecoration({
@@ -205,7 +311,13 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
         element.classList.add('command-mark', ok ? 'ok' : 'failed')
         element.title = `${ok ? 'Worked' : `Failed (exit code ${entry.exitCode})`} · ${formatDuration(entry.durationMs)}${entry.recorded ? ' · click to copy or run again' : ''}`
         element.onclick = (e) => {
-          if (entry.recorded) markRef.current(entry, e.clientX, e.clientY)
+          if (!entry.recorded) return
+          const output = {
+            copy: () => { void bridge.clipboard.write({ text: blocks.output(block) }) },
+            state: blocks.state(block),
+            toggle: () => blocks.toggle(block),
+          }
+          markRef.current(entry, output, e.clientX, e.clientY)
         }
       })
     }
@@ -256,12 +368,39 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
         term.focus()
       },
       selection: () => term.getSelection(),
-      find: () => setFinding(true),
+      // a search looks through folded output too, so it is shown
+      find: () => {
+        blocks.withAllLines(() => {}, { again: false })
+        setFinding(true)
+      },
       focus: () => term.focus(),
       writeInput: (text) => {
+        blocks.stay()
+        term.scrollToBottom()
         type(text)
         term.focus()
       },
+      receive: (data) => {
+        const pasted = pastedText(data)
+        if (pasted === null) {
+          type(data)
+          return
+        }
+        // pasted again here, so this shell's own way of taking a paste applies
+        receiving = true
+        term.paste(pasted)
+        receiving = false
+      },
+      jump: (step) => blocks.jump(step),
+      copyOutput: () => {
+        const block = blocks.current()
+        if (!block) return 'none'
+        const text = blocks.output(block)
+        if (!text) return 'empty'
+        bridge.clipboard.write({ text }).catch(() => {})
+        return 'copied'
+      },
+      toggleFolds: () => blocks.toggleLong(),
     })
 
     return () => {
@@ -275,6 +414,8 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
       unsubscribe()
       input.dispose()
       shellMarks.dispose()
+      shellFolder.dispose()
+      links.dispose()
       observer.disconnect()
       bridge.host.request({ t: 'detach', id: sessionId }).catch(() => {})
       term.dispose()
@@ -311,12 +452,14 @@ export function TerminalPane({ sessionId, title, dark, appearance, focused, ctrl
   }
 
   return (
-    <div className={focused ? 'pane focused' : 'pane'} onMouseDown={onFocus}>
+    <div className={['pane', focused && 'focused', production && 'production'].filter(Boolean).join(' ')} onMouseDown={onFocus}>
       <div className="pane-title" onContextMenu={(e) => { e.preventDefault(); onFocus(); onMenu(e.clientX, e.clientY) }}>
-        <span className="pane-name">{title}</span>
+        {production && <span className="production-label">Production</span>}
+        <span className="pane-name">{production ? `${title} · ${production}` : title}</span>
         {unsent
           ? <span className="pane-note" role="status">Not connected · what you type does not reach this terminal</span>
-          : readOnly && <span className="pane-note">Another device is typing · type to take control</span>}
+          : readOnly ? <span className="pane-note">Another device is typing · type to take control</span>
+            : typingInAll && <span className="pane-note">Typing in all panes</span>}
         <button
           className="pane-action"
           onMouseDown={(e) => e.stopPropagation()}

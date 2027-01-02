@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { RemoteAgent } from '../types'
 import type { Listing, Request } from './useAgents'
 
-type Changes = { repo: boolean; branch?: string | null; files: { path: string; untracked: boolean }[] }
+type Changes = { repo: boolean; own?: boolean; branch?: string | null; files: { path: string; untracked: boolean }[] }
 
 const STATUS = { working: 'Working', waiting: 'Waiting for you', done: 'Finished', error: 'Stopped with an error' }
 
@@ -28,7 +28,7 @@ function ChangedFiles({ agentId, request }: { agentId: string; request: Request 
   if (!changes.repo) return <p>Its folder is not a git repository, so changes cannot be listed.</p>
   return (
     <>
-      <p>{changes.files.length ? 'Everything not committed in its folder, including changes the agent did not make.' : 'No changes that are not committed.'} <button className="link-button" onClick={load}>Refresh</button></p>
+      <p>{changes.own ? (changes.files.length ? 'Everything it changed in its own copy of the repository.' : 'It has changed nothing in its copy yet.') : changes.files.length ? 'Everything not committed in its folder, including changes the agent did not make.' : 'No changes that are not committed.'} <button className="link-button" onClick={load}>Refresh</button></p>
       {changes.files.map((f) => (
         <details key={f.path} className="web-file" onToggle={(e) => e.currentTarget.open && show(f.path)}>
           <summary>{f.path}{f.untracked ? ' (new)' : ''}</summary>

@@ -20,12 +20,14 @@ built) · **Future** (waits for something outside our control).
 
 | RFC | Module | Needs | Status |
 | --- | --- | --- | --- |
-| [0003](0003-terminal-workspace.md) | Terminal Workspace (tabs, panes, process panel, status bar, shortcuts) | RFC 0002 | Accepted; built with real shells 25 Dec 2026 (saved workspaces too); notices for finished commands 2 Jan 2027 |
-| [0006](0006-command-history.md) | Command History | RFC 0002, 0010 | Accepted; built 25 Dec 2026 (Bash, Zsh and Fish) |
+| [0003](0003-terminal-workspace.md) | Terminal Workspace (tabs, panes, process panel, status bar, shortcuts) | RFC 0002 | Accepted; built with real shells 25 Dec 2026 (saved workspaces too); notices for finished commands, command palette, ports, images and production guard 2 Jan 2027 |
+| [0006](0006-command-history.md) | Command History | RFC 0002, 0010 | Accepted; built 25 Dec 2026 (Bash, Zsh and Fish); jump, copy and fold output 2 Jan 2027 |
 | [0007](0007-version-control.md) | Version Control (git, GitHub and GitLab) | RFC 0002 | Accepted; built 25 Dec 2026 (code hosts tested against a fake API) |
 | [0008](0008-ai-assistant-agents-and-mcp.md) | AI Assistant, Agents and MCP (providers, models, agents, MCP, skills) | RFC 0002, 0010; 0005 for hosted AI | Accepted; built 25 Dec 2026; agents from another device 2 Jan 2027 |
 | [0011](0011-vs-code-extensions.md) | VS Code Extensions (terminal-relevant part of the API, from Open VSX) | RFC 0002, 0010 | Accepted; built 26 Dec 2026 (themes, terminal and AI extensions from Open VSX; signatures not checked yet) |
 | [0013](0013-command-line.md) | Eloterm Command Line (`eloterm share`, `attach`, `ls`, `login`, approval in text: Eloterm's sessions in any terminal) | RFC 0002, 0005, 0006, 0009, 0010 | Accepted; built 26 Dec 2026 (Linux and macOS, with the desktop app) |
+| [0014](0014-runbooks.md) | Runbooks (named lists of commands, run step by step) | RFC 0003, 0006, 0009, 0010 | Accepted; built 2 Jan 2027 |
+| [0015](0015-session-recordings.md) | Session Recordings (record, play back by command, masked export) | RFC 0002, 0006, 0010 | Accepted; built 2 Jan 2027 |
 
 ## Eloterm service
 

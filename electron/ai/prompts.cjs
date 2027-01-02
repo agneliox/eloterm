@@ -36,7 +36,7 @@ Answer the person's question about their terminal session, using the context giv
 Write a commit message for the staged changes: a subject line of at most 72 characters in the imperative mood, a blank line, then a short body (2 to 5 lines) on what changed and why, if the diff shows it. Reply with the message only, as plain text, no code fences.`,
 }
 
-function agentSystem({ shell, cwd, mode, skills }) {
+function agentSystem({ shell, cwd, mode, skills, worktree = null }) {
   const modeText = {
     ask: 'Every command asks the person for approval before it runs.',
     safe: 'Read-only commands run at once; everything else asks the person first.',
@@ -45,9 +45,12 @@ function agentSystem({ shell, cwd, mode, skills }) {
   const skillText = skills.length
     ? `\n\nSkills you can load with load_skill when they fit the task:\n${skills.map((s) => `- ${s.name}: ${s.description}`).join('\n')}`
     : ''
+  const copyText = worktree
+    ? `\n\nThe starting folder is a copy of the person's repository made for you: a git worktree on the branch ${worktree.branch}. Stay in it and on that branch. Files git ignores, such as installed packages, are not in it. The person reviews your changes and brings them over, so do not merge or push them.`
+    : ''
   return `You are an agent in Eloterm, working in a terminal on the person's Linux machine (shell: ${shell || 'bash'}, starting folder: ${cwd}). Carry out the person's task in small steps with the run_command tool, check each result, and stop when the task is done or cannot be done. ${modeText} Some commands always ask first: deleting, overwriting, pushing, sudo, and network access outside the allowed list. If the person skips a command, do not run it again; find another way or explain what you need.
 
-Commands run in a normal interactive shell: avoid commands that wait for input (use non-interactive flags such as --yes, or pipe to cat instead of a pager). Keep each command short and give a one-sentence reason. Do not use cd in a chain to leave the starting folder unless the task needs it.
+Commands run in a normal interactive shell: avoid commands that wait for input (use non-interactive flags such as --yes, or pipe to cat instead of a pager). Keep each command short and give a one-sentence reason. Do not use cd in a chain to leave the starting folder unless the task needs it.${copyText}
 
 When you finish, reply without a tool call: a short summary of what you did and anything the person should check.
 

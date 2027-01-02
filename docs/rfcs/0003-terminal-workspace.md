@@ -3,7 +3,7 @@
 - **Status**: Accepted; built with real shells (25 December 2026)
 - **Module**: Terminal workspace (tabs, panes, process panel, status bar, shortcuts)
 - **Needs**: RFC 0002 (the Eloterm host and its pseudo-terminals)
-- **Updated**: 2 January 2027 (a notification when a long command ends out of sight)
+- **Updated**: 2 January 2027 (command palette, files opened from output, ports, images, production guard, typing in all panes)
 
 ## 1. Summary
 
@@ -17,21 +17,24 @@ come back after the window closes and reopens.
 
 | Part | What it does |
 | --- | --- |
-| Side rail | **Menu** (≡) at the top opens the window's menu (File, Edit, View, Terminal, Help), which has no menu bar of its own (RFC 0004); macOS shows the brand mark there and keeps its menu at the top of the screen. **Processes**, **Search history**, **Changes**, **Assistant** switch the side panel or open a dialog; **Account and sync** and **Settings** at the bottom. |
+| Side rail | **Menu** (≡) at the top opens the window's menu (File, Edit, View, Terminal, Help), which has no menu bar of its own (RFC 0004); macOS shows the brand mark there and keeps its menu at the top of the screen. **Processes**, **Search history**, **Runbooks** (RFC 0014), **Changes**, **Assistant** switch the side panel or open a dialog; **Account and sync** and **Settings** at the bottom. |
 | Tabs | One tab per terminal. **New terminal** (+) opens a shell in the focused pane's folder. A dot shows a running command; a lock marks a private tab; a robot marks a tab running an AI tool (RFC 0008). A server icon marks an SSH tab. Double-click the title (or File → **Rename Terminal…**) to rename it: Enter keeps the name, Esc cancels. Drag a tab, or press Ctrl+Shift+PageUp / PageDown, to move it. × closes the tab and ends its shells. The arrow next to + opens a **private terminal** or a **profile**, with **Manage profiles…**. |
 | Top actions | **Split terminal** (splits right; right-click for Split & Move), **Toggle theme**, **Toggle side panel**. |
 | Panes | Each pane is its own shell, with a title (the shell and, in a split, its folder), **Find** (Ctrl+Shift+F), **Split and move** and, when the tab has more than one pane, ×. Right-clicking the title opens Split & Move too. Drag the line between two panes to share the space differently, or focus it and use the arrow keys; double-click it to share evenly. |
-| Side panel | **Processes** (below), **Changes** (RFC 0007), **Assistant** (RFC 0008) or **Account and sync** (RFC 0005, RFC 0009). |
-| Status bar | Branch and changes (RFC 0007), shell, encoding, "shell integration off" or "private" when they apply, the AI tool running, and the focused pane's folder. |
+| Side panel | **Processes** (below), **Runbooks** (RFC 0014), **Changes** (RFC 0007), **Assistant** (RFC 0008) or **Account and sync** (RFC 0005, RFC 0009). |
+| Status bar | Branch and changes (RFC 0007), shell, encoding, "shell integration off" or "private" when they apply, the AI tool running, **Typing in N panes · stop** and **Recording · stop** (RFC 0015) while they are on, and the focused pane's folder. |
 
 **Processes panel**: every process under the focused pane's shell (name, running or idle, CPU, memory, the foreground
 process marked), the session's CPU, memory and up time, refreshed every 2 seconds, and **Recent commands** in that pane
-with copy and put-on-the-line buttons.
+with copy and put-on-the-line buttons. Between them, **Ports in all terminals** lists the TCP ports that programs in
+Eloterm's terminals listen on, with the program and its tab: one button opens the port in the browser, the other stops
+the program after a confirmation. Programs started elsewhere are not listed.
 
 **Keyboard shortcuts** (also in the menus):
 
 | Keys | Action |
 | --- | --- |
+| Ctrl+Shift+K | Command palette |
 | Ctrl+Shift+T / Ctrl+Shift+P | New terminal / new private terminal |
 | Ctrl+Shift+D / Ctrl+Shift+E | Split right / split down |
 | Ctrl+Shift+W | Close terminal |
@@ -40,6 +43,8 @@ with copy and put-on-the-line buttons.
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |
 | Ctrl+Shift+C / Ctrl+Shift+V | Copy / paste (also on the right-click menu) |
 | Ctrl+Shift+F | Find in the pane |
+| Ctrl+Shift+Up / Ctrl+Shift+Down | Previous / next command (RFC 0006) |
+| Ctrl+Shift+Y | Type in all panes of the tab |
 | Ctrl+R | Search history (can be given back to the shell, RFC 0006) |
 | Ctrl+Shift+B / Ctrl+Shift+A / Ctrl+Shift+G | Side panel / assistant / changes |
 | Ctrl+, | Settings |
@@ -97,6 +102,26 @@ All other keys go to the shell.
   - Private tabs never notify. Neither do the built-in agent's own terminals, which ask for the person themselves (RFC 0008).
   - It needs shell integration (RFC 0006), and the window must be open or minimised: the notice comes from the app, not
     from the host.
+- **Command palette** (Ctrl+Shift+K): one box that finds an action, an open tab, a profile or SSH host, a saved
+  workspace, a runbook or a past command. Enter does it. A past command goes on the line and is not run.
+- **Files in output.** Ctrl+click (Cmd on macOS) on a file name in the output opens it in the editor, at the line and
+  column printed after it (`src/app.ts:12:5`, `src/app.ts(12,5)`, Python's `File "x.py", line 3`). Only files that
+  exist become links; a relative name is looked up in the folder its command ran in. The editor is set under Settings →
+  General: **Automatic** (the first one found), a named editor, or the terminal's own editor in a new tab. The setting
+  stays on this device. Off in SSH tabs and on other machines, whose files are not here.
+- **Images.** Programs that print images with sixel or iTerm's protocol (`img2sixel`, `chafa`, `timg`, `imgcat`) show
+  them in the terminal. A pane keeps up to 64 MB of them.
+- **Typing in all panes** (Ctrl+Shift+Y): what is typed or pasted in one pane of the tab goes to every pane. Each pane
+  and the status bar say so while it is on. It is not saved, so a reopened window starts with it off.
+- **Production guard.** An SSH host is marked with Terminal → **Mark This Host as Production**, or under Settings →
+  Profiles by name or pattern (`*.example.com`); a profile can be marked too. A terminal on such a host has a red frame
+  and the word **Production**. Pressing Enter on a command that deletes, stops or overwrites something (`rm`,
+  `systemctl stop`, `DROP TABLE`, `git push --force` and others) asks first, with **Cancel** chosen; after Cancel the
+  line stays as it was.
+  - It is a reminder, not a lock. Commands it does not know run, and so do commands inside scripts and keys typed into
+    full-screen programs. When the check itself fails, it asks.
+  - With typing in all panes on, each production pane asks for itself.
+  - Marks sync with the settings (RFC 0009).
 - Output is announced to screen readers by xterm.js's own accessibility layer.
 
 ## 3. Implementation
@@ -146,6 +171,12 @@ All other keys go to the shell.
   failing in another tab is announced, a click opens its tab, a private session stays silent). *Not yet:* commands in
   tabs of other machines (RFC 0009); tried on macOS and Windows. Notices on a phone are in RFC 0009.
 
+- *Built (2 January 2027):* the command palette, files opened from output, ports, images, typing in all panes and the
+  production guard. Checked with `tests/terminal-tools.unit.test.cjs` (ranking, file names, editors, port tables,
+  which commands ask, patterns) and `tests/terminal-tools.test.cjs` (each one used in the real window, with a stand-in
+  editor and a stand-in ssh). *Not yet:* ports of containers, whose programs are not under Eloterm's terminals; images
+  in the web client; the guard for what is typed from the web client; tried on macOS and Windows.
+
 **Where the code lives**
 
 - Window and workspace state (`src/App.tsx`): tabs, panes, side panel, shortcuts, saved layout.
@@ -162,6 +193,13 @@ All other keys go to the shell.
   calls `clipboard:read-text` and `clipboard:write` there; `copyText` in `src/bus.ts` for the window's Copy buttons.
 - Notices for finished commands (`electron/features/command-notices.cjs`, wording in `electron/lib/command-notice.cjs`); the click reaches the window as the
   `show-session` event (`src/App.tsx`).
+- Command palette: `src/components/CommandPalette.tsx`; its actions and ranking in `src/actions.ts`.
+- Files in output: `src/filelinks.ts` (finding names), `src/filelinks-provider.ts` (links), `electron/features/files.cjs`
+  and `electron/lib/editors.cjs` (which files exist, starting the editor without a shell).
+- Ports: `electron/lib/ports.cjs`, `electron/features/ports.cjs`, `src/components/PortsList.tsx`.
+- Production guard: rules in `electron/lib/guard.cjs`, `electron/features/guard.cjs`; hosts in `src/production.ts`;
+  question in `src/components/GuardDialog.tsx`. Typing in all panes: `src/typing.ts`.
+- Images: `@xterm/addon-image`, loaded in `src/components/TerminalPane.tsx`.
 - Processes panel (`src/components/ProcessPanel.tsx`), status bar (`src/components/StatusBar.tsx`).
 - Session figures from `/proc`, from `ps` on macOS and PowerShell on Windows (`electron/lib/procstats.cjs`, RFC 0002); sessions and scrollback (`electron/host/`).
 - Styles (`src/App.css`).
@@ -194,6 +232,13 @@ All other keys go to the shell.
 | Long commands announce their end, on by default (2 January 2027) | People start a build and go elsewhere. Nothing leaves the device, and it only speaks when the terminal is out of sight, so it starts on. Thirty seconds keeps quick commands quiet. |
 | The main process decides and sends the notice (2 January 2027) | It has the host's events, the secret filters, the window's focus and the saved layout, so the page needs no new call. |
 | The command goes in the title (2 January 2027) | Some Linux desktops read the body as markup, which would garble a command such as `a && b < c`; titles are plain text. |
+| One palette for everything (2 January 2027) | One shortcut to remember. Ctrl+Shift+P, which VS Code uses, already opens a private terminal here. |
+| Opening a file needs Ctrl (2 January 2027) | A plain click is for selecting and for programs that read the mouse. |
+| Ports sit in the Processes panel (2 January 2027) | A port belongs to a process; another button on the rail would be a second place to look. |
+| A port the shell itself holds is not listed (2 January 2027) | A shell listens on nothing: it inherited the socket from the program that started it, and stopping it would end the terminal. |
+| The guard reminds, it does not lock (2 January 2027) | Eloterm sees only characters going to another machine, so it cannot promise to stop a command. Claiming so would be worse than asking about the common ones. |
+| The guard reads the screen's line and the keys typed (2 January 2027) | The keys miss a command recalled with the Up arrow; the screen misses text a shell hides or wraps. Either one being destructive asks. |
+| Typing in all panes is never saved (2 January 2027) | Left on by accident, it would send a command where it was not meant. |
 
 ## 5. Open questions
 

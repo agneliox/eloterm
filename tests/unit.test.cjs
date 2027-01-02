@@ -253,7 +253,7 @@ test('the terminal\'s right-click menu: copy only with a selection, each item se
   assert.equal(some['Explain Selection'].enabled, true)
   assert.equal(byLabel({ selection: true, ai: false })['Explain Selection'].enabled, false)
   for (const item of items({ selection: true })) item.click()
-  assert.deepEqual(sent, ['explain-selection', 'assistant', 'copy', 'copy-html', 'paste', 'select-all', 'find', 'history', 'clear', 'split-right', 'split-down', 'close-pane'])
+  assert.deepEqual(sent, ['explain-selection', 'assistant', 'copy', 'copy-html', 'copy-output', 'paste', 'select-all', 'find', 'history', 'clear', 'split-right', 'split-down', 'close-pane'])
   assert.equal(some.Copy.accelerator, 'Ctrl+Shift+C')
   assert.equal(some.Paste.accelerator, 'Ctrl+Shift+V')
 })

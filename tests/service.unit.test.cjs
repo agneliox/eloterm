@@ -235,6 +235,10 @@ test('sync: end-to-end encrypted history, settings, conversations and skills bet
     { title: 'private 2', private: true, panes: [{ cwd: '/home/grace/diary' }] },
   ])
 
+  a.sync.runbooks.save({ name: 'publish notes', steps: ['git tag v{version}'] })
+  a.settings.update({ guard: { hosts: ['db.internal.example'] } })
+  a.sync.markSettingsChanged()
+
   const enabled = await a.sync.enable()
   assert.match(enabled.recoveryKey, /^ELOTERM-/)
   assert.equal(enabled.status.error, null)
@@ -243,7 +247,7 @@ test('sync: end-to-end encrypted history, settings, conversations and skills bet
   const rows = server.store.db.prepare('SELECT kind, blob FROM sync_items').all()
   assert.ok(rows.length >= 4)
   const raw = JSON.stringify(rows)
-  for (const plain of ['make deploy', '/srv', 'light', 'Steps.', 'secret output', 'zebra question', 'api project']) assert.ok(!raw.includes(plain), `server saw ${plain}`)
+  for (const plain of ['make deploy', '/srv', 'light', 'Steps.', 'secret output', 'zebra question', 'api project', 'publish notes', 'git tag', 'db.internal.example']) assert.ok(!raw.includes(plain), `server saw ${plain}`)
 
   // the second device needs the key: a wrong one is refused, a pairing code works
   const needs = await b.sync.enable()
@@ -269,13 +273,19 @@ test('sync: end-to-end encrypted history, settings, conversations and skills bet
   assert.equal(workspace.name, 'api project')
   assert.deepEqual(workspace.tabs, [{ title: 'api', panes: [{ cwd: '/srv/api' }, { cwd: '/srv/api/tests' }] }], 'private tabs are never saved')
 
+  const [runbook] = b.sync.runbooks.list()
+  assert.deepEqual([runbook.name, runbook.steps], ['publish notes', ['git tag v{version}']])
+  assert.deepEqual(b.settings.get().guard.hosts, ['db.internal.example'], 'a production host is marked on every device')
+
   // deletions on B reach A
+  b.sync.runbooks.delete(runbook.id)
   b.history.delete(got[0].id)
   b.sync.workspaces.delete(workspace.id)
   await b.sync.now()
   await a.sync.now()
   assert.equal(a.history.search({}).length, 0)
   assert.equal(a.sync.workspaces.list().length, 0)
+  assert.equal(a.sync.runbooks.list().length, 0)
 
   // settings merge field by field: A changes the theme, B the assistant context, both win
   a.settings.update({ theme: 'dark' })

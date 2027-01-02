@@ -28,7 +28,7 @@ const paths = require('./lib/paths.cjs')
 const keychain = require('./lib/keychain.cjs')
 const { idle } = require('./lib/idle.cjs')
 
-const HOST_REQUESTS = new Set(['list', 'create', 'attach', 'detach', 'input', 'take', 'resize', 'rename', 'kill', 'stats', 'last-command'])
+const HOST_REQUESTS = new Set(['list', 'create', 'attach', 'detach', 'input', 'take', 'resize', 'rename', 'kill', 'stats', 'last-command', 'record:start', 'record:stop'])
 const SECRET_NAMES = /^(ai\.(anthropic|openai|google|ollama)|mcp\.[A-Za-z0-9_.-]+|github\.token|gitlab\.token)$/
 
 let mainWindow = null
@@ -231,7 +231,7 @@ function registerCore() {
 }
 
 function loadFeatures() {
-  for (const name of ['git', 'ai', 'account', 'workspaces', 'sync', 'remote-machines', 'updates', 'extensions', 'command-notices', 'agent-control']) {
+  for (const name of ['git', 'ai', 'account', 'workspaces', 'runbooks', 'sync', 'remote-machines', 'updates', 'extensions', 'command-notices', 'agent-control', 'files', 'ports', 'guard', 'recordings']) {
     try {
       require(`./features/${name}.cjs`).register(context)
     } catch (error) {
@@ -295,6 +295,8 @@ function buildMenu() {
         { label: 'Rename Terminal…', click: run('rename-tab') },
         { type: 'separator' },
         { label: 'Workspaces…', accelerator: 'Ctrl+Shift+O', click: run('workspaces') },
+        { label: 'Runbooks', click: run('runbooks') },
+        { label: 'Recordings…', click: run('recordings') },
         { type: 'separator' },
         { label: 'Settings', accelerator: 'Ctrl+,', click: run('settings') },
         { type: 'separator' },
@@ -307,6 +309,7 @@ function buildMenu() {
       submenu: [
         { label: 'Copy', accelerator: 'Ctrl+Shift+C', click: run('copy') },
         { label: 'Copy as HTML', click: run('copy-html') },
+        { label: 'Copy Last Output', click: run('copy-output') },
         { label: 'Paste', accelerator: 'Ctrl+Shift+V', click: run('paste') },
         { label: 'Select All', click: run('select-all') },
         { label: 'Clear Terminal', click: run('clear') },
@@ -318,6 +321,8 @@ function buildMenu() {
     {
       label: 'View',
       submenu: [
+        { label: 'Command Palette…', accelerator: 'Ctrl+Shift+K', click: run('palette') },
+        { type: 'separator' },
         { label: 'Toggle Theme', click: run('toggle-theme') },
         { label: 'Start Screensaver', click: run('screensaver') },
         { label: 'Toggle Side Panel', accelerator: 'Ctrl+Shift+B', click: run('toggle-panel') },
@@ -341,6 +346,14 @@ function buildMenu() {
         { type: 'separator' },
         { label: 'Move into New Tab', click: run('move-to-new-tab') },
         { label: 'Close Pane', click: run('close-pane') },
+        { type: 'separator' },
+        { label: 'Previous Command', accelerator: 'Ctrl+Shift+Up', click: run('previous-command') },
+        { label: 'Next Command', accelerator: 'Ctrl+Shift+Down', click: run('next-command') },
+        { label: 'Fold or Show Long Output', click: run('fold-output') },
+        { type: 'separator' },
+        { label: 'Type in All Panes', accelerator: 'Ctrl+Shift+Y', click: run('type-in-all') },
+        { label: 'Start or Stop Recording', click: run('record') },
+        { label: 'Mark This Host as Production', click: run('mark-production') },
         { type: 'separator' },
         { label: 'Move Tab Left', accelerator: 'Ctrl+Shift+PageUp', click: run('move-tab-left') },
         { label: 'Move Tab Right', accelerator: 'Ctrl+Shift+PageDown', click: run('move-tab-right') },

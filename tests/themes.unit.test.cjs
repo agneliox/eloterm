@@ -52,6 +52,17 @@ test('text and quieter text read well on every full theme (WCAG AA, 4.5:1)', () 
   }
 })
 
+test('text, quieter text and warnings read well on the light and the dark theme too', () => {
+  for (const [name, own] of [['light', base], ['dark', { ...base, ...block('.app.dark,\n.web.dark') }]]) {
+    for (const ground of ['canvas', 'surface', 'surface-2', 'terminal']) {
+      for (const ink of ['text', 'muted', 'warning']) {
+        const ratio = contrast(own[ink], own[ground])
+        assert.ok(ratio >= 4.5, `${name}: --${ink} on --${ground} is ${ratio.toFixed(2)}:1`)
+      }
+    }
+  }
+})
+
 test('full theme terminal palettes have all sixteen colours, and look:<id> picks them', () => {
   const names = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white']
   for (const look of LOOKS) {

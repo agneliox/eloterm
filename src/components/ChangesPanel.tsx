@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ExternalLink, Minus, Plus, RefreshCw, Sparkles, X } from 'lucide-react'
 import { errorText, eloterm } from '../bus'
+import { DiffView } from './DiffView'
 import type { ConflictBlock, GitFile, GitStatus, PullRequestInfo } from '../types'
 
 type Props = {
@@ -37,18 +38,6 @@ function ErrorNote({ text, onClose }: { text: string; onClose: () => void }) {
       <span>{text}</span>
       <button className="pane-action" onClick={onClose} aria-label="Dismiss" title="Dismiss"><X size={12} /></button>
     </div>
-  )
-}
-
-function DiffView({ text }: { text: string }) {
-  if (!text.trim()) return <p className="panel-empty">No changes to show.</p>
-  return (
-    <pre className="diff-view">
-      {text.split('\n').slice(0, 800).map((line, i) => {
-        const kind = line.startsWith('+') && !line.startsWith('+++') ? 'add' : line.startsWith('-') && !line.startsWith('---') ? 'del' : line.startsWith('@@') ? 'hunk' : ''
-        return <div key={i} className={kind}>{line || ' '}</div>
-      })}
-    </pre>
   )
 }
 
