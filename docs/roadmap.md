@@ -71,4 +71,4 @@ Each phase ships complete pieces. Struck-through items are built; the rest is op
       [RFC 0010](rfcs/0010-security-and-privacy.md))~~ built 2 January 2027.
    10. ~~Typing in several panes at once (RFC 0003)~~ built 2 January 2027.
 
-   Next: trying them on macOS and Windows, and the release that carries all ten.
+   All ten ship in 0.1.14 (2 January 2027). Next: trying them on macOS and Windows.
