@@ -20,7 +20,7 @@ built) · **Future** (waits for something outside our control).
 
 | RFC | Module | Needs | Status |
 | --- | --- | --- | --- |
-| [0003](0003-terminal-workspace.md) | Terminal Workspace (tabs, panes, process panel, status bar, shortcuts) | RFC 0002 | Accepted; built with real shells 25 Dec 2026 (saved workspaces too) |
+| [0003](0003-terminal-workspace.md) | Terminal Workspace (tabs, panes, process panel, status bar, shortcuts) | RFC 0002 | Accepted; built with real shells 25 Dec 2026 (saved workspaces too); notices for finished commands 2 Jan 2027 |
 | [0006](0006-command-history.md) | Command History | RFC 0002, 0010 | Accepted; built 25 Dec 2026 (Bash, Zsh and Fish) |
 | [0007](0007-version-control.md) | Version Control (git, GitHub and GitLab) | RFC 0002 | Accepted; built 25 Dec 2026 (code hosts tested against a fake API) |
 | [0008](0008-ai-assistant-agents-and-mcp.md) | AI Assistant, Agents and MCP (providers, models, agents, MCP, skills) | RFC 0002, 0010; 0005 for hosted AI | Accepted; built 25 Dec 2026 |

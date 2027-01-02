@@ -62,6 +62,7 @@ export type HostEvent =
   | { t: 'control'; id: string; controller: string | null; kind: string | null }
   | { t: 'agents'; status: AgentsStatus }
   | { t: 'machines'; machines: MachineState[] }
+  | { t: 'show-session'; id: string }
   | { t: 'host-disconnected' }
   | { t: 'host-reconnected' }
 
@@ -120,6 +121,7 @@ export type Settings = {
   telemetry: boolean
   profiles: Profile[]
   terminal: TerminalAppearance
+  notifications: { commands: boolean; minSeconds: number }
   workspace: Workspace | null
   updates: { auto: boolean | null }
   extensions?: { registry: string; wanted: string[]; settings: Record<string, unknown> }

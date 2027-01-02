@@ -46,6 +46,8 @@ const DEFAULTS = {
   },
   telemetry: false,
   profiles: [], // terminal profiles: shells and SSH hosts (RFC 0003); they sync with the settings
+  // a system notification when a command that ran at least this long ends out of sight (RFC 0003); kept per device
+  notifications: { commands: true, minSeconds: 30 },
   workspace: null,
   updates: { auto: null }, // null until the person answers; checking contacts GitHub, so it is asked (RFC 0010)
   // VS Code extensions from Open VSX (RFC 0011): the registry, the extensions to install on each device (they sync), and

@@ -95,8 +95,20 @@ const context = {
   features,
   getHistory: () => history,
   getWindow: () => mainWindow,
+  getSessions: () => localSessions,
+  showWindow,
   emitHostEvent: (event) => send('host:event', event),
   sessionsChanged: () => send('host:event', { t: 'sessions', sessions: withRemote(localSessions) }),
+}
+
+function showWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createWindow()
+    return
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  mainWindow.show()
+  mainWindow.focus()
 }
 
 function registerCore() {
@@ -211,7 +223,7 @@ function registerCore() {
 }
 
 function loadFeatures() {
-  for (const name of ['git', 'ai', 'account', 'workspaces', 'sync', 'remote-machines', 'updates', 'extensions']) {
+  for (const name of ['git', 'ai', 'account', 'workspaces', 'sync', 'remote-machines', 'updates', 'extensions', 'command-notices']) {
     try {
       require(`./features/${name}.cjs`).register(context)
     } catch (error) {

@@ -27,7 +27,7 @@ for unsigned builds: [docs/install.md](docs/install.md).
 
 | Area | Responsibilities | Code | RFC |
 | --- | --- | --- | --- |
-| Terminal workspace | Tabs, split panes, private tabs, processes panel, status bar, find, shortcuts, the right-click menu (copy, paste) | `src/App.tsx`, `src/components/` | [0003](docs/rfcs/0003-terminal-workspace.md) |
+| Terminal workspace | Tabs, split panes, private tabs, processes panel, status bar, find, shortcuts, the right-click menu (copy, paste), notices for finished commands | `src/App.tsx`, `src/components/`, `electron/features/command-notices.cjs` | [0003](docs/rfcs/0003-terminal-workspace.md) |
 | Design, themes and layout | Dark and light themes, colour names, narrow-window rules, accessibility | `src/App.css`, `src/index.css` | [0004](docs/rfcs/0004-design-themes-and-layout.md) |
 | Desktop shell and host | Electron window, preload bridge, Eloterm host with node-pty sessions, packages for Linux, macOS and Windows, updates from GitHub Releases | `electron/` | [0002](docs/rfcs/0002-architecture-and-technology.md) |
 | Accounts and sign-in | GitHub, Google, Microsoft, GitLab sign-in; optional; devices | `server/`, `electron/features/account.cjs`, `src/components/AccountPanel.tsx` | [0005](docs/rfcs/0005-accounts-and-sign-in.md) |

@@ -449,6 +449,21 @@ export function SettingsDialog({ settings, initialSection = 'general', onClose, 
                     <option value="themed">Eloterm themed prompt</option>
                   </select>
                 </label>
+                <h3 className="setting-heading">Notifications</h3>
+                <Toggle
+                  label="Notify me when a long command ends"
+                  hint={settings.shellIntegration === true
+                    ? 'Only when you are not looking at its terminal. Shows the command with secrets masked; click it to open the terminal. Never for private tabs.'
+                    : 'Needs shell integration (Sessions, below).'}
+                  checked={settings.notifications.commands}
+                  onChange={(v) => update({ notifications: { commands: v } })}
+                />
+                <label className="setting-row">
+                  <span>When it ran for at least</span>
+                  <select value={settings.notifications.minSeconds} disabled={!settings.notifications.commands} onChange={(e) => update({ notifications: { minSeconds: Number(e.target.value) } })}>
+                    {[...new Set([10, 30, 60, 300, 900, settings.notifications.minSeconds])].map((s) => <option key={s} value={s}>{s < 60 ? `${s} seconds` : s === 60 ? '1 minute' : `${s / 60} minutes`}</option>)}
+                  </select>
+                </label>
                 <h3 className="setting-heading">Screensaver</h3>
                 <label className="setting-row">
                   <span>Screensaver<small>Covers the window after a time without typing. Any key or click brings the sessions back; that key is not sent to the shell. It is not a lock.</small></span>

@@ -46,3 +46,24 @@ Each phase ships complete pieces. Struck-through items are built; the rest is op
    packaged Linux release (~~AppImage and deb builds~~ built 25 December 2026; ~~updates from GitHub Releases~~ and ~~the release workflow~~ built 26 December 2026; ~~the first release, 0.1.0~~ published 26 December 2026; signing the macOS and Windows builds is next); ~~macOS and
    Windows builds from the same code~~ built 25 December 2026, to be tried on those systems; an outside security
    review before the service opens to the public.
+7. **Start something, walk away (chosen 2 January 2027)**: ~~a notification on the computer when a long command ends
+   ([RFC 0003](rfcs/0003-terminal-workspace.md))~~ built 2 January 2027; then the same on a phone, through web push with
+   a message the server cannot read ([RFC 0009](rfcs/0009-sync-and-sessions-across-devices.md)); then following and
+   approving agents from the web client ([RFC 0008](rfcs/0008-ai-assistant-agents-and-mcp.md)).
+
+## Ideas, not decided
+
+Proposed on 2 January 2027. None is agreed; each gets its rules in the RFC named (or a new one) before it is built.
+
+| Idea | RFC |
+| --- | --- |
+| A git worktree per agent, so several work on one repository at once and their diffs can be compared | 0008, 0007 |
+| Runbooks: commands from history saved as a named, synced list with blanks to fill in, run step by step and stopped at the first failure | new |
+| A command palette for actions, tabs, workspaces, SSH hosts and past commands | 0003 |
+| Output actions: jump between commands, copy one command's output, fold long output | 0006 |
+| File paths in output that open the editor at the line | 0003 |
+| A ports panel: which tab listens on which port, with open and stop | 0003 |
+| Images in the terminal | 0003 |
+| Session replay: record, move through it by command, export with secrets masked | new |
+| A production guard: marked hosts get a red frame and ask before destructive commands | 0003, 0010 |
+| Typing in several panes at once | 0003 |

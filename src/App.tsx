@@ -481,6 +481,13 @@ export default function App() {
           }
           return tools
         })
+      } else if (event.t === 'show-session') {
+        // a notice about a finished command was clicked (RFC 0003)
+        const owner = tabsRef.current.find((t) => t.panes.includes(event.id))
+        if (owner) {
+          setActiveTab(owner.id)
+          setFocusedPane(event.id)
+        }
       } else if (event.t === 'agents') {
         setAgentsWaiting(event.status.pending)
       } else if (event.t === 'host-disconnected') {

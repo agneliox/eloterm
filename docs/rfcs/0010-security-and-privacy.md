@@ -2,7 +2,7 @@
 
 - **Status**: Accepted; built in part (25 December 2026)
 - **Module**: Cross-cutting: secrets, data leaving the device, AI permissions
-- **Updated**: 27 December 2026 (updates download only after Download; the .deb asks for the password)
+- **Updated**: 2 January 2027 (notices for finished commands mask secrets and skip private tabs)
 
 ## 1. Summary
 
@@ -18,7 +18,8 @@ other RFCs point to; the window's own rules are in [RFC 0002](0002-architecture-
   keychain on macOS, DPAPI for the person's account on Windows), never in
   settings files, history, logs or sync.
 - Secret filters (patterns for tokens, keys, `password=`, private key blocks) are applied before anything is saved to
-  history (RFC 0006), sent to AI (RFC 0008) or synced (RFC 0009). Matches are masked.
+  history (RFC 0006), sent to AI (RFC 0008) or synced (RFC 0009), and before a command is shown in a system
+  notification (RFC 0003), which can appear on a locked screen. Matches are masked.
 
 **Data leaving the device**: nothing leaves without the person turning it on, and they can see what leaves.
 
@@ -32,7 +33,7 @@ other RFCs point to; the window's own rules are in [RFC 0002](0002-architecture-
 | Usage statistics and crash reports | Only if the person opts in | Eloterm, without commands, paths or output |
 
 - Before AI receives terminal output, the person can see exactly what will be sent. A tab can be marked **No AI**.
-- Private tabs record no history and share at most their folder with AI.
+- Private tabs record no history, share at most their folder with AI and send no notifications about their commands.
 
 **AI and agents acting**
 

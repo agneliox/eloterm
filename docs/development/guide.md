@@ -168,7 +168,9 @@ server with a real MCP client; `tests/sandbox.test.cjs` checks the agent sandbox
 narrow-layout rules, and is skipped without a display (it uses XWayland when `DISPLAY` is set, so it also works
 while the screen is locked); `tests/reconnect.test.cjs` replaces the host under the real window and checks that each pane
 gets a new shell that can be typed in; `tests/marks.test.cjs` checks in the real window that command marks keep to the
-right edge, scroll away with their lines and do not show over a full-screen program;
+right edge, scroll away with their lines and do not show over a full-screen program; `tests/command-notices.test.cjs`
+checks notices for finished commands against a stand-in notification service on a private D-Bus (Linux, with
+`dbus-run-session` and Python's `gi`);
 `tests/zsh.test.cjs` and `tests/fish.test.cjs` check the Zsh and Fish integrations and are skipped when the shell is
 not installed (`ELOTERM_TEST_FISH` names an unpacked Fish; it may also need `LD_LIBRARY_PATH` for its libraries). Without installing Zsh, an
 unpacked Debian package works (`apt-get download zsh`, then `dpkg -x zsh_*.deb <folder>`):

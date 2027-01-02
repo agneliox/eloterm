@@ -3,7 +3,7 @@
 - **Status**: Accepted; built with real shells (25 December 2026)
 - **Module**: Terminal workspace (tabs, panes, process panel, status bar, shortcuts)
 - **Needs**: RFC 0002 (the Eloterm host and its pseudo-terminals)
-- **Updated**: 31 December 2026 (panes get new shells when the host is replaced; what a pane says when typing fails)
+- **Updated**: 2 January 2027 (a notification when a long command ends out of sight)
 
 ## 1. Summary
 
@@ -86,6 +86,17 @@ All other keys go to the shell.
   shells ended with it: each pane gets a new shell in its place, folder and profile, and a note says so.
 - A pane says **Another device is typing · type to take control** only while another device has control of its session
   (RFC 0009); typing takes it back. When what was typed did not reach the shell, it says **Not connected** instead.
+- **Notices for finished commands** (Settings → General → **Notifications**): when a command that ran for at least 30
+  seconds ends and the person is not looking at its terminal (Eloterm is not the focused window, or another tab is
+  open), a system notification says how it ended: *Finished: npm run build*, *Took 2 min 5 s in shell 1.*, or *Failed:
+  npm test*, *Exit code 1 after 42 s in shell 1.* Clicking it brings Eloterm forward and opens that tab and pane.
+  - On unless turned off; the time can be 10 or 30 seconds, or 1, 5 or 15 minutes. Both are kept on this device and do
+    not sync.
+  - Secrets in the command are masked (RFC 0010). A command kept out of history (typed with a leading space) is
+    announced without its text.
+  - Private tabs never notify. Neither do the built-in agent's own terminals, which ask for the person themselves (RFC 0008).
+  - It needs shell integration (RFC 0006), and the window must be open or minimised: the notice comes from the app, not
+    from the host.
 - Output is announced to screen readers by xterm.js's own accessibility layer.
 
 ## 3. Implementation
@@ -129,6 +140,13 @@ All other keys go to the shell.
   device typing. `tests/reconnect.test.cjs` replaces the host under the real window and types into the new shell;
   `tests/host.test.cjs` covers the large paste and the event sent when the device in control leaves.
 
+- *Built (2 January 2027):* notices for finished commands on this computer. Checked with
+  `tests/command-notices.unit.test.cjs` (which commands, the wording, masking, when the person is looking) and
+  `tests/command-notices.test.cjs` (the real window on a private D-Bus with a stand-in notification service: a command
+  failing in another tab is announced, a click opens its tab, a private session stays silent). *Not yet:* commands in
+  tabs of other machines (RFC 0009); notices on a phone, which need web push with a message the server cannot read;
+  tried on macOS and Windows.
+
 **Where the code lives**
 
 - Window and workspace state (`src/App.tsx`): tabs, panes, side panel, shortcuts, saved layout.
@@ -143,6 +161,8 @@ All other keys go to the shell.
   right-click menu, copy and paste, Linux's primary selection.
 - Right-click menu (`electron/lib/terminal-menu.cjs`), shown by `app:popup-menu` in `electron/main.cjs`; the clipboard
   calls `clipboard:read-text` and `clipboard:write` there; `copyText` in `src/bus.ts` for the window's Copy buttons.
+- Notices for finished commands (`electron/features/command-notices.cjs`); the click reaches the window as the
+  `show-session` event (`src/App.tsx`).
 - Processes panel (`src/components/ProcessPanel.tsx`), status bar (`src/components/StatusBar.tsx`).
 - Session figures from `/proc`, from `ps` on macOS and PowerShell on Windows (`electron/lib/procstats.cjs`, RFC 0002); sessions and scrollback (`electron/host/`).
 - Styles (`src/App.css`).
@@ -172,6 +192,9 @@ All other keys go to the shell.
 | The mouse belongs to programs that ask for it (26 December 2026) | vim, htop and tmux read right and middle clicks; taking them would break those programs. Shift+right-click opens the menu anyway, as in other terminals. |
 | The folder comes from the shell when it reports one, otherwise from the system (25 December 2026) | Shell integration reports the folder with each prompt, which also works over SSH. Without it, the host reads the shell's current folder from the system at each sample; before, the starting folder stuck after the first `cd`, so the status bar and the Changes panel showed the wrong folder. |
 | Panes of a replaced host reopen by themselves (31 December 2026) | Their shells cannot come back, and a pane with no shell cannot be used or closed. New shells in the same splits and folders keep the person's place; a note says the old ones ended. |
+| Long commands announce their end, on by default (2 January 2027) | People start a build and go elsewhere. Nothing leaves the device, and it only speaks when the terminal is out of sight, so it starts on. Thirty seconds keeps quick commands quiet. |
+| The main process decides and sends the notice (2 January 2027) | It has the host's events, the secret filters, the window's focus and the saved layout, so the page needs no new call. |
+| The command goes in the title (2 January 2027) | Some Linux desktops read the body as markup, which would garble a command such as `a && b < c`; titles are plain text. |
 
 ## 5. Open questions
 
