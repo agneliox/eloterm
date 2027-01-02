@@ -3,11 +3,16 @@
 // allow this browser the first time; both screens show fingerprints to compare. Scanning the machine's pairing QR code
 // does both steps at once: it signs this browser in and lets it in, once.
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Bell, Unplug } from 'lucide-react'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import { darkTerminal, terminalFont } from '../theme'
 import { b64, fingerprint, keyTag, loadIdentity, nonce, pairProof, pkceChallenge, random, sessionChannel } from './e2e'
+import { AgentsView } from './Agents'
+import { Notices } from './Notices'
+import { forgetPush } from './push'
+import { useAgents } from './useAgents'
 import type { SessionInfo } from '../types'
 
 type Host = { id: string; name: string }
@@ -21,6 +26,21 @@ const PAIRING: Pairing | null = (() => {
   history.replaceState(null, '', location.pathname + location.search)
   return match ? { link: match[1], hostId: match[2], secret: match[3], hostKey: match[4] } : null
 })()
+
+// A notice opens /web/#open=<machine>.<terminal> (RFC 0009); the same two ids arrive as a message when the page is open.
+type Target = { host: string; session: string | null }
+function parseTarget(text: string): Target | null {
+  const match = /^([\w-]+)(?:\.([\w-]+))?$/.exec(text)
+  return match && { host: match[1], session: match[2] ?? null }
+}
+const OPENED: Target | null = (() => {
+  if (!location.hash.startsWith('#open=')) return null
+  const target = parseTarget(location.hash.slice(6))
+  history.replaceState(null, '', location.pathname + location.search)
+  return target
+})()
+
+const AGENTS = 'agents' // stands where a terminal's id would: the list of agents (RFC 0008)
 
 function deviceName() {
   const ua = navigator.userAgent
@@ -188,13 +208,13 @@ function TerminalView({ connection, session }: { connection: Connection; session
       }
     })
     const onResize = () => fit.fit()
-    window.addEventListener('resize', onResize)
-    window.visualViewport?.addEventListener('resize', onResize) // the phone keyboard opening or closing
+    // the window, the phone keyboard opening or closing, and the notifications panel all change its box
+    const watch = new ResizeObserver(onResize)
+    watch.observe(ref.current!)
     return () => {
       off()
       input.dispose()
-      window.removeEventListener('resize', onResize)
-      window.visualViewport?.removeEventListener('resize', onResize)
+      watch.disconnect()
       connection.request({ t: 'detach', id: session.id }).catch(() => {})
       term.dispose()
     }
@@ -229,6 +249,9 @@ export function WebApp() {
   const [state, setState] = useState<{ phase: string; hostFingerprint?: string; myFingerprint?: string; message?: string } | null>(null)
   const [sessions, setSessions] = useState<SessionInfo[]>([])
   const [active, setActive] = useState<string | null>(null)
+  const [machine, setMachine] = useState<Host | null>(null)
+  const [notices, setNotices] = useState(false)
+  const agents = useAgents(connection?.request ?? null, connection?.onEvent ?? null)
 
   useEffect(() => {
     finishSignIn().then(() => setSignedIn(Boolean(localStorage.getItem('orbit.token')))).catch((e: Error) => setError(e.message))
@@ -243,19 +266,52 @@ export function WebApp() {
     if (signedIn) void Promise.resolve().then(loadHosts)
   }, [signedIn, loadHosts])
 
-  const open = useCallback(async (host: Host, pairing?: Pairing | null) => {
+  const open = useCallback(async (host: Host, pairing?: Pairing | null, session?: string | null) => {
     setError(null)
     try {
       const c = await connect(host, setState, pairing)
       setConnection(c)
+      setMachine(host)
       const list = await c.request<SessionInfo[]>({ t: 'list' })
       setSessions(list)
-      setActive(list[0]?.id ?? null)
+      setActive(session === AGENTS ? AGENTS : (list.find((s) => s.id === session) ?? list[0])?.id ?? null)
       c.onEvent((e) => { if (e.t === 'sessions') setSessions(e.sessions as SessionInfo[]) })
     } catch (e) {
       setError((e as Error).message)
     }
   }, [])
+
+  // A notice was tapped: show its terminal, on the machine it came from.
+  const show = useCallback((target: Target) => {
+    if (connection && machine?.id === target.host) {
+      if (target.session && (target.session === AGENTS || sessions.some((s) => s.id === target.session))) setActive(target.session)
+      return
+    }
+    connection?.close()
+    setConnection(null)
+    api<Host[]>('GET', '/hosts').then((list) => {
+      setHosts(list)
+      const host = list.find((h) => h.id === target.host)
+      if (host) return open(host, null, target.session)
+      setError('That machine is not sharing its terminals now.')
+    }).catch((e: Error) => setError(e.message))
+  }, [connection, machine, sessions, open])
+
+  const opened = useRef(false)
+  useEffect(() => {
+    if (!OPENED || !signedIn || opened.current) return
+    opened.current = true
+    void Promise.resolve(OPENED).then(show)
+  }, [signedIn, show])
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      const target = typeof event.data?.open === 'string' ? parseTarget(event.data.open) : null
+      if (target) show(target)
+    }
+    navigator.serviceWorker?.addEventListener('message', onMessage)
+    return () => navigator.serviceWorker?.removeEventListener('message', onMessage)
+  }, [show])
 
   // Scanned the pairing QR code: sign in with its one-time link unless already in that account, then open the machine.
   const paired = useRef(false)
@@ -312,22 +368,27 @@ export function WebApp() {
         {error && <p className="web-error">{error}</p>}
         <div className="web-row">
           <button className="text-button" onClick={loadHosts}>Refresh</button>
-          <button className="text-button" onClick={() => api('POST', '/auth/signout').finally(() => { localStorage.removeItem('orbit.token'); setSignedIn(false) })}>Sign out</button>
+          <button className="text-button" onClick={() => forgetPush().catch(() => {}).then(() => api('POST', '/auth/signout')).finally(() => { localStorage.removeItem('orbit.token'); setSignedIn(false) })}>Sign out</button>
         </div>
       </main>
     )
   }
 
   const session = sessions.find((s) => s.id === active)
+  const waiting = agents.listing?.agents.filter((a) => a.status === 'waiting').length ?? 0
   return (
     <main className="web-app">
       <nav className="web-tabs">
-        {sessions.map((s) => <button key={s.id} className={s.id === active ? 'active' : ''} onClick={() => setActive(s.id)}>{s.name}</button>)}
-        <span className="web-spacer" />
+        <div className="web-tab-list">
+          <button className={active === AGENTS ? 'active' : ''} onClick={() => setActive(AGENTS)}>Agents{waiting > 0 && <span className="web-count" aria-label={`${waiting} waiting for you`}>{waiting}</span>}</button>
+          {sessions.map((s) => <button key={s.id} className={s.id === active ? 'active' : ''} onClick={() => setActive(s.id)}>{s.name}</button>)}
+        </div>
         <span className="web-note">End-to-end encrypted · <code>{state?.hostFingerprint}</code></span>
-        <button className="text-button" onClick={() => { connection.close(); setConnection(null); setSessions([]) }}>Disconnect</button>
+        <button className="text-button web-action" aria-label="Notifications" title="Notifications" aria-expanded={notices} onClick={() => setNotices(!notices)}><Bell size={16} aria-hidden="true" /><span>Notifications</span></button>
+        <button className="text-button web-action" aria-label="Disconnect" title="Disconnect" onClick={() => { connection.close(); setConnection(null); setSessions([]); setNotices(false) }}><Unplug size={16} aria-hidden="true" /><span>Disconnect</span></button>
       </nav>
-      {session ? <TerminalView key={session.id} connection={connection} session={session} /> : <p className="web-center">No shared sessions on this machine.</p>}
+      {notices && <Notices request={connection.request} machine={machine?.name ?? 'this machine'} onClose={() => setNotices(false)} />}
+      {active === AGENTS ? <AgentsView {...agents} request={connection.request} machine={machine?.name ?? 'this machine'} sessions={sessions.map((s) => s.id)} onTerminal={setActive} /> : session ? <TerminalView key={session.id} connection={connection} session={session} /> : <p className="web-center">No shared sessions on this machine.</p>}
     </main>
   )
 }

@@ -3,7 +3,7 @@
 - **Status**: Accepted; built (25 December 2026)
 - **Module**: Eloterm service (sync, continuing sessions on another device)
 - **Needs**: RFC 0005 (an account), RFC 0006 (history), RFC 0010 (encryption)
-- **Updated**: 27 December 2026 (a landing page at the server's address)
+- **Updated**: 2 January 2027 (notices on the phone; following agents from it)
 
 ## 1. Summary
 
@@ -41,6 +41,18 @@ A running shell lives on one machine. "Continue on another device" means reachin
   without the Allow step. It lasts five minutes, works once, and holds a secret the server never sees, and a hash of
   the machine's key, so neither a dishonest relay nor another machine can stand in for either side.
 - Two devices can view the same session; one types at a time.
+- **Notices on the phone**: an approved device can ask to be told when a long command ends (the same commands, wording
+  and minimum time as on the computer, RFC 0003) and, when it may follow agents (RFC 0008), when one needs the person,
+  finishes or fails.
+  - Only while the person is **away**: two minutes without the keyboard or mouse, a locked screen, or no Eloterm window
+    open. A notice waits for that; using the computer after the command ended drops it. An agent's question is kept
+    until it is answered.
+  - The computer sends it **straight to the phone's push service** (Google, Apple, Mozilla or Microsoft), encrypted for
+    that browser. The Eloterm server takes no part and learns nothing; the push service sees when a notice is sent, the
+    computer's network address and a padded size, never the text.
+  - Turned on from the phone, per machine, with **Send a test** and **Turn off**. Removing the device on the computer ends
+    its notices. Secrets are masked, as the text can appear on a lock screen; private tabs never notify.
+  - Tapping a notice opens that terminal, or the list of agents.
 
 **Other devices** need a client: the React interface can run in a browser as well as in Electron, so a **web client**
 (and later phones and tablets) is possible with the same code ([RFC 0002](0002-architecture-and-technology.md)).
@@ -112,6 +124,19 @@ A running shell lives on one machine. "Continue on another device" means reachin
   gone from the address bar, and the same QR code is refused a second time). The QR code in the screenshot decodes
   (QR version 8, 148 characters with the test server's address).
 
+- *Built (2 January 2027):* notices on the phone. The web client's service worker makes the push address; the address, its
+  keys and the key pair that signs for it (VAPID, made in the browser) reach each machine through the end-to-end
+  encrypted channel (`push:subscribe`) and are kept with the approved device in the host's configuration. The host
+  encrypts with RFC 8291 and signs with RFC 8292, using Node's own cryptography. It contacts only the browsers' known push
+  services, never another address a device names. While a notice waits, the host asks the window every ten seconds how
+  long the computer has been idle; on GNOME that comes from the desktop itself, because Electron's figure stays at zero
+  under Wayland. The web client can be added to a phone's home screen (`public/web.webmanifest`).
+- Checked by `tests/phone-notices.unit.test.cjs` (the example in RFC 8291 byte for byte, the signature, refused
+  addresses, when the person is away, the service worker), `tests/remote.test.cjs`, and `tests/web.e2e.cjs` flow D: real
+  Chrome received a test and a failed command's notice through Google's push service. *Not yet:* tried on a real phone;
+  iPhone and iPad (only from the Home Screen, where the person signs in again); away detection on Linux desktops other
+  than GNOME, where Electron's figure is used.
+
 *Not yet:* cloud workspaces (only if wanted, see open questions); phone apps.
 
 **Where the code lives**
@@ -126,6 +151,10 @@ A running shell lives on one machine. "Continue on another device" means reachin
 - Pairing by QR code: `remote:pair-start` and the proof check in `electron/host/remote.cjs`, `sync:pair-device` in
   `electron/features/sync.cjs`, the QR code in `src/components/QrCode.tsx`, the `#pair=` handling in
   `src/web/WebApp.tsx` and `pairProof`/`keyTag` in `src/web/e2e.ts`.
+- Notices on the phone: `electron/host/phone-notices.cjs` (when), `electron/lib/push.cjs` (encryption and sending),
+  `electron/lib/command-notice.cjs` (wording), `electron/lib/idle.cjs`; in the browser `src/web/push.ts`,
+  `src/web/Notices.tsx` and `public/web-sw.js`.
+- Agents from another device: RFC 0008.
 - Window: `src/components/AccountPanel.tsx`; phone layout in `src/web/WebApp.tsx` and `src/web/web.css`.
 - Tests: `tests/service.unit.test.cjs` (sync between devices, pairing, recovery, the server sees only ciphertext) and
   `tests/remote.test.cjs` (a real host, the relay and a second device: approval, private tabs, typing, refused requests,
@@ -155,6 +184,9 @@ A running shell lives on one machine. "Continue on another device" means reachin
 | A pairing QR code stands for Allow, once (25 December 2026) | Comparing fingerprints on a phone is the step people skip. Scanning a code shown on the machine proves the phone was in front of it; the proof binds the phone's own key, so the relay can neither forge it nor reuse it for another key, and the key tag lets the phone check the machine in return. Anything that does not prove it falls back to Allow or Deny, so a failed pairing never lets anyone in. |
 | Extensions sync as a list, their code does not (26 December 2026) | The extensions installed from Open VSX and their settings travel with the encrypted settings; each device downloads an extension only when the person chooses it there ([RFC 0011](0011-vs-code-extensions.md)). Code from a file never syncs. |
 | A landing page at `/` that is a small terminal (27 December 2026) | The server's address used to redirect to the web client. It now shows a page you type commands into: install, features, the four themes, the three screensavers (rain, a warp starfield, a drifting clock) and home, signed with a pixel heart. It is one HTML file with one inline script, allowed by its hash; it loads nothing from other sites and sends nothing back. The web client stays at `/web/`. |
+| The computer sends notices itself, not the Eloterm server (2 January 2027) | The address and keys already have an encrypted way to the computer, so the server need not know who gets notices, or when. It also works with any self-hosted server unchanged. |
+| The browser makes the signing key and shares it with the person's machines (2 January 2027) | A browser keeps one push subscription per site, tied to one key; one key per machine would let only one machine send. |
+| A phone is told only when the person is away (2 January 2027) | At the computer, the desktop notification already says it; two for everything would teach people to ignore both. |
 
 ## 5. Open questions
 

@@ -91,6 +91,9 @@ export function AssistantPanel({ settings, tab, sessionId, cwd, lastFailure, see
       setAgent((a) => (a && a.id === event.agentId ? { ...a, approval: { approvalId: event.approvalId, kind: event.kind, detail: event.detail, reason: event.reason } } : a))
       onAttention()
       if (!document.hasFocus()) bridge.app.notify('The agent is waiting for you', event.detail.slice(0, 120))
+    } else if (event.type === 'agent-decided') {
+      // answered here or from another device (RFC 0008)
+      setAgent((a) => (a && a.id === event.agentId && a.approval?.approvalId === event.approvalId ? { ...a, approval: null } : a))
     } else if (event.type === 'agent-done') {
       setAgent((a) => (a && a.id === event.agentId ? { ...a, done: event.summary, approval: null } : a))
     } else if (event.type === 'agent-error') {
@@ -169,7 +172,8 @@ export function AssistantPanel({ settings, tab, sessionId, cwd, lastFailure, see
   const decide = async (decision: 'run' | 'skip' | 'always') => {
     if (!agent?.approval) return
     await bridge.ai.approve(agent.id, agent.approval.approvalId, decision)
-    setAgent((a) => (a ? { ...a, approval: null } : a))
+    // a next question may have arrived already: clear only the one answered
+    setAgent((a) => (a && a.approval?.approvalId === agent.approval?.approvalId ? { ...a, approval: null } : a))
   }
 
   const header = (

@@ -3,6 +3,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const paths = require('./paths.cjs')
+const { noticeSeconds } = require('./command-notice.cjs')
 
 // Eloterm's test server (docs/operations/server.md); a self-hosted one is set in Settings → General.
 const SERVER = 'https://terminal.nkuvu.com'
@@ -82,6 +83,7 @@ function hostConfig(values) {
     history: values.history.enabled,
     secretAction: values.history.secretAction,
     keepFailedOutput: values.history.keepFailedOutput,
+    noticeSeconds: noticeSeconds(values), // for notices on the person's phone (RFC 0009)
   }
 }
 

@@ -141,6 +141,12 @@ npm run vscode:package
 16. **VS Code**: run the extension (above), answer **Record** when it asks, run a command in VS Code's terminal, then
     Ctrl+Alt+R: it is in the history, here and in the desktop app's Ctrl+R. With a session running in the app, **Eloterm:
     Attach to session** opens it as a VS Code terminal tab ([RFC 0012](../rfcs/0012-eloterm-for-vs-code.md)).
+17. **Notices on another device**, with live sessions on: in the web client, open this machine, press **Notifications**,
+    turn them on and **Send a test**. Run `sleep 40` in Eloterm, then lock the screen: the notice arrives when it ends
+    ([RFC 0009](../rfcs/0009-sync-and-sessions-across-devices.md)).
+18. **Agents from another device**: in **Account**, turn on **Let the devices allowed below follow AI agents and answer
+    them**, start an agent in the Assistant, and answer it from **Agents** in the web client
+    ([RFC 0008](../rfcs/0008-ai-assistant-agents-and-mcp.md)).
 
 ## 4. Checks
 
@@ -211,7 +217,8 @@ folders, so your own VS Code is not touched, and it is not part of `npm test`:
 npm run test:vscode
 ```
 
-After changing sign-in, the relay or the web client, run the end-to-end test. It needs a display, Chrome or Chromium
+After changing sign-in, the relay or the web client, run the end-to-end test. On Linux it draws off screen, so you
+can keep working; elsewhere leave its windows alone. It needs Chrome or Chromium
 (`CHROME` names another binary) and `npm run build`; it is not part of `npm test`:
 
 ```bash
@@ -232,6 +239,11 @@ virtual passkey authenticator). It goes through both ways of signing in and open
 3. **QR code**: the second app shows **Pair a phone with a QR code**; the browser, its storage cleared like a new phone,
    opens the address in the code. It is signed in and let in without a passkey or **Allow**, a command runs, the
    secret is gone from the address bar, and the same QR code is refused a second time.
+4. **Notices**: that browser turns notifications on and gets a test, then the notice of a command that failed while the
+   computer was idle (a stand-in `gdbus` says so); opening it shows that terminal. The notices go through the browser's
+   real push service, so this part needs the internet.
+5. **Agents**: an agent with a stand-in model asks for two steps; the browser, at phone size, allows one, skips the other
+   and reads the change.
 
 It also checks that the web terminal fits the page. At the end it deletes the test account and stops the apps and their
 hosts. Screenshots of each step are in the temporary folder it prints. To test a deployed server instead (it makes a

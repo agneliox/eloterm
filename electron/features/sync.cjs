@@ -452,6 +452,7 @@ function register({ ipcMain, settings, keychain, host, send, features, getHistor
     if (enabled && !status.signedIn) throw new Error('Sign in first: sharing sessions needs an Eloterm account.')
     return remote('remote:configure', { enabled: Boolean(enabled), server: account.server(), deviceId: status.deviceId, token: enabled ? await account.token() : undefined })
   })
+  ipcMain.handle('sync:set-agent-control', (_event, enabled) => remote('remote:agents', { enabled: enabled === true }))
   ipcMain.handle('sync:approve-viewer', (_event, id) => remote('remote:approve', { id: String(id) }))
   ipcMain.handle('sync:deny-viewer', (_event, id) => remote('remote:deny', { id: String(id) }))
   ipcMain.handle('sync:revoke-viewer', (_event, id) => remote('remote:revoke', { id: String(id) }))

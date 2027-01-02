@@ -197,10 +197,24 @@ export type AiEvent =
   | { type: 'error'; requestId: string; message: string }
   | { type: 'agent-step'; agentId: string; step: AgentStep }
   | { type: 'agent-approval'; agentId: string; approvalId: string; kind: 'command' | 'tool'; detail: string; reason: string }
+  | { type: 'agent-decided'; agentId: string; approvalId: string }
   | { type: 'agent-done'; agentId: string; summary: string }
   | { type: 'agent-error'; agentId: string; message: string }
 
 export type AgentStep = { kind: 'thought' | 'command' | 'result' | 'tool' | 'skipped'; text: string; exitCode?: number | null }
+
+// An agent as the person's other devices see it (RFC 0008, RFC 0009).
+export type RemoteAgent = {
+  id: string
+  sessionId: string
+  goal: string
+  cwd: string
+  startedAt: number
+  status: 'working' | 'waiting' | 'done' | 'error'
+  approval: { approvalId: string; kind: 'command' | 'tool'; detail: string; reason: string } | null
+  steps: AgentStep[]
+  summary: string | null
+}
 
 // One past agent from the log, for replaying (RFC 0008).
 export type AgentRun = {
@@ -236,11 +250,12 @@ export type SyncStatus = {
 
 export type RemoteStatus = {
   enabled: boolean
+  agents?: boolean // approved devices may follow and answer agents (RFC 0008)
   connected: boolean
   hostId: string | null
   fingerprint: string | null
   error: string | null
-  viewers: { id: string; name: string; approved: boolean; fingerprint: string; attached?: boolean }[]
+  viewers: { id: string; name: string; approved: boolean; fingerprint: string; notices?: boolean; attached?: boolean }[]
   pending: { id: string; name: string; fingerprint: string; keyChanged?: boolean }[]
   pairing?: { expiresAt: number } | null // a pairing QR code is shown (RFC 0009)
   paired?: { id: string; name: string; at: number } | null // the last device that came in with it
@@ -381,6 +396,7 @@ export type ElotermBridge = {
     pairDevice: () => Promise<{ url: string; expiresAt: number }>
     cancelPairing: () => Promise<RemoteStatus>
     setRemote: (enabled: boolean) => Promise<RemoteStatus>
+    setAgentControl: (enabled: boolean) => Promise<RemoteStatus>
     approveViewer: (id: string) => Promise<RemoteStatus>
     denyViewer: (id: string) => Promise<RemoteStatus>
     revokeViewer: (id: string) => Promise<RemoteStatus>

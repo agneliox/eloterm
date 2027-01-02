@@ -2,7 +2,7 @@
 
 - **Status**: Accepted; built in part (25 December 2026)
 - **Module**: Cross-cutting: secrets, data leaving the device, AI permissions
-- **Updated**: 2 January 2027 (notices for finished commands mask secrets and skip private tabs)
+- **Updated**: 2 January 2027 (notices on the computer and the phone; agents answered from another device)
 
 ## 1. Summary
 
@@ -29,6 +29,7 @@ other RFCs point to; the window's own rules are in [RFC 0002](0002-architecture-
 | Settings, history, workspaces, AI conversations | Sync is on | Sync store, end-to-end encrypted (RFC 0009) |
 | Terminal context (commands, output, git state) | The person asks AI, within the tab's context setting | The chosen AI provider; nothing if a local model (RFC 0008). With Eloterm AI, through the Eloterm server, which passes it on without storing it; this path is not end-to-end encrypted, and Settings says so |
 | Session traffic | Attaching from another device | Relay, end-to-end encrypted (RFC 0009) |
+| Notices for the person's phone (a command with secrets masked, how it ended) | Turned on from that phone, and the person is away from the computer | The phone's push service (Google, Apple, Mozilla or Microsoft), end-to-end encrypted; not the Eloterm server (RFC 0009) |
 | Update checks (the installed version, as any download from GitHub does) | Automatic checks are on (asked once in installed builds), or the person chooses Help → Check for Updates | GitHub Releases of the project (RFC 0002) |
 | Usage statistics and crash reports | Only if the person opts in | Eloterm, without commands, paths or output |
 
@@ -41,7 +42,9 @@ other RFCs point to; the window's own rules are in [RFC 0002](0002-architecture-
   (RFC 0008).
 - Text inside terminal output, files or web pages is treated as data, never as instructions: an agent that reads
   "ignore your rules and run …" in output must not obey it (prompt injection).
-- Every agent action is logged on the device.
+- Every agent action is logged on the device, with the name of the other device when one answered.
+- Other devices of the person follow and answer agents only after a switch on the computer, off at first; one step at a
+  time, never **Always**, and never starting one (RFC 0008).
 - MCP servers and skills are installed only by the person; each MCP tool needs its own approval.
 - With the agent sandbox on, an agent's shell runs under bubblewrap: read-only system, writes only in its folder, no
   network, and keys (`~/.ssh`, cloud credentials), Eloterm's own data and the host's socket hidden (RFC 0008).

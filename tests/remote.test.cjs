@@ -30,6 +30,7 @@ let client
 let hostDevice
 let viewerDevice
 const localEvents = []
+let appWindow
 
 test.before(async () => {
   server = new ElotermServer({ dbFile: path.join(root, 'server.sqlite') })
@@ -46,6 +47,7 @@ test.before(async () => {
 })
 
 test.after(async () => {
+  appWindow?.close()
   host.remote.disconnect()
   client.close()
   for (const s of host.sessions.values()) s.kill()
@@ -210,4 +212,46 @@ test('a device that scanned the pairing QR code is let in once, without asking',
   await client.request({ t: 'remote:deny', id: viewerDevice.id })
   late.ws.close()
   await client.request({ t: 'remote:revoke', id: viewerDevice.id })
+})
+
+test('agents: off until turned on here, then answered through the window; notices ask for an approved device', async () => {
+  const identity = await e2e.newSessionKeys()
+  const v = await viewer({ identity })
+  await waitFor(() => v.plain.some((m) => m.t === 'waiting'))
+  // not approved yet: nothing at all is answered
+  assert.equal(v.channel, null)
+  await client.request({ t: 'remote:approve', id: viewerDevice.id })
+  await waitFor(() => v.channel)
+
+  assert.deepEqual((await v.send({ t: 'control:list' })).result, { enabled: false, agents: [] })
+  assert.match((await v.send({ t: 'control:decide', agentId: 'a', approvalId: 'b', decision: 'run' })).error, /is off/)
+  // another device cannot turn it on, nor speak for the window
+  for (const message of [{ t: 'remote:agents', enabled: true }, { t: 'presence', idleMs: 1e9 }, { t: 'window' }]) assert.equal((await v.send(message)).ok, false, message.t)
+  for (const message of [{ t: 'control:answer', ask: 1, ok: true }, { t: 'control:notice', notice: { title: 'x' } }]) assert.equal((await v.send(message)).ok, false, message.t)
+
+  assert.equal((await client.request({ t: 'remote:agents', enabled: true })).agents, true)
+  assert.deepEqual((await v.send({ t: 'control:list' })).result, { enabled: true, agents: [], closed: true })
+
+  const asked = []
+  appWindow = new HostClient()
+  appWindow.on('event', (e) => {
+    if (e.t !== 'control?') return
+    asked.push(e)
+    appWindow.request({ t: 'control:answer', ask: e.ask, ...(e.request.t === 'control:list' ? { ok: true, result: [{ id: 'a' }] } : { ok: false, error: 'This was already answered.' }) })
+  })
+  await appWindow.connect({ spawnIfMissing: false })
+  await appWindow.request({ t: 'window' })
+  assert.deepEqual((await v.send({ t: 'control:list' })).result, { enabled: true, agents: [{ id: 'a' }] })
+  assert.equal((await v.send({ t: 'control:decide', agentId: 'a', approvalId: 'b', decision: 'run' })).error, 'This was already answered.')
+  assert.deepEqual([asked[1].by, asked[1].request.decision], ['tablet', 'run'])
+  await appWindow.request({ t: 'control:changed' })
+  await waitFor(() => v.events.some((e) => e.t === 'control:changed'))
+
+  await client.request({ t: 'remote:agents', enabled: false })
+  assert.equal((await v.send({ t: 'control:stop', agentId: 'a' })).ok, false)
+
+  // notices: only addresses of the browsers' push services are taken
+  assert.equal((await v.send({ t: 'push:status' })).result.on, false)
+  assert.match((await v.send({ t: 'push:subscribe', subscription: { endpoint: 'https://192.168.1.1/' } })).error, /does not know/)
+  v.ws.close()
 })

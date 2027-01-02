@@ -531,7 +531,7 @@ ${list.length ? list.map((x) => `<button name="provider" value="${escapeHtml(x.i
     if (!resolved.startsWith(path.resolve(this.webDir) + path.sep)) return this.json(res, 404, { error: 'Not found.' })
     fs.readFile(resolved, (error, data) => {
       if (error) return this.json(res, 404, { error: 'Not found. Build the web client with npm run build.' })
-      const type = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' }[path.extname(resolved)] || 'application/octet-stream'
+      const type = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' }[path.extname(resolved)] || 'application/octet-stream'
       res.writeHead(200, { 'content-type': type })
       res.end(data)
     })

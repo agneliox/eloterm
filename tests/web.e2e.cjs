@@ -10,6 +10,10 @@
 // Flow B: a second app signs in with a code entered on the server's /device page (passkey there), and the same again.
 // Flow C: a new phone (the browser with nothing stored) opens the second app's pairing QR code: it is signed in and let
 // in without a passkey or the Allow step, runs a command, and the same QR code is refused a second time.
+// Flow D: that phone turns notices on, gets a test and then one for a command that failed while nobody was at the
+// computer, through the browser's real push service (left out, and said so, where the browser gets no push address).
+// Flow E: an agent in the app (with a fake model) asks; the phone, at phone size, is told, allows one step, skips the
+// next and reads the change.
 // Needs a display, Chrome or Chromium, and `npm run build`. Not part of `npm test`: it is slow and can use the network.
 const fs = require('node:fs')
 const os = require('node:os')
@@ -121,6 +125,10 @@ async function startApp(name, server) {
   fs.mkdirSync(bin)
   const opened = path.join(dir, 'opened.txt')
   fs.writeFileSync(path.join(bin, 'xdg-open'), `#!/bin/sh\nprintf '%s\\n' "$1" >> '${opened}'\n`, { mode: 0o755 })
+  // stands in for GNOME's idle time, so the test says whether the computer is being used
+  const idleFile = path.join(dir, 'idle')
+  fs.writeFileSync(idleFile, '0')
+  fs.writeFileSync(path.join(bin, 'gdbus'), `#!/bin/sh\ncase "$*" in *GetIdletime*) echo "(uint64 $(cat '${idleFile}'),)";; *) echo "(false,)";; esac\n`, { mode: 0o755 })
   const env = {
     ...process.env,
     HOME: path.join(dir, 'home'),
@@ -138,8 +146,8 @@ async function startApp(name, server) {
   delete env.ELECTRON_RUN_AS_NODE
   delete env.VITE_DEV_SERVER_URL
   const port = 9500 + Math.floor(Math.random() * 400)
-  // X (XWayland) keeps drawing when a Wayland screen is locked; see tests/layout.test.cjs
-  const flags = [...(process.env.DISPLAY ? ['--ozone-platform=x11'] : []), '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding']
+  // drawn off screen on Linux: a window on the desktop would take what the person is typing meanwhile
+  const flags = [...(process.platform === 'linux' ? ['--ozone-platform=headless', '--ozone-override-screen-size=1400,900'] : []), '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding']
   const out = fs.openSync(path.join(dir, 'app.log'), 'a')
   children.push(spawn(require('electron'), [REPO, `--remote-debugging-port=${port}`, ...flags], { env, stdio: ['ignore', out, out] }))
   const page = await Page.open(port)
@@ -148,6 +156,8 @@ async function startApp(name, server) {
   return {
     name,
     page,
+    home: env.HOME,
+    setIdle: (ms) => fs.writeFileSync(idleFile, String(ms)),
     socket: path.join(env.ELOTERM_RUNTIME_DIR, 'host.sock'),
     lines,
     async nextOpened(before) {
@@ -241,6 +251,26 @@ async function openFromWeb(browser, app, server, label) {
   await app.page.waitFor(`${note}.includes('Another device is typing')`, 'the note when the browser takes control')
   await browser.click('Disconnect')
   await app.page.waitFor(`${note} === ''`, 'the note to go when the browser leaves')
+}
+
+// A model that asks for two commands, then says it is done (an OpenAI-compatible server, as Ollama is).
+function fakeModel() {
+  const replies = [
+    { command: 'echo allowed > proof.txt', reason: 'To leave a proof.' },
+    { command: 'echo skipped > never.txt', reason: 'To see it refused.' },
+  ]
+  const server = require('node:http').createServer((req, res) => {
+    let body = ''
+    req.on('data', (d) => { body += d })
+    req.on('end', () => {
+      const turn = (JSON.parse(body || '{}').messages ?? []).filter((m) => m.role === 'tool').length
+      const call = replies[turn]
+      const delta = call ? { tool_calls: [{ index: 0, id: `c${turn}`, function: { name: 'run_command', arguments: JSON.stringify(call) } }] } : { content: 'The proof is written.' }
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      res.end(`data: ${JSON.stringify({ choices: [{ delta, finish_reason: call ? 'tool_calls' : 'stop' }] })}\n\ndata: [DONE]\n\n`)
+    })
+  })
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ url: `http://127.0.0.1:${server.address().port}/v1`, close: () => server.close() })))
 }
 
 async function stopHost(socket) {
@@ -367,6 +397,127 @@ async function main() {
       if (await b.page.eval(`Boolean(document.querySelector('.rail-badge'))`)) throw new Error('the app asked for Allow anyway')
       await browser.click('Disconnect')
     })
+    // ---- D: notices on the phone, through the browser's real push service ----
+    const shown = `navigator.serviceWorker.ready.then((r) => r.getNotifications()).then((l) => l.map((n) => ({ title: n.title, body: n.body, data: n.data })))`
+    let online = true
+    await step('D1 the phone turns notices on and a test arrives', async () => {
+      await browser.send('Browser.grantPermissions', { origin: server, permissions: ['notifications'] })
+      await browser.go(`${server}/web/`)
+      const hostId = await b.page.eval(`window.eloterm.sync.remoteStatus().then((s) => s.hostId)`)
+      const name = await browser.waitFor(`fetch('/hosts', { headers: { authorization: 'Bearer ' + ${webToken} } }).then((r) => r.json()).then((h) => h.find((x) => x.id === ${JSON.stringify(hostId)})?.name)`, 'the machine')
+      await browser.click(name, `document.querySelector('main')`)
+      await browser.click('Notifications')
+      await browser.click('Turn on notifications')
+      const answer = () => browser.waitFor(`document.querySelector('.web-notices [role=status]')?.textContent`, 'an answer', 35000)
+      let said = await answer()
+      if (said.includes('did not answer')) { // the push service fails now and then; the page says so, and a second try works
+        await browser.click('Turn on notifications')
+        said = await answer()
+      }
+      await browser.shot('D-web-notices')
+      if (/push service|Registration failed/i.test(said)) {
+        online = false
+        log(`  not tested: this browser got no push address (${said})`)
+        return
+      }
+      if (said !== 'Notifications are on.') throw new Error(said)
+      await sleep(300)
+      const over = await browser.eval(`document.documentElement.scrollHeight - innerHeight`)
+      if (over > 0) throw new Error(`the notifications panel makes the page ${over} px too tall`)
+      await browser.click('Send a test')
+      await browser.waitFor(`${shown}.then((l) => l.some((n) => n.title === 'Notifications work'))`, 'the test notice')
+      await b.openAccount()
+      await b.page.waitFor(`document.querySelector('.account-panel').innerText.includes('gets notifications')`, 'the phone marked in the app')
+    })
+    await step('D2 a command that ends while nobody is at the computer is announced, and opens its terminal', async () => {
+      if (!online) return
+      await b.page.eval(`window.eloterm.settings.update({ shellIntegration: true, notifications: { minSeconds: 1 } })`)
+      await b.page.eval(`document.querySelector('button[aria-label="New terminal"]').click()`)
+      await sleep(2500)
+      const list = await b.page.eval(`window.eloterm.host.request({ t: 'list' })`)
+      const session = list.at(-1).id
+      b.setIdle(5000)
+      const run = (command) => b.page.eval(`window.eloterm.host.request({ t: 'input', id: ${JSON.stringify(session)}, data: ${JSON.stringify(`${command}\r`)} })`)
+      await run('sleep 1.2; echo here')
+      await sleep(3500)
+      await run('sleep 1.3; (exit 4)')
+      b.setIdle(200000)
+      const notice = await browser.waitFor(`${shown}.then((l) => l.find((n) => n.title.startsWith('Failed')))`, 'the notice', 40000)
+      if (notice.title !== 'Failed: sleep 1.3; (exit 4)' || !notice.body.startsWith('Exit code 4 after 1 s in ')) throw new Error(JSON.stringify(notice))
+      if (notice.data.session !== session) throw new Error('the notice names another terminal')
+      await browser.go(`${server}/health`)
+      await browser.go(`${server}/web/#open=${notice.data.host}.${notice.data.session}`)
+      await browser.waitFor(`${webRows}.includes('exit 4')`, 'the terminal of the notice')
+      if ((await browser.eval('location.hash')) !== '') throw new Error('the address keeps the ids')
+      await browser.click('Disconnect')
+    })
+    // ---- E: following and answering an agent from the phone ----
+    await step('E1 an agent asks; the phone hears of it, allows one step, skips the next, and sees the change', async () => {
+      const model = await fakeModel()
+      const work = path.join(b.home, 'work')
+      fs.mkdirSync(work)
+      execFileSync('git', ['init', '-q', work])
+      await browser.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
+      try {
+        b.setIdle(0)
+        await b.page.eval(`window.eloterm.settings.update({ ai: { provider: 'ollama', models: { ollama: 'fake' }, baseUrls: { ollama: ${JSON.stringify(model.url)} } } })`)
+        const hostId = await b.page.eval(`window.eloterm.sync.remoteStatus().then((s) => s.hostId)`)
+        // off at first: the phone says where to turn it on
+        await browser.go(`${server}/health`)
+        await browser.go(`${server}/web/#open=${hostId}.agents`)
+        await browser.waitFor(`document.querySelector('.web-agents')?.innerText.includes('To follow agents here')`, 'the note that it is off')
+        await b.openAccount()
+        await b.page.eval(`[...document.querySelectorAll('.account-panel label')].find((l) => l.textContent.includes('follow AI agents')).querySelector('input').click()`)
+        await browser.waitFor(`document.querySelector('.web-agents')?.innerText.includes('No agents since')`, 'the empty list, without reloading')
+
+        // started in the Assistant panel, in the work folder
+        await b.page.eval(`window.eloterm.host.request({ t: 'list' }).then((l) => window.eloterm.host.request({ t: 'input', id: l.at(-1).id, data: ${JSON.stringify(`cd ${work}\r`)} }))`)
+        await sleep(600)
+        await b.page.eval(`document.querySelector('.rail [aria-label^="Assistant"], [aria-label^="Assistant"]').click()`)
+        await b.page.click('Agent', `document.querySelector('.ai-modes')`)
+        await b.page.eval(`document.querySelector('.ai-input textarea, .assistant-panel textarea, textarea:not(.xterm-helper-textarea)').focus()`)
+        await b.page.send('Input.insertText', { text: 'Write a proof' })
+        await b.page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' })
+        await b.page.waitFor(`document.querySelector('[role=alertdialog]')?.innerText.includes('proof.txt')`, 'the question in the app')
+        b.setIdle(200000)
+        if (online) {
+          const notice = await browser.waitFor(`${shown}.then((l) => l.find((n) => n.title === 'An agent needs you'))`, 'the notice on the phone', 30000)
+          if (!notice.body.startsWith('Run: echo allowed > proof.txt') || notice.data.session !== 'agents') throw new Error(JSON.stringify(notice))
+        }
+        await browser.waitFor(`document.querySelector('.web-ask pre')?.textContent === 'echo allowed > proof.txt'`, 'the question on the phone')
+        await browser.shot('E-web-agent-asks')
+        if (fs.existsSync(path.join(work, 'proof.txt'))) throw new Error('it ran before it was allowed')
+        await browser.click('Allow once')
+        await browser.waitFor(`document.querySelector('.web-ask pre')?.textContent === 'echo skipped > never.txt'`, 'the next question')
+        if (fs.readFileSync(path.join(work, 'proof.txt'), 'utf8') !== 'allowed\n') throw new Error('the allowed command did not run')
+        await b.page.waitFor(`document.querySelector('[role=alertdialog]')?.innerText.includes('never.txt')`, 'the app moving on to the next question')
+        await browser.click('Skip')
+        await browser.waitFor(`document.querySelector('.web-agent')?.innerText.includes('The proof is written.')`, 'the end')
+        if (fs.existsSync(path.join(work, 'never.txt'))) throw new Error('the skipped command ran')
+        await b.page.waitFor(`!document.querySelector('[role=alertdialog]')`, 'the question gone from the app')
+        await browser.eval(`[...document.querySelectorAll('.web-agent details')].forEach((d) => { d.open = true })`)
+        await browser.waitFor(`document.querySelector('.web-file summary')?.textContent === 'proof.txt (new)'`, 'the changed file')
+        await browser.eval(`document.querySelector('.web-file').open = true`)
+        await browser.waitFor(`document.querySelector('.web-file pre .added')?.textContent.includes('+allowed')`, 'its diff')
+        await browser.shot('E-web-agent-done')
+        const wide = await browser.eval(`document.querySelector('.web-agents').scrollWidth - document.querySelector('.web-agents').clientWidth + document.documentElement.scrollWidth - innerWidth`)
+        if (wide > 0) throw new Error(`the page is ${wide} px too wide`)
+        await browser.click('Notifications')
+        await browser.waitFor(`Boolean(document.querySelector('.web-notices'))`, 'the notices')
+        await sleep(400)
+        await browser.shot('E-web-notices-phone')
+        const reach = await browser.eval(`[...document.querySelectorAll('.web-action')].every((e) => { const r = e.getBoundingClientRect(); return r.right <= innerWidth && r.width >= 44 && r.height >= 44 })`)
+        if (!reach) throw new Error('Notifications or Disconnect is out of reach on a phone')
+        await b.openAccount()
+        await sleep(300)
+        await b.page.eval(`[...document.querySelectorAll('.account-panel label')].find((l) => l.textContent.includes('follow AI agents')).scrollIntoView({ block: 'center' })`)
+        await b.page.shot('E-app')
+        await browser.click('Disconnect')
+      } finally {
+        model.close()
+        await browser.send('Emulation.clearDeviceMetricsOverride')
+      }
+    })
     await step('C2 the same QR code does not work a second time', async () => {
       await freshPhone()
       await browser.go(pairUrl)
@@ -389,7 +540,7 @@ async function main() {
     for (const app of apps) await stopHost(app.socket) // the hosts outlive their windows by design (RFC 0002)
     if (local) local.close()
     console.log(`\n${results.join('\n')}\nScreenshots: ${SHOTS}`)
-    process.exit(results.length === 12 && results.every((r) => r.startsWith('✔')) ? 0 : 1)
+    process.exit(results.length === 15 && results.every((r) => r.startsWith('✔')) ? 0 : 1)
   }
 }
 

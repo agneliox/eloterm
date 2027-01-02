@@ -3,14 +3,15 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { EventEmitter } = require('node:events')
-const { commandNotice, isLooking, register } = require('../electron/features/command-notices.cjs')
+const { isLooking, register } = require('../electron/features/command-notices.cjs')
+const { commandNotice, noticeSeconds } = require('../electron/lib/command-notice.cjs')
 const { DEFAULTS, merge } = require('../electron/lib/settings.cjs')
 const { MASK } = require('../electron/lib/secrets.cjs')
 
 const settings = (notifications = {}, workspace = null) => merge(DEFAULTS, { notifications, workspace })
 const session = (extra = {}) => ({ id: 's1', name: 'shell 1', private: false, agent: false, ...extra })
 const entry = (extra = {}) => ({ command: 'npm run build', recorded: true, durationMs: 125000, exitCode: 0, tabTitle: 'shell 1', ...extra })
-const notice = (e = {}, s = {}, n = {}) => commandNotice({ entry: entry(e), session: session(s), settings: settings(n) })
+const notice = (e = {}, s = {}, n = {}) => commandNotice({ entry: entry(e), session: session(s), seconds: noticeSeconds(settings(n)) })
 
 test('a long command that worked, and one that failed', () => {
   assert.deepEqual(notice(), { title: 'Finished: npm run build', body: 'Took 2 min 5 s in shell 1.' })
@@ -21,11 +22,10 @@ test('a long command that worked, and one that failed', () => {
   assert.match(notice({ durationMs: 60000 }).body, /^Took 1 min in /)
 })
 
-test('only after the time the person chose, and not when turned off', () => {
+test('only after the time the person chose', () => {
   assert.equal(notice({ durationMs: 29999 }), null)
   assert.ok(notice({ durationMs: 30000 }))
   assert.ok(notice({ durationMs: 10000 }, {}, { minSeconds: 10 }))
-  assert.equal(notice({}, {}, { commands: false }), null)
   // a hand-edited settings file falls back to 30 seconds rather than announcing every command
   assert.equal(notice({ durationMs: 5000 }, {}, { minSeconds: 'soon' }), null)
   assert.equal(notice({ durationMs: 5000 }, {}, { minSeconds: -1 }), null)
@@ -33,7 +33,7 @@ test('only after the time the person chose, and not when turned off', () => {
 
 test('never for private tabs, unknown sessions or the built-in agent', () => {
   assert.equal(notice({ recorded: false }, { private: true }), null)
-  assert.equal(commandNotice({ entry: entry(), session: undefined, settings: settings() }), null)
+  assert.equal(commandNotice({ entry: entry(), session: undefined, seconds: 30 }), null)
   assert.equal(notice({}, { agent: true }), null)
 })
 
@@ -57,7 +57,7 @@ test('the person is looking only when the window has focus and the tab is the op
   assert.equal(isLooking('s2', null, workspace), false)
 })
 
-function setup({ focused = false, workspace = null, supported = true } = {}) {
+function setup({ focused = false, workspace = null, supported = true, commands = true } = {}) {
   const shown = []
   class FakeNotification extends EventEmitter {
     static isSupported() { return supported }
@@ -67,7 +67,7 @@ function setup({ focused = false, workspace = null, supported = true } = {}) {
   const calls = []
   const features = new EventEmitter()
   register({
-    settings: { get: () => settings({}, workspace) },
+    settings: { get: () => settings({ commands }, workspace) },
     features,
     getSessions: () => [session()],
     getWindow: () => ({ isDestroyed: () => false, isFocused: () => focused }),
@@ -89,11 +89,14 @@ test('a finished command shows a notice, and clicking it opens its terminal', ()
   assert.deepEqual(t.calls, ['window', { t: 'show-session', id: 's1' }])
 })
 
-test('nothing is shown while the person looks at the terminal, or where notifications are missing', () => {
+test('nothing is shown while the person looks at the terminal, when turned off, or where notifications are missing', () => {
   const workspace = { activeTab: 'a', tabs: [{ id: 'a', panes: ['s1'] }] }
   const looking = setup({ focused: true, workspace })
   looking.finish()
   assert.equal(looking.shown.length, 0)
+  const off = setup({ commands: false })
+  off.finish()
+  assert.equal(off.shown.length, 0)
   const none = setup({ supported: false })
   none.finish()
   assert.equal(none.shown.length, 0)

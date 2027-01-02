@@ -63,7 +63,12 @@ class Agent {
     this.newConversation = newConversation
     this.system = system
     this.controller = new AbortController()
-    this.pending = new Map() // approvalId -> resolve
+    this.pending = new Map() // approvalId -> { resolve, kind, detail, reason }
+    this.steps = []
+    this.startedAt = Date.now()
+    this.summary = null
+    this.failed = null
+    this.stoppedBy = null
     this.allowedPrograms = new Set()
     this.stopped = false
   }
@@ -74,8 +79,25 @@ class Agent {
 
   step(kind, text, extra = {}) {
     const step = { kind, text, ...extra }
+    this.steps = [...this.steps, step].slice(-100)
     log({ agentId: this.id, type: 'step', ...step })
     this.emit({ type: 'agent-step', step })
+  }
+
+  // what the person's other devices see (RFC 0008)
+  describe() {
+    const [asked] = this.pending
+    return {
+      id: this.id,
+      sessionId: this.sessionId,
+      goal: this.goal,
+      cwd: this.cwd,
+      startedAt: this.startedAt,
+      status: this.failed ? 'error' : this.stopped ? 'done' : asked ? 'waiting' : 'working',
+      approval: asked ? { approvalId: asked[0], kind: asked[1].kind, detail: asked[1].detail, reason: asked[1].reason } : null,
+      steps: this.steps,
+      summary: this.failed ?? this.summary,
+    }
   }
 
   async start() {
@@ -87,6 +109,7 @@ class Agent {
     log({ agentId: this.id, type: 'start', goal: this.goal, cwd: this.cwd, sessionId: this.sessionId, mode: this.settings.get().ai.approvalMode, sandbox: Boolean(this.settings.get().ai.agentSandbox) })
     this.run().catch((error) => {
       const message = friendlyError(error)
+      if (!this.stopped) this.failed = message
       log({ agentId: this.id, type: 'error', message })
       this.emit({ type: 'agent-error', message })
     })
@@ -132,6 +155,7 @@ class Agent {
   finish(summary) {
     if (this.stopped) return
     this.stopped = true
+    this.summary = summary
     log({ agentId: this.id, type: 'done', summary })
     this.emit({ type: 'agent-done', summary })
   }
@@ -153,18 +177,21 @@ class Agent {
     const approvalId = crypto.randomUUID()
     log({ agentId: this.id, type: 'approval-asked', kind, detail, reason })
     const decision = await new Promise((resolve) => {
-      this.pending.set(approvalId, resolve)
+      this.pending.set(approvalId, { resolve, kind, detail, reason })
       this.emit({ type: 'agent-approval', approvalId, kind, detail, reason })
     })
     log({ agentId: this.id, type: 'approval', kind, detail, decision })
     return decision
   }
 
-  decide(approvalId, decision) {
-    const resolve = this.pending.get(approvalId)
-    if (!resolve) return false
+  // `by` names another device of the person; without it the answer came from this computer
+  decide(approvalId, decision, by = null) {
+    const asked = this.pending.get(approvalId)
+    if (!asked) return false
     this.pending.delete(approvalId)
-    resolve(decision)
+    if (by) this.step('tool', `${decision === 'skip' ? 'Skipped' : 'Allowed'} from ${by}`)
+    this.emit({ type: 'agent-decided', approvalId })
+    asked.resolve(decision)
     return true
   }
 
@@ -246,12 +273,17 @@ class Agent {
     }
   }
 
-  stop() {
-    if (this.stopped) return
+  stop(by = null) {
+    if (this.stopped || this.failed) return
+    this.stoppedBy = by ?? 'you'
     this.controller.abort()
-    for (const resolve of this.pending.values()) resolve('skip')
+    const asked = [...this.pending]
     this.pending.clear()
-    this.finish('Stopped by you.')
+    for (const [approvalId, { resolve }] of asked) {
+      this.emit({ type: 'agent-decided', approvalId })
+      resolve('skip')
+    }
+    this.finish(by ? `Stopped by you, from ${by}.` : 'Stopped by you.')
   }
 }
 

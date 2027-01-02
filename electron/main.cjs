@@ -26,6 +26,7 @@ const shellHistory = require('./lib/shell-history.cjs')
 const { maskSecrets } = require('./lib/secrets.cjs')
 const paths = require('./lib/paths.cjs')
 const keychain = require('./lib/keychain.cjs')
+const { idle } = require('./lib/idle.cjs')
 
 const HOST_REQUESTS = new Set(['list', 'create', 'attach', 'detach', 'input', 'take', 'resize', 'rename', 'kill', 'stats', 'last-command'])
 const SECRET_NAMES = /^(ai\.(anthropic|openai|google|ollama)|mcp\.[A-Za-z0-9_.-]+|github\.token|gitlab\.token)$/
@@ -56,6 +57,7 @@ async function connectHost() {
   await host.connect()
   hostVersion = (await host.request({ t: 'hello' }).catch(() => ({})))?.version ?? null
   await host.request({ t: 'config', config: hostConfigFromSettings(settings.get()) })
+  await host.request({ t: 'window' }).catch(() => {}) // an older host does not know it
 }
 
 // Sessions of other machines opened from this window are listed with this machine's own (RFC 0009).
@@ -63,6 +65,12 @@ let localSessions = []
 const withRemote = (list) => [...list, ...(features.remoteMachines?.sessions() ?? [])]
 
 host.on('event', (event) => {
+  if (event.t === 'presence?') {
+    // a notice waits for the phone: is anyone using this computer? (RFC 0009)
+    idle().then((state) => host.request({ t: 'presence', ...state })).catch(() => {})
+    return
+  }
+  if (event.t === 'control?') return // for agent-control.cjs, not the page
   if (event.t === 'sessions') {
     localSessions = event.sessions
     send('host:event', { ...event, sessions: withRemote(event.sessions) })
@@ -223,7 +231,7 @@ function registerCore() {
 }
 
 function loadFeatures() {
-  for (const name of ['git', 'ai', 'account', 'workspaces', 'sync', 'remote-machines', 'updates', 'extensions', 'command-notices']) {
+  for (const name of ['git', 'ai', 'account', 'workspaces', 'sync', 'remote-machines', 'updates', 'extensions', 'command-notices', 'agent-control']) {
     try {
       require(`./features/${name}.cjs`).register(context)
     } catch (error) {

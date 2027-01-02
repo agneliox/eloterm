@@ -3,7 +3,7 @@
 - **Status**: Accepted; built (25 December 2026)
 - **Module**: AI (models and providers, assistant, agents, MCP, skills)
 - **Needs**: RFC 0002 (a real shell), RFC 0010 (what AI may see and do); RFC 0005 for hosted AI
-- **Updated**: 26 December 2026 (tools from VS Code extensions)
+- **Updated**: 2 January 2027 (agents followed and answered from another device)
 
 ## 1. Summary
 
@@ -72,6 +72,16 @@ folder's git state. The default is the command line and recent commands; output 
 What is sent is shown before sending ([RFC 0010](0010-security-and-privacy.md)). A private tab shares at most its
 folder. Commands the assistant suggests are only ever placed on the line, never run from the assistant.
 
+**Agents from another device** (RFC 0009). Off until the person turns on **Let the devices allowed below follow AI
+agents and answer them** in the Account panel of the computer; no other device can turn it on.
+
+- An approved device then sees the agents run since Eloterm was opened: the task, each step, the question one waits on,
+  and the files not committed in its folder with their differences. It can **Allow once**, **Skip** or stop an agent.
+- It cannot start an agent, nor choose **Always**: widening what runs without asking stays at the computer.
+- A question is answered once, wherever the answer comes from; the computer's panel moves on by itself, and the steps and
+  the log name the device that answered.
+- Agents run in the window, so they can be followed only while it is open.
+
 ## 3. Implementation
 
 *Built (25 December 2026):*
@@ -119,6 +129,12 @@ folder. Commands the assistant suggests are only ever placed on the line, never 
   after two minutes it is refused. Tools: `list_terminals`, `read_terminal`, `open_terminal`, `propose_command`.
   Terminals an agent opens appear as tabs named after it.
 
+- *Built (2 January 2027):* agents from another device. The host refuses every request while the switch is off, and
+  otherwise passes it to the app and the answer back. A difference is shown only for a file git lists as changed in the
+  agent's folder, so a device cannot name another file. Checked by `tests/agent-control.unit.test.cjs`,
+  `tests/remote.test.cjs` (off by default, no device can turn it on or speak for the window) and `tests/web.e2e.cjs`
+  flow E (a fake model: one step allowed and one skipped from a browser at phone size).
+
 *Not yet:* MCP and language-model tools from VS Code extensions (RFC 0011); prices for Eloterm AI (a daily request
 limit stands in). Conversations sync through RFC 0009.
 
@@ -129,6 +145,8 @@ limit stands in). Conversations sync through RFC 0009.
 - IPC handlers and context building `electron/features/ai.cjs`; recent output for context: the host's `tail` request
   (`electron/host/host.cjs`).
 - Window: `src/components/AssistantPanel.tsx`; provider, MCP and approval settings in `src/components/SettingsDialog.tsx`.
+- Agents from another device: `electron/features/agent-control.cjs` (the app), `electron/host/agent-relay.cjs` (the host),
+  `src/web/Agents.tsx` and `src/web/useAgents.ts` (the web client).
 - MCP server: `electron/mcp-server.cjs` (stdio, the MCP SDK) and the host's rules in `electron/host/agents.cjs`; the
   approval banner in `src/App.tsx`.
 - Tests: `tests/ai.unit.test.cjs` (fake Anthropic and OpenAI servers, approval rules, agent loop, context, skills;
@@ -162,6 +180,7 @@ limit stands in). Conversations sync through RFC 0009.
 | "Always" is scoped to one agent for commands, kept for MCP tools (25 December 2026) | A new agent starts cautious again; MCP tools are allowed one by one in Settings. |
 | Offer local models before any other provider, never bundle Ollama (26 December 2026) | A local model keeps everything on the computer, which suits a terminal best, and many people already run Ollama. Bundling it would add gigabytes and a second service for people who do not want AI; detecting the person's own install costs one local request, made only while no provider is chosen. |
 | Tools and MCP servers from VS Code extensions join the assistant (26 December 2026) | An extension's language-model tools and MCP servers ([RFC 0011](0011-vs-code-extensions.md)) are offered with the person's own; each use asks first like any MCP tool, so installing an extension never lets it act without a step. |
+| Another device may allow one step, never Always, and never start an agent (2 January 2027) | A device allowed to attach can already type in a terminal, so allowing a shown step adds little risk; a standing permission given from a small screen adds a lot. Following agents has its own switch, off at first, because it shows more than the terminals do. |
 
 ## 5. Open questions
 

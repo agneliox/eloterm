@@ -108,6 +108,12 @@ and the approved devices, each with a way to remove it.
    Check that the fingerprints match and press **Allow**. The browser opens the shared terminals; typing there runs on
    the machine. Private tabs are never shared.
 
+**Notifications on the phone** (RFC 0009): open the machine in the web client, press the bell, turn notifications on and
+send a test. On iPhone and iPad, first add the page to the Home Screen (**Share → Add to Home Screen**), open it from there
+and sign in again: Safari allows notifications only to pages opened that way. The computer sends the notices itself, so it
+needs to reach the phone's push service on port 443; the server needs no setting. The web client must come from a build
+that includes `web-sw.js` and `web.webmanifest` (`npm run build` writes them into `dist/`), and be served over `https`.
+
 ## What is stored
 
 Accounts (name, email from the provider), linked providers (provider and its user id), passkeys (public key and signature counter only), devices (name, times, a SHA-256

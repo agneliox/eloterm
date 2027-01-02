@@ -635,6 +635,7 @@ export function SettingsDialog({ settings, initialSection = 'general', onClose, 
                     <tr><td>Settings, history, workspaces, AI conversations</td><td>Only with sync on, end-to-end encrypted</td><td>{settings.sync.enabled ? 'On' : 'Off'}</td></tr>
                     <tr><td>Terminal context</td><td>When you ask the assistant, within the tab's setting</td><td>{ai.provider ?? 'No provider chosen'}</td></tr>
                     <tr><td>Session traffic</td><td>When another device attaches, end-to-end encrypted</td><td>Account panel</td></tr>
+                    <tr><td>Notifications on your phone</td><td>Only after you turn them on from that phone, end-to-end encrypted</td><td>The phone's push service (Google, Apple, Mozilla or Microsoft)</td></tr>
                     <tr><td>Update checks (the version number, to GitHub)</td><td>Only with automatic checks on, or when you choose Check for Updates</td><td>{settings.updates?.auto ? 'On' : 'Off'}</td></tr>
                     <tr><td>Usage statistics and crash reports</td><td>Never: Eloterm does not collect them</td><td>Off</td></tr>
                   </tbody>

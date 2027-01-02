@@ -133,6 +133,7 @@ function register({ ipcMain, settings, host, keychain, send, getHistory, feature
     callExtra: (name, input) => features.extensions.invokeTool(name, input).then((r) => ({ text: r.text, isError: false })),
   })
   const emit = (event) => send('ai:event', event)
+  if (features) features.agents = agents // for the person's other devices (agent-control.cjs)
 
   async function newConversation({ system, tools, provider, task }) {
     const ai = settings.get().ai
@@ -219,7 +220,10 @@ function register({ ipcMain, settings, host, keychain, send, getHistory, feature
       host,
       mcp,
       skills: { load: skills.loadSkill },
-      send: emit,
+      send: (event) => {
+        emit(event)
+        features?.emit?.('agent', agent, event)
+      },
       newConversation: (options) => newConversation({ ...options, task: 'agent' }),
       system: agentSystem({ shell, cwd, mode: ai.approvalMode, skills: skills.listSkills(cwd) }),
     })

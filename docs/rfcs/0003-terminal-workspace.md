@@ -144,8 +144,7 @@ All other keys go to the shell.
   `tests/command-notices.unit.test.cjs` (which commands, the wording, masking, when the person is looking) and
   `tests/command-notices.test.cjs` (the real window on a private D-Bus with a stand-in notification service: a command
   failing in another tab is announced, a click opens its tab, a private session stays silent). *Not yet:* commands in
-  tabs of other machines (RFC 0009); notices on a phone, which need web push with a message the server cannot read;
-  tried on macOS and Windows.
+  tabs of other machines (RFC 0009); tried on macOS and Windows. Notices on a phone are in RFC 0009.
 
 **Where the code lives**
 
@@ -161,7 +160,7 @@ All other keys go to the shell.
   right-click menu, copy and paste, Linux's primary selection.
 - Right-click menu (`electron/lib/terminal-menu.cjs`), shown by `app:popup-menu` in `electron/main.cjs`; the clipboard
   calls `clipboard:read-text` and `clipboard:write` there; `copyText` in `src/bus.ts` for the window's Copy buttons.
-- Notices for finished commands (`electron/features/command-notices.cjs`); the click reaches the window as the
+- Notices for finished commands (`electron/features/command-notices.cjs`, wording in `electron/lib/command-notice.cjs`); the click reaches the window as the
   `show-session` event (`src/App.tsx`).
 - Processes panel (`src/components/ProcessPanel.tsx`), status bar (`src/components/StatusBar.tsx`).
 - Session figures from `/proc`, from `ps` on macOS and PowerShell on Windows (`electron/lib/procstats.cjs`, RFC 0002); sessions and scrollback (`electron/host/`).

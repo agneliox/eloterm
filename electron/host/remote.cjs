@@ -10,6 +10,8 @@ const WebSocket = require('ws')
 const paths = require('../lib/paths.cjs')
 const keychain = require('../lib/keychain.cjs')
 const e2e = require('../lib/e2e.cjs')
+const { PhoneNotices } = require('./phone-notices.cjs')
+const { AgentRelay } = require('./agent-relay.cjs')
 
 const REMOTE_REQUESTS = new Set(['list', 'attach', 'detach', 'input', 'take', 'resize', 'stats'])
 const PAIRING_MS = 5 * 60 * 1000
@@ -36,6 +38,8 @@ const identityFile = () => path.join(paths.ensure(paths.dataDir()), 'remote-iden
 class RemoteAccess {
   constructor(host) {
     this.host = host
+    this.notices = new PhoneNotices(this)
+    this.agents = new AgentRelay(this)
     this.ws = null
     this.connected = false
     this.token = null
@@ -50,7 +54,7 @@ class RemoteAccess {
   }
 
   settings() {
-    return { enabled: false, server: null, deviceId: null, approved: [], ...(this.host.config.remote || {}) }
+    return { enabled: false, server: null, deviceId: null, approved: [], agents: false, ...(this.host.config.remote || {}) }
   }
 
   save(patch) {
@@ -78,13 +82,14 @@ class RemoteAccess {
     const s = this.settings()
     return {
       enabled: s.enabled,
+      agents: s.agents === true,
       connected: this.connected,
       hostId: s.deviceId,
       fingerprint: this.identity ? e2e.fingerprint(this.identity.publicKey) : null,
       error: this.error,
       pairing: this.pairing && this.pairing.expiresAt > Date.now() ? { expiresAt: this.pairing.expiresAt } : null,
       paired: this.paired,
-      viewers: s.approved.map((v) => ({ id: v.id, name: v.name, approved: true, fingerprint: v.fingerprint, attached: [...this.channels.values()].some((c) => c.viewer.id === v.id && c.state === 'open') })),
+      viewers: s.approved.map((v) => ({ id: v.id, name: v.name, approved: true, fingerprint: v.fingerprint, notices: Boolean(v.push), attached: [...this.channels.values()].some((c) => c.viewer.id === v.id && c.state === 'open') })),
       pending: [...this.pending.values()].map((p) => ({ id: p.id, name: p.name, fingerprint: p.fingerprint, keyChanged: Boolean(p.keyChanged) })),
     }
   }
@@ -127,6 +132,12 @@ class RemoteAccess {
         this.notify()
         return this.status()
       }
+      case 'remote:agents':
+        // whether approved devices may follow and answer agents; only the person here decides (RFC 0008)
+        this.save({ agents: message.enabled === true })
+        this.agents.tell()
+        this.notify()
+        return this.status()
       case 'remote:revoke': {
         const id = String(message.id)
         this.save({ approved: this.settings().approved.filter((v) => v.id !== id) })
@@ -261,8 +272,12 @@ class RemoteAccess {
     }
     let reply
     try {
-      if (!REMOTE_REQUESTS.has(request.t)) throw new Error('Not allowed from another device.')
-      reply = { t: 'reply', rid: request.rid, ok: true, result: await this.host.handle(channel.client, request) }
+      let result
+      if (String(request.t).startsWith('push:')) result = await this.notices.handle(channel.viewer.id, request)
+      else if (String(request.t).startsWith('control:')) result = await this.agents.ask(channel, request)
+      else if (REMOTE_REQUESTS.has(request.t)) result = await this.host.handle(channel.client, request)
+      else throw new Error('Not allowed from another device.')
+      reply = { t: 'reply', rid: request.rid, ok: true, result }
     } catch (error) {
       reply = { t: 'reply', rid: request.rid, ok: false, error: error.message }
     }

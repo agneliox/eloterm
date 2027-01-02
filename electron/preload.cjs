@@ -136,6 +136,7 @@ contextBridge.exposeInMainWorld('eloterm', {
     pairDevice: invoke('sync:pair-device'),
     cancelPairing: invoke('sync:cancel-pairing'),
     setRemote: invoke('sync:set-remote'),
+    setAgentControl: invoke('sync:set-agent-control'),
     approveViewer: invoke('sync:approve-viewer'),
     denyViewer: invoke('sync:deny-viewer'),
     revokeViewer: invoke('sync:revoke-viewer'),

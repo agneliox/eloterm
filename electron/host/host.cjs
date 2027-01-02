@@ -23,6 +23,7 @@ const DEFAULT_CONFIG = {
   history: true,
   secretAction: 'mask', // 'mask' or 'drop' (RFC 0010)
   keepFailedOutput: false,
+  noticeSeconds: 30, // how long a command must run to be announced on the person's phone (RFC 0009)
 }
 
 function loadConfig() {
@@ -58,6 +59,7 @@ class Host {
 
   removeClient(client) {
     this.clients.delete(client)
+    if (client.window) this.remote?.notices.check() // the window closed: nobody is at it
     for (const session of this.sessions.values()) {
       if (session.controller !== client.id) continue
       session.controller = null
@@ -137,6 +139,7 @@ class Host {
         }
       }
     }
+    this.remote?.notices.commandEnded(session, entry)
     const waiter = this.waiters.get(session.id)
     if (waiter) {
       this.waiters.delete(session.id)
@@ -266,6 +269,15 @@ class Host {
         this.config = { ...this.config, ...(message.config || {}) }
         fs.writeFileSync(paths.hostConfigFile(), JSON.stringify(this.config, null, 2), { mode: 0o600 })
         return this.config
+      case 'window':
+        // the desktop window, which can say whether the computer is being used (RFC 0009, phone notices)
+        requireLocal()
+        client.window = true
+        return true
+      case 'presence':
+        requireLocal()
+        this.remote?.notices.presence({ idleMs: Number(message.idleMs) || 0, locked: message.locked === true })
+        return true
       case 'agent:hello':
         requireLocal()
         return this.agents.hello(client, message)
@@ -284,6 +296,10 @@ class Host {
         if (message.t && message.t.startsWith('agents:')) {
           requireLocal()
           return this.agents.handleLocal(message)
+        }
+        if (this.remote && message.t && message.t.startsWith('control:')) {
+          requireLocal()
+          return this.remote.agents.handleLocal(client, message)
         }
         if (this.remote && message.t && message.t.startsWith('remote:')) {
           requireLocal()

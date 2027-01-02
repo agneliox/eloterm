@@ -314,6 +314,10 @@ export function AccountPanel({ settings }: Props) {
                     )}
                   </div>
                 )}
+                <label className="check">
+                  <input type="checkbox" checked={Boolean(remote.agents)} disabled={Boolean(busy)} onChange={(e) => act('agent-control', () => bridge.sync.setAgentControl(e.target.checked)).then((r) => r && setRemote(r))} /> Let the devices allowed below follow AI agents and answer them
+                </label>
+                <p className="setting-note">They can see what an agent does, allow or skip a step, and stop it. They cannot start one. Keep this window open: agents run in it.</p>
                 {remote.pending.map((p) => (
                   <div className="agent-approval" key={p.id} data-asking={p.id}>
                     <p className="panel-kicker">{p.keyChanged ? 'Key changed: check carefully' : 'Wants to open your terminals'}</p>
@@ -326,7 +330,7 @@ export function AccountPanel({ settings }: Props) {
                 ))}
                 {remote.viewers.map((v) => (
                   <div className="setting-row" key={v.id}>
-                    <span>{v.name}{v.attached ? ' (attached now)' : ''}<br /><small className="setting-note"><code>{v.fingerprint}</code></small></span>
+                    <span>{v.name}{v.attached ? ' (attached now)' : ''}{v.notices ? ' · gets notifications' : ''}<br /><small className="setting-note"><code>{v.fingerprint}</code></small></span>
                     <button className="text-button" onClick={() => act('revoke-viewer', () => bridge.sync.revokeViewer(v.id)).then((r) => r && setRemote(r))}>Remove</button>
                   </div>
                 ))}

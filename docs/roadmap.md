@@ -47,9 +47,10 @@ Each phase ships complete pieces. Struck-through items are built; the rest is op
    Windows builds from the same code~~ built 25 December 2026, to be tried on those systems; an outside security
    review before the service opens to the public.
 7. **Start something, walk away (chosen 2 January 2027)**: ~~a notification on the computer when a long command ends
-   ([RFC 0003](rfcs/0003-terminal-workspace.md))~~ built 2 January 2027; then the same on a phone, through web push with
-   a message the server cannot read ([RFC 0009](rfcs/0009-sync-and-sessions-across-devices.md)); then following and
-   approving agents from the web client ([RFC 0008](rfcs/0008-ai-assistant-agents-and-mcp.md)).
+   ([RFC 0003](rfcs/0003-terminal-workspace.md))~~ built 2 January 2027; ~~the same on a phone, sent by the computer itself and readable only by that phone
+   ([RFC 0009](rfcs/0009-sync-and-sessions-across-devices.md)); following and answering agents from the web client
+   ([RFC 0008](rfcs/0008-ai-assistant-agents-and-mcp.md))~~ built 2 January 2027; trying both on a real Android phone and
+   a real iPhone.
 
 ## Ideas, not decided
 
