@@ -24,7 +24,7 @@ December 2026. See [development/guide.md](development/guide.md#4-checks).
 | --- | --- | --- |
 | Real terminal: node-pty shells in the Eloterm host, xterm.js in the window, sessions that survive closing the window | Built; host tests and smoke check pass | [0002](rfcs/0002-architecture-and-technology.md) |
 | Workspace: tabs and split panes with their own shells (Split & Move, up to eight per tab, resizable), the menu in the rail, the terminal's right-click menu with copy and paste through the system clipboard, private tabs, processes panel from `/proc`, status bar, find, shortcuts, menus, renaming and moving tabs, profiles and SSH hosts, saved layout, saved workspaces that sync | Built; checked in the real window | [0003](rfcs/0003-terminal-workspace.md) |
-| Notices for finished commands: a system notification when a long command ends out of sight, a click opens its terminal | Built; rules tested, and the real window on a private D-Bus; not in a release yet | [0003](rfcs/0003-terminal-workspace.md) |
+| Notices for finished commands: a system notification when a long command ends out of sight, a click opens its terminal | Built; rules tested, and the real window on a private D-Bus | [0003](rfcs/0003-terminal-workspace.md) |
 | Themes (follow the system, dark, light), full themes (Phosphor, Amber CRT, Neon Grid, Paper), the screensaver (digital rain, starfield, clock), the opt-in themed prompt (bash, zsh, fish), terminal colour schemes and fonts, narrow layouts | Built; narrow layouts checked by `tests/layout.test.cjs` in the real window; full theme colours and contrast by `tests/themes.unit.test.cjs`; each theme, each screensaver and the held-back wake key checked with `npm run smoke` on 27 December 2026 | [0004](rfcs/0004-design-themes-and-layout.md) |
 | Command history: Bash, Zsh and Fish shell integration with consent, import from the shell, a retention limit, recording, search, delete, clear, marks, secret masking, private tabs | Built; host tests pass (Zsh 5.9 from an unpacked package) | [0006](rfcs/0006-command-history.md) |
 | Updates from GitHub Releases with electron-updater: asked once, Help → Check for Updates, **Download** before anything is fetched, restart to update (AppImage, macOS, Windows), download, checksum and install through apt for the .deb, a notice when the background process is older | Built; tested with a fake updater and `tests/deb-update.unit.test.cjs`; the real 0.1.5 .deb downloaded and matched its digest on 27 December 2026; the password-and-apt step not yet run from an installed build | [0002](rfcs/0002-architecture-and-technology.md) |
@@ -66,6 +66,8 @@ December 2026. See [development/guide.md](development/guide.md#4-checks).
   ([RFC 0003](rfcs/0003-terminal-workspace.md)).
 - Command marks follow the right edge of their pane, scroll away with their lines and sit on their own command; ships from
   0.1.12 (31 December 2026) ([RFC 0006](rfcs/0006-command-history.md)).
+- Notifications when a long command ends out of sight ship from 0.1.13 (2 January 2027)
+  ([RFC 0003](rfcs/0003-terminal-workspace.md)).
 - A real update from one published release to the next: 0.1.0 was published on 26 December 2026 (unsigned), so the
   first update can be tried with 0.1.1. macOS updates also need the app signed.
 - The macOS and Windows builds: written and unit-tested on Linux, not yet built or run on those systems.
